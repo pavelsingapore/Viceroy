@@ -66,11 +66,8 @@ void ColonyWarehouseWidget::render(SDL_Renderer* renderer, const Colonize::Colon
             _screen.drawTextVirtual(cName, binX + 10, 175, whiteCol, FontType::Tiny, TextAlign::Center);
         }
 
-        // Quantity text: centered in bottom middle of cell (y = 194)
+        // Quantity text: centered in bottom middle of cell
         std::string s = std::to_string(stockQty);
-        int textW = _screen.measureText(s, FontType::Tiny);
-        int textX = binX + (20 - textW) / 2;
-        const int textY = 194;
 
         const int binCapacity = (i == 0) ? 200 : capacity;
         uint16_t customHouseBits = 0;
@@ -79,20 +76,16 @@ void ColonyWarehouseWidget::render(SDL_Renderer* renderer, const Colonize::Colon
 
         if (stockQty > binCapacity) {
             // Above stocking capability: entire number is dark red
-            _screen.drawTextVirtual(s, textX, textY, darkRedCol, FontType::Tiny, TextAlign::Left);
+            _screen.drawGoodsNumber(i, s, darkRedCol);
         } else if (customExported) {
             // Custom House auto-export enabled for this commodity: green number
-            _screen.drawTextVirtual(s, textX, textY, greenBorder, FontType::Tiny, TextAlign::Left);
+            _screen.drawGoodsNumber(i, s, greenBorder);
         } else if (stockQty >= 100) {
             // Multiple of 100: first digit is yellow, remainder is dark blue
-            std::string firstDigit = s.substr(0, 1);
-            std::string remainder = s.substr(1);
-            _screen.drawTextVirtual(firstDigit, textX, textY, goldCol, FontType::Tiny, TextAlign::Left);
-            int firstW = _screen.measureText(firstDigit, FontType::Tiny);
-            _screen.drawTextVirtual(remainder, textX + firstW, textY, blueCol, FontType::Tiny, TextAlign::Left);
+            _screen.drawGoodsNumber(i, s.substr(1), blueCol, s.substr(0, 1), goldCol);
         } else {
             // Stock < 100 (including 0): dark blue
-            _screen.drawTextVirtual(s, textX, textY, blueCol, FontType::Tiny, TextAlign::Left);
+            _screen.drawGoodsNumber(i, s, blueCol);
         }
     }
 }

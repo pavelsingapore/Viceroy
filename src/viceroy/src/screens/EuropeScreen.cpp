@@ -2324,12 +2324,11 @@ void EuropeScreen::renderWarehouseBins(SDL_Renderer *renderer, float sx,
       drawSprite(renderer, "ICONS.SS", 55, redXX, 181, sx, sy);
     }
 
-    // Price text at y = 194: "Bid/Ask" in Black font (centered in its cell)
+    // Price text below the icon: "Bid/Ask" in Black font (centered in its cell)
     int bid = getBidPrice(cargo);
     int ask = getAskPrice(cargo);
     std::string priceStr = std::to_string(bid) + "/" + std::to_string(ask);
-    drawTextVirtual(priceStr, binX + 10, 194, blackCol, FontType::Tiny,
-                    TextAlign::Center);
+    drawGoodsNumber(i, priceStr, blackCol);
   }
 }
 
