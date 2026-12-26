@@ -372,6 +372,8 @@ struct LayeredMap::Art {
     Rgb foam;
     Rgb roadLight;
     Rgb roadDark;
+    SDLUtil::RgbaImage road;  // repeating earth, empty = plain color
+    SDLUtil::RgbaImage field; // repeating furrows with clear ground between them, empty = PHYS0.SS sprite
 
     const uint8_t* texel(int type, int variant, int worldPixelX, int worldPixelY) const {
         const auto& image = ground[static_cast<size_t>(type)][static_cast<size_t>(variant)];
@@ -447,6 +449,7 @@ std::array<int, 2> coveCorner(const LayeredMap::ChunkInput& input, int tx, int t
     return {east ? 1 : 0, south ? 1 : 0};
 }
 
+constexpr float kRoadWidth = 0.09f; // in tiles
 constexpr float kLineReach = 0.60f; // distances to rivers and roads are known up to here
 constexpr float kFarInland = 0.74f; // largest distance to the sea that is told apart
 
@@ -741,29 +744,96 @@ void drawRivers(LineField& field, const LayeredMap::ChunkInput& input, int first
     }
 }
 
+bool isPlowed(const Tile& tile) {
+    return tile.improvement == Colonize::PhysMisc::PlowedField;
+}
+
+/**
+ * The roads of one tile as smooth lines, in tiles relative to the chunk. Both tiles at an edge
+ * compute the same crossing and the same direction there, so a road runs on without a corner.
+ */
+std::vector<std::vector<SDL_FPoint>> roadPaths(const LayeredMap::ChunkInput& input, int tx, int ty, int firstTileX,
+                                               int firstTileY) {
+    const Tile& tile = tileAt(input, tx, ty);
+    if (tile.hidden || (!tile.roadHub && tile.roadLinks == 0)) return {};
+    const SDL_FPoint center{static_cast<float>(tx) + 0.5f, static_cast<float>(ty) + 0.5f};
+    if (tile.roadLinks == 0) {
+        return {{{center.x - 0.22f, center.y + 0.05f}, center, {center.x + 0.22f, center.y - 0.05f}}};
+    }
+    struct Crossing {
+        SDL_FPoint point;
+        SDL_FPoint outward;
+    };
+    const auto crossing = [&](int k) {
+        const auto& d = kRoadDirections[static_cast<size_t>(k)];
+        const auto& line = kRoadDirections[static_cast<size_t>(k % 4)]; // same for both tiles
+        const int ownerX = firstTileX + tx + (k < 4 ? 0 : d[0]);
+        const int ownerY = firstTileY + ty + (k < 4 ? 0 : d[1]);
+        const auto dx = static_cast<float>(d[0]);
+        const auto dy = static_cast<float>(d[1]);
+        // Diagonal roads cross at the corner itself, or they would cut through a third tile
+        const float shift = d[0] != 0 && d[1] != 0 ? 0.0f : 0.15f * jitter(ownerX, ownerY, 500 + k % 4);
+        const float turn = 0.45f * jitter(ownerX, ownerY, 510 + k % 4);
+        const SDL_FPoint out = unit({dx, dy});
+        return Crossing{{center.x + 0.5f * dx - shift * static_cast<float>(line[1]),
+                         center.y + 0.5f * dy + shift * static_cast<float>(line[0])},
+                        {out.x * std::cos(turn) - out.y * std::sin(turn), out.x * std::sin(turn) + out.y * std::cos(turn)}};
+    };
+    const auto curve = [](SDL_FPoint a, SDL_FPoint fromA, SDL_FPoint b, SDL_FPoint toB) {
+        const float distance = std::hypot(b.x - a.x, b.y - a.y);
+        std::vector<SDL_FPoint> points;
+        constexpr int steps = 16;
+        for (int i = 0; i <= steps; ++i) {
+            const float t = static_cast<float>(i) / steps;
+            const float h1 = t * t * (3.0f - 2.0f * t);
+            const float m0 = t * (1.0f - t) * (1.0f - t) * distance;
+            const float m1 = t * t * (t - 1.0f) * distance;
+            points.push_back({a.x + (b.x - a.x) * h1 + fromA.x * m0 + toB.x * m1,
+                              a.y + (b.y - a.y) * h1 + fromA.y * m0 + toB.y * m1});
+        }
+        return points;
+    };
+    const auto reversed = [](SDL_FPoint v) { return SDL_FPoint{-v.x, -v.y}; };
+
+    std::vector<int> links;
+    for (int k = 0; k < static_cast<int>(kRoadDirections.size()); ++k) {
+        if ((tile.roadLinks & (1u << k)) != 0) links.push_back(k);
+    }
+    // The straightest pair of links is the main road, the others join it in the middle
+    int first = -1;
+    int second = -1;
+    int widest = 1; // neighboring directions would make a hairpin
+    for (const int a : links) {
+        for (const int b : links) {
+            const int turn = std::min(b - a, 8 - (b - a));
+            if (b > a && turn > widest) {
+                widest = turn;
+                first = a;
+                second = b;
+            }
+        }
+    }
+    std::vector<std::vector<SDL_FPoint>> paths;
+    SDL_FPoint middle = center;
+    if (first >= 0) {
+        const Crossing a = crossing(first);
+        const Crossing b = crossing(second);
+        paths.push_back(curve(a.point, reversed(a.outward), b.point, b.outward));
+        middle = paths.back()[paths.back().size() / 2];
+    }
+    for (const int k : links) {
+        if (k == first || k == second) continue;
+        const Crossing c = crossing(k);
+        paths.push_back(curve(middle, unit({c.point.x - middle.x, c.point.y - middle.y}), c.point, c.outward));
+    }
+    return paths;
+}
+
 void drawRoads(LineField& field, const LayeredMap::ChunkInput& input, int firstTileX, int firstTileY) {
-    constexpr float width = 0.09f;
     for (int ty = -1; ty <= LayeredMap::kChunkTiles; ++ty) {
         for (int tx = -1; tx <= LayeredMap::kChunkTiles; ++tx) {
-            const Tile& tile = tileAt(input, tx, ty);
-            if (tile.hidden || (!tile.roadHub && tile.roadLinks == 0)) continue;
-            const int wx = firstTileX + tx;
-            const int wy = firstTileY + ty;
-            const SDL_FPoint center{static_cast<float>(tx) + 0.5f, static_cast<float>(ty) + 0.5f};
-            if (tile.roadLinks == 0) {
-                const SDL_FPoint a{center.x - 0.22f, center.y + 0.05f};
-                const SDL_FPoint b{center.x + 0.22f, center.y - 0.05f};
-                field.addCurve(a, center, b, width, width);
-                continue;
-            }
-            for (size_t i = 0; i < kRoadDirections.size(); ++i) {
-                if ((tile.roadLinks & (1u << i)) == 0) continue;
-                const auto dx = static_cast<float>(kRoadDirections[i][0]);
-                const auto dy = static_cast<float>(kRoadDirections[i][1]);
-                const SDL_FPoint edge{center.x + 0.5f * dx, center.y + 0.5f * dy};
-                const float bend = 0.10f * jitter(wx, wy, 20 + static_cast<int>(i));
-                const SDL_FPoint middle{center.x + 0.25f * dx - bend * dy, center.y + 0.25f * dy + bend * dx};
-                field.addCurve(center, middle, edge, width, width);
+            for (const auto& path : roadPaths(input, tx, ty, firstTileX, firstTileY)) {
+                for (size_t i = 1; i < path.size(); ++i) field.addSegment(path[i - 1], path[i], kRoadWidth, kRoadWidth);
             }
         }
     }
@@ -1105,12 +1175,90 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
         }
     }
 
-    // 2. Hills, mountains and forests. Rows run from north to south, so nearer ones overlap.
+    // 3. Hills, mountains and forests. Rows run from north to south, so nearer ones overlap.
     const auto place = [&](int index, int tx, int ty, const std::vector<uint8_t>* clip) {
         if (index < 0 || static_cast<size_t>(index) >= art.sprites.size()) return;
         const auto& sprite = art.sprites[static_cast<size_t>(index)];
         if (!sprite.empty()) placeSprite(canvas, sprite, tx * tp, ty * tp, clip);
     };
+
+    // 2. Fields and roads, below everything that stands on the land
+    if (art.field.empty()) {
+        for (int ty = 0; ty < kTiles; ++ty) {
+            for (int tx = 0; tx < kTiles; ++tx) {
+                const Tile& tile = tileAt(input, tx, ty);
+                if (!tile.hidden && isPlowed(tile)) place(tile.improvement, tx, ty, &shore);
+            }
+        }
+    } else {
+        for (int ty = 0; ty < kTiles; ++ty) {
+            for (int tx = 0; tx < kTiles; ++tx) {
+                std::array<float, 9> plowed{};
+                bool any = false;
+                for (int j = 0; j < 3; ++j) {
+                    for (int i = 0; i < 3; ++i) {
+                        const Tile& near = tileAt(input, tx + i - 1, ty + j - 1);
+                        if (near.hidden || !isPlowed(near)) continue;
+                        plowed[static_cast<size_t>(j * 3 + i)] = 1.0f;
+                        any = true;
+                    }
+                }
+                if (!any) continue;
+                for (int py = 0; py < tp; ++py) {
+                    uint8_t* out = canvas.at(tx * tp, ty * tp + py);
+                    for (int px = 0; px < tp; ++px, out += 4) {
+                        const int worldPixelX = (firstTileX + tx) * tp + px;
+                        const int worldPixelY = (firstTileY + ty) * tp + py;
+                        const uint8_t* texel = art.field.at(floorMod(worldPixelX, art.textureSize), floorMod(worldPixelY, art.textureSize));
+                        if (texel[3] == 0) continue;
+                        float share = 0.0f;
+                        for (size_t j = 0; j < 3; ++j) {
+                            for (size_t i = 0; i < 3; ++i) {
+                                share += plowed[j * 3 + i] * weights[static_cast<size_t>(px)][i] * weights[static_cast<size_t>(py)][j];
+                            }
+                        }
+                        const NoisePoint at((static_cast<float>(worldPixelX) + 0.5f) * pixel, (static_cast<float>(worldPixelY) + 0.5f) * pixel);
+                        share += 0.05f * at.sample(noise.wobble) + 0.05f * at.sample(noise.broad);
+                        const float dry = static_cast<float>(shoreAt(tx * tp + px, ty * tp + py)) - 128.0f;
+                        const float alpha = static_cast<float>(texel[3]) / 255.0f * smoothStep(share, 0.46f, 0.62f) *
+                                            smoothStep(dry, 20.0f, 50.0f); // a green strip stays along the water
+                        if (alpha <= 0.0f) continue;
+                        for (int c = 0; c < 3; ++c) {
+                            out[c] = toByte(static_cast<float>(out[c]) * (1.0f - alpha) + static_cast<float>(texel[c]) * alpha);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    const auto paintRoads = [&](bool onlyRelief) {
+        if (roads.empty()) return;
+        for (int y = 0; y < size; ++y) {
+            const float worldY = static_cast<float>(firstTileY) + (static_cast<float>(y) + 0.5f) * pixel;
+            uint8_t* out = canvas.at(0, y);
+            for (int x = 0; x < size; ++x, out += 4) {
+                float distance = roads.at(x, y);
+                if (distance > 0.1f || (onlyRelief && tileAt(input, x / tp, y / tp).relief < 0)) continue;
+                const float worldX = static_cast<float>(firstTileX) + (static_cast<float>(x) + 0.5f) * pixel;
+                distance += 0.010f * NoisePoint(worldX, worldY).sample(noise.wobble);
+                const float alpha = 1.0f - smoothStep(distance, -lineEdge, lineEdge);
+                if (alpha <= 0.0f) continue;
+                Rgb road = mix(art.roadLight, art.roadDark, smoothStep(distance, -0.035f, 0.0f));
+                if (!art.road.empty()) {
+                    const uint8_t* texel = art.road.at(floorMod(firstTileX * tp + x, art.textureSize),
+                                                       floorMod(firstTileY * tp + y, art.textureSize));
+                    road = scale({static_cast<float>(texel[0]), static_cast<float>(texel[1]), static_cast<float>(texel[2])},
+                                 1.0f - 0.28f * smoothStep(distance, -0.030f, 0.0f));
+                }
+                out[0] = toByte(static_cast<float>(out[0]) * (1.0f - alpha) + road.r * alpha);
+                out[1] = toByte(static_cast<float>(out[1]) * (1.0f - alpha) + road.g * alpha);
+                out[2] = toByte(static_cast<float>(out[2]) * (1.0f - alpha) + road.b * alpha);
+                out[3] = toByte(static_cast<float>(out[3]) * (1.0f - alpha) + 255.0f * alpha);
+            }
+        }
+    };
+    paintRoads(false);
+
     const auto placeClumpAt = [&](size_t kind, uint32_t pick, float cx, float cy, float tiles,
                                   const std::vector<uint8_t>* clip) {
         const auto& versions = art.clumps[kind];
@@ -1159,8 +1307,11 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
         const int wx = firstTileX + tx;
         const int wy = firstTileY + ty;
         std::vector<RiverPath> rivers;
+        std::vector<std::vector<SDL_FPoint>> tracks;
         for (int j = ty - 1; j <= ty + 1; ++j) {
             for (int i = tx - 1; i <= tx + 1; ++i) {
+                auto lines = roadPaths(input, i, j, firstTileX, firstTileY);
+                std::move(lines.begin(), lines.end(), std::back_inserter(tracks));
                 if (tileAt(input, i, j).riverLinks == 0) continue;
                 auto paths = riverPaths(input, i, j, firstTileX, firstTileY);
                 std::move(paths.begin(), paths.end(), std::back_inserter(rivers));
@@ -1189,6 +1340,11 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
             for (const RiverPath& path : rivers) {
                 for (const SDL_FPoint& p : path.points) {
                     if (std::hypot((p.x - tree.x) / (halfWidth + 0.02f), (p.y - tree.y) / (halfHeight + 0.03f)) < 1.0f) return false;
+                }
+            }
+            for (const auto& track : tracks) { // the crown may touch the edge of a road
+                for (const SDL_FPoint& p : track) {
+                    if (std::hypot((p.x - tree.x) / halfWidth, (p.y - tree.y) / halfHeight) < 1.0f) return false;
                 }
             }
             return std::none_of(trees.begin(), trees.end(), [&](const Tree& other) {
@@ -1236,7 +1392,7 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
             ++n;
         }
         // Every forest tile must look like one: fill up where water or chance left it bare
-        const size_t enough = rivers.empty() ? 7 : 8;
+        const size_t enough = rivers.empty() && tracks.empty() ? 7 : 8;
         for (; trees.size() < enough && n < 20; ++n) {
             Tree best{0.0f, 0.0f, 0.0f, 0};
             for (int k = 0; k < 24; ++k) {
@@ -1274,10 +1430,18 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
             }
             if (tile.ground == kScrub && tile.forest < 0 && tile.relief < 0 && !art.cactus.empty()) {
                 const auto paths = riverPaths(input, tx, ty, firstTileX, firstTileY);
+                const auto tracks = roadPaths(input, tx, ty, firstTileX, firstTileY);
                 const int wx = firstTileX + tx;
                 const int wy = firstTileY + ty;
                 // Grows on dry ground, but may stand in front of a river. Mouths stay open.
                 const auto isDry = [&](float x, float foot) {
+                    for (const auto& track : tracks) {
+                        if (std::any_of(track.begin(), track.end(), [&](const SDL_FPoint& p) {
+                                return std::hypot(p.x - x, p.y - foot) <= 0.5f * kRoadWidth + 0.03f;
+                            })) {
+                            return false;
+                        }
+                    }
                     const float sea = seaDistanceAt(input, x, foot, firstTileX, firstTileY);
                     const float bank = 0.5f * riverWidth(tile) + (sea < 0.5f ? 0.18f : 0.04f);
                     return sea > 0.10f && std::none_of(paths.begin(), paths.end(), [&](const RiverPath& path) {
@@ -1323,8 +1487,9 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
     }
     std::stable_sort(standing.begin(), standing.end(), [](const Standing& a, const Standing& b) { return a.foot < b.foot; });
     for (const Standing& item : standing) item.draw();
+    paintRoads(true); // the passes over hills and mountains
 
-    // 3. Rocks where the beach is narrow, tufts of grass where it is wide
+    // 4. Rocks where the beach is narrow, tufts of grass where it is wide
     for (int ty = -1; ty <= kTiles; ++ty) {
         for (int tx = -1; tx <= kTiles; ++tx) {
             const Tile& tile = tileAt(input, tx, ty);
@@ -1368,34 +1533,13 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
         }
     }
 
-    // 4. Fields and mines, resources and rumours
+    // 5. Mines, resources and rumours
     for (int ty = 0; ty < kTiles; ++ty) {
         for (int tx = 0; tx < kTiles; ++tx) {
             const Tile& tile = tileAt(input, tx, ty);
             if (tile.hidden) continue;
-            place(tile.improvement, tx, ty, &shore);
+            if (!isPlowed(tile)) place(tile.improvement, tx, ty, &shore);
             place(tile.resource, tx, ty, nullptr);
-        }
-    }
-
-    // 5. Roads
-    if (!roads.empty()) {
-        for (int y = 0; y < size; ++y) {
-            const float worldY = static_cast<float>(firstTileY) + (static_cast<float>(y) + 0.5f) * pixel;
-            uint8_t* out = canvas.at(0, y);
-            for (int x = 0; x < size; ++x, out += 4) {
-                float distance = roads.at(x, y);
-                if (distance > 0.1f) continue;
-                const float worldX = static_cast<float>(firstTileX) + (static_cast<float>(x) + 0.5f) * pixel;
-                distance += 0.010f * NoisePoint(worldX, worldY).sample(noise.wobble);
-                const float alpha = 1.0f - smoothStep(distance, -lineEdge, lineEdge);
-                if (alpha <= 0.0f) continue;
-                const Rgb road = mix(art.roadLight, art.roadDark, smoothStep(distance, -0.035f, 0.0f));
-                out[0] = toByte(static_cast<float>(out[0]) * (1.0f - alpha) + road.r * alpha);
-                out[1] = toByte(static_cast<float>(out[1]) * (1.0f - alpha) + road.g * alpha);
-                out[2] = toByte(static_cast<float>(out[2]) * (1.0f - alpha) + road.b * alpha);
-                out[3] = toByte(static_cast<float>(out[3]) * (1.0f - alpha) + 255.0f * alpha);
-            }
         }
     }
 
@@ -1680,6 +1824,13 @@ std::shared_ptr<const LayeredMap::Art> LayeredMap::getArt(AssetManager& assetMan
                 SDLUtil::resizeImageNearest(originalSprite(assetManager, phys.get(), index, true), width, height);
         }
     });
+
+    const auto loadTexture = [&](const std::string& name) {
+        const auto hd = HdArt::loadMapArt(root, name, 1);
+        return hd ? SDLUtil::resizeImage(*hd, art->textureSize, art->textureSize) : SDLUtil::RgbaImage{};
+    };
+    art->road = loadTexture("road");
+    art->field = loadTexture("field");
 
     const auto loadTrees = [&](const std::string& name, bool pine, std::vector<size_t>& kinds) {
         for (int v = 1; v <= kTreeVariants; ++v) {
