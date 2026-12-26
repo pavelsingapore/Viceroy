@@ -141,6 +141,13 @@ public:
      * @return Shared pointer to the cached texture, or nullptr if loading failed.
      */
     std::shared_ptr<const CachedTexture> loadPicture(const std::string& filename);
+
+    /**
+     * Load a picture that exists only as replacement art (hd/pictures/NAME.png), such as the
+     * separate title of the main menu. Width and height give its frame in original pixels.
+     * @return nullptr when the file is missing or replacement art is off.
+     */
+    std::shared_ptr<const CachedTexture> loadHdOverlay(const std::string& name, int width, int height);
     
     /**
      * Load a sprite sheet file (.SS).

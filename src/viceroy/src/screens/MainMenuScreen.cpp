@@ -495,6 +495,11 @@ void MainMenuScreen::render(SDL_Renderer* renderer) {
         const int imgH = (_backgroundTexture->height > 0) ? _backgroundTexture->height : 200;
         const SDL_Rect bgRect = computeCoverBackgroundRect(screenW, screenH, imgW, imgH, aspectY);
         HdArt::renderCopy(renderer, _backgroundTexture->texture, nullptr, &bgRect);
+        if (_assetManager) {
+            if (const auto title = _assetManager->loadHdOverlay("OPENMENU_TITLE", imgW, imgH)) {
+                HdArt::renderCopy(renderer, title->texture, nullptr, &bgRect);
+            }
+        }
     }
 
     // Render active options dialog or UI-scaled main menu dialog (hidden while paused behind a sub-screen)

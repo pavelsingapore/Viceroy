@@ -37,6 +37,7 @@
 #include "screens/ColonyScreen.h"
 #include "screens/GameScreen.h"
 #include "screens/LoadGameScreen.h"
+#include "screens/DepartureFilmScreen.h"
 #include "screens/NewGameScreen.h"
 #include "screens/WoodcutScreen.h"
 
@@ -627,6 +628,24 @@ TEST(test_new_game_screen_subscreens_receive_renderer) {
 
   SDL_DestroyRenderer(renderer);
   SDL_FreeSurface(surface);
+}
+
+TEST(test_departure_film_captions) {
+  Colonize::GameData gameData;
+  assert(gameData.load(getTestAssetsPath()));
+  const auto captions = Viceroy::DepartureFilmScreen::buildCaptions(
+      gameData, Colonize::Nation::Dutch, Colonize::Difficulty::Governor, "Michiel De Ruyter");
+  for (const auto &caption : captions) {
+    assert(!caption.empty());
+    assert(caption.find_first_of("%^{}") == std::string::npos);
+  }
+  assert(captions[1].find("Governor") != std::string::npos);
+  assert(captions[1].find("Michiel De Ruyter") != std::string::npos);
+  assert(captions[2].find("Amsterdam") != std::string::npos);
+  assert(captions[3].find("Stadtholder of Netherlands") != std::string::npos);
+  assert(captions[6].find("Netherlands") != std::string::npos);
+  assert(Viceroy::DepartureFilmScreen::getFrameFilename(0) == "LEVN0001.PIK");
+  assert(Viceroy::DepartureFilmScreen::getFrameFilename(9) == "LEVN0010.PIK");
 }
 
 TEST(test_game_screen_side_panel_season_year_gold_tax) {
@@ -6438,6 +6457,7 @@ void run_save_game_loader_tests() {
   test_mini_map_zoom_viewport_indicator_runner r11;
   test_game_screen_escape_does_not_nudge_viewport_runner r12;
   test_new_game_screen_subscreens_receive_renderer_runner r13;
+  test_departure_film_captions_runner r13film;
   test_game_screen_side_panel_season_year_gold_tax_runner r14;
   test_unit_sprite_index_mapping_runner r15;
   test_artillery_damaged_flag_and_display_name_runner r15b;

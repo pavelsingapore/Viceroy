@@ -128,6 +128,34 @@ std::shared_ptr<const CachedTexture> AssetManager::loadPicture(const std::string
     }
 }
 
+std::shared_ptr<const CachedTexture> AssetManager::loadHdOverlay(const std::string& name, int width, int height) {
+    const auto it = _pictures.find(name);
+    if (it != _pictures.end()) {
+        return it->second;
+    }
+    auto& entry = _pictures[name]; // stays empty when there is no file, so the disk is asked only once
+    const auto hd = _renderer ? HdArt::loadPicture(getHdArtPath(), name) : std::nullopt;
+    if (!hd) {
+        return nullptr;
+    }
+    // Nothing in the original art to fall back on, so the base texture is only a transparent frame.
+    const std::vector<uint32_t> clear(static_cast<size_t>(width) * static_cast<size_t>(height), 0);
+    SDL_Texture* texture = SDL_CreateTexture(_renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, width, height);
+    if (!texture) {
+        return nullptr;
+    }
+    SDL_UpdateTexture(texture, nullptr, clear.data(), width * 4);
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+    HdArt::attach(_renderer, texture, *hd);
+
+    auto cached = std::make_shared<CachedTexture>();
+    cached->texture = texture;
+    cached->width = width;
+    cached->height = height;
+    entry = cached;
+    return cached;
+}
+
 // Ships float, so they cast no shadow on the ground.
 static bool isShipIcon(size_t index) {
     return (index >= 5 && index <= 7) || index == 14 || index == 15 || index == 127;

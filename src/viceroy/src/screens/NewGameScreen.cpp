@@ -1,4 +1,5 @@
 #include "screens/NewGameScreen.h"
+#include "screens/DepartureFilmScreen.h"
 #include "screens/GameScreen.h"
 #include "GameState.h"
 #include "game/SaveGameLoader.h"
@@ -874,8 +875,9 @@ ScreenResult NewGameScreen::handleEvent(const SDL_Event& event) {
         case SubScreenResult::Complete:
             advancePhase();
             if (_phase == Phase::Done && _pendingGameScreen) {
-                // Replace root screen with the game screen
-                setRootScreen(std::move(_pendingGameScreen));
+                // Show the ship leaving the home port, then the game screen
+                setRootScreen(std::make_unique<DepartureFilmScreen>(
+                    std::move(_pendingGameScreen), _nation, _difficulty, _leaderName));
                 return ScreenResult::SetRootScreen;
             }
             if (_phase == Phase::Done && !_pendingGameScreen && !_errorDialog) {
