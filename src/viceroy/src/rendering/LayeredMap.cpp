@@ -23,6 +23,7 @@ namespace {
 
 constexpr int kGroundCount = 14;
 constexpr int kLandCount = 10;
+constexpr int kScrub = 8;
 constexpr int kArctic = 9;
 constexpr int kOcean = 10;
 constexpr int kSeaLane = 11;
@@ -344,6 +345,7 @@ struct LayeredMap::Art {
     // Free-standing forests, hills and mountains: kind, version, size.
     // No versions = use the connected PHYS0.SS sprites.
     std::array<std::vector<std::vector<SDLUtil::RgbaImage>>, 3> clumps;
+    std::vector<SDLUtil::RgbaImage> cactus; // stands on scrub, which is plain desert then
     std::array<std::vector<SDLUtil::RgbaImage>, 3> shoreDetails; // rocks, boulders, tufts of grass
     Rgb bank;
     Rgb shallow;
@@ -547,137 +549,120 @@ constexpr std::array<std::array<int, 2>, 8> kRoadDirections = {{
     {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}}};
 
 struct RiverPath {
-    std::vector<SDL_FPoint> points; // smooth line, in tiles relative to the tile's corner
+    std::vector<SDL_FPoint> points; // smooth line, in tiles relative to the chunk
     int start = -1;                 // directions of the edges it touches, -1 = a spring or a fork
     int end = -1;
 };
 
-/**
- * The course of a river through one tile. The turns are traced from the river sprites of the
- * original (PHYS0.SS 16-31), so a river bends where the player remembers it.
- */
-std::vector<RiverPath> riverPaths(uint8_t links, int worldX, int worldY) {
-    enum { E = 0, W = 1, S = 2, N = 3 }; // indices of kRiverDirections
-    struct Course {
-        int start;
-        int end;
-        std::vector<SDL_FPoint> bends;
-        bool mirrored = false; // may be flipped, so that a long straight river does not repeat itself
-    };
-    const Course eastWest{W, E, {{0.20f, 0.40f}, {0.36f, 0.27f}, {0.52f, 0.46f}, {0.66f, 0.65f}, {0.82f, 0.52f}}};
-    const Course northSouth{N, S, {{0.42f, 0.14f}, {0.27f, 0.32f}, {0.40f, 0.52f}, {0.65f, 0.64f}, {0.64f, 0.84f}}};
-    std::vector<Course> courses;
-    switch (links & 0x0F) {
-        case Colonize::PhysConnection::East:
-            courses = {{-1, E, {{0.10f, 0.20f}, {0.30f, 0.42f}, {0.55f, 0.60f}, {0.78f, 0.52f}}}};
-            break;
-        case Colonize::PhysConnection::West:
-            courses = {{-1, W, {{0.70f, 0.12f}, {0.62f, 0.38f}, {0.42f, 0.58f}, {0.18f, 0.55f}}}};
-            break;
-        case Colonize::PhysConnection::South:
-            courses = {{-1, S, {{0.10f, 0.20f}, {0.38f, 0.24f}, {0.57f, 0.42f}, {0.55f, 0.72f}}}};
-            break;
-        case Colonize::PhysConnection::North:
-            courses = {{-1, N, {{0.78f, 0.82f}, {0.56f, 0.62f}, {0.42f, 0.42f}, {0.46f, 0.20f}}}};
-            break;
-        case Colonize::PhysConnection::EastWest:
-            courses = {eastWest};
-            courses[0].mirrored = true;
-            break;
-        case Colonize::PhysConnection::NorthSouth:
-            courses = {northSouth};
-            courses[0].mirrored = true;
-            break;
-        case Colonize::PhysConnection::SouthEast:
-            courses = {{S, E, {{0.42f, 0.78f}, {0.28f, 0.54f}, {0.40f, 0.30f}, {0.62f, 0.36f}, {0.80f, 0.50f}}}};
-            break;
-        case Colonize::PhysConnection::SouthWest:
-            courses = {{W, S, {{0.20f, 0.42f}, {0.36f, 0.24f}, {0.62f, 0.22f}, {0.72f, 0.44f}, {0.60f, 0.72f}}}};
-            break;
-        case Colonize::PhysConnection::NorthEast:
-            courses = {{N, E, {{0.42f, 0.22f}, {0.30f, 0.48f}, {0.42f, 0.74f}, {0.66f, 0.72f}, {0.82f, 0.52f}}}};
-            break;
-        case Colonize::PhysConnection::NorthWest:
-            courses = {{N, W, {{0.66f, 0.20f}, {0.74f, 0.48f}, {0.56f, 0.73f}, {0.32f, 0.68f}, {0.16f, 0.50f}}}};
-            break;
-        case Colonize::PhysConnection::EastWest | Colonize::PhysConnection::South:
-            courses = {eastWest, {-1, S, {{0.52f, 0.46f}, {0.42f, 0.66f}, {0.50f, 0.84f}}}};
-            break;
-        case Colonize::PhysConnection::EastWest | Colonize::PhysConnection::North:
-            courses = {eastWest, {-1, N, {{0.52f, 0.46f}, {0.66f, 0.30f}, {0.60f, 0.14f}}}};
-            break;
-        case Colonize::PhysConnection::NorthSouth | Colonize::PhysConnection::East:
-            courses = {northSouth, {-1, E, {{0.40f, 0.52f}, {0.60f, 0.40f}, {0.80f, 0.50f}}}};
-            break;
-        case Colonize::PhysConnection::NorthSouth | Colonize::PhysConnection::West:
-            courses = {northSouth, {-1, W, {{0.40f, 0.52f}, {0.26f, 0.64f}, {0.13f, 0.50f}}}};
-            break;
-        case Colonize::PhysConnection::All:
-            courses = {eastWest,
-                       {-1, N, {{0.52f, 0.46f}, {0.66f, 0.30f}, {0.60f, 0.14f}}},
-                       {-1, S, {{0.52f, 0.46f}, {0.42f, 0.66f}, {0.50f, 0.84f}}}};
-            break;
-        default:
-            return {};
+SDL_FPoint unit(SDL_FPoint v) {
+    const float length = std::max(1e-4f, std::hypot(v.x, v.y));
+    return {v.x / length, v.y / length};
+}
+
+/** Where a river crosses an edge of a tile. Both tiles at the edge compute the same point. */
+SDL_FPoint riverCrossing(int tx, int ty, int direction, int firstTileX, int firstTileY) {
+    const Direction& d = kRiverDirections[static_cast<size_t>(direction)];
+    const float along = 0.22f * jitter(firstTileX + tx + std::min(d.dx, 0), firstTileY + ty + std::min(d.dy, 0),
+                                       d.dx != 0 ? 13 : 14);
+    const auto x = static_cast<float>(tx) + 0.5f;
+    const auto y = static_cast<float>(ty) + 0.5f;
+    return d.dx != 0 ? SDL_FPoint{x + 0.5f * static_cast<float>(d.dx), y + along}
+                     : SDL_FPoint{x + along, y + 0.5f * static_cast<float>(d.dy)};
+}
+
+/** Middle of the other places a river reaches in a tile, seen from one of its edges. */
+SDL_FPoint riverBeyond(const Tile& tile, int tx, int ty, int from, int firstTileX, int firstTileY) {
+    SDL_FPoint sum{0.0f, 0.0f};
+    float count = 0.0f;
+    for (int k = 0; k < 4; ++k) {
+        if (k == from || (tile.riverLinks & kRiverDirections[static_cast<size_t>(k)].bit) == 0) continue;
+        const SDL_FPoint p = riverCrossing(tx, ty, k, firstTileX, firstTileY);
+        sum = {sum.x + p.x, sum.y + p.y};
+        count += 1.0f;
     }
+    if (count > 0.0f) return {sum.x / count, sum.y / count};
+    if (tile.riverLinks != 0) return {static_cast<float>(tx) + 0.5f, static_cast<float>(ty) + 0.5f};
+    const Direction& d = kRiverDirections[static_cast<size_t>(from)]; // the sea: straight on
+    return {static_cast<float>(tx) + 0.5f - 0.5f * static_cast<float>(d.dx),
+            static_cast<float>(ty) + 0.5f - 0.5f * static_cast<float>(d.dy)};
+}
 
-    constexpr float crossingX = 0.53f;
-    constexpr float crossingY = 0.45f;
-    const bool forked = courses.size() > 1;
-    // Both tiles at a shared edge compute the same crossing point.
-    const auto crossing = [&](int direction) {
-        const Direction& d = kRiverDirections[static_cast<size_t>(direction)];
-        const float along = 0.09f * jitter(worldX + std::min(d.dx, 0), worldY + std::min(d.dy, 0), d.dx != 0 ? 13 : 14);
-        return d.dx != 0 ? SDL_FPoint{d.dx > 0 ? 1.0f : 0.0f, crossingY + along}
-                         : SDL_FPoint{crossingX + along, d.dy > 0 ? 1.0f : 0.0f};
+/**
+ * The course of a river through one tile. It enters and leaves in the direction from the tile
+ * before to the tile after, so it sweeps through corners and runs diagonally over steps.
+ */
+std::vector<RiverPath> riverPaths(const LayeredMap::ChunkInput& input, int tx, int ty, int firstTileX, int firstTileY) {
+    const Tile& tile = tileAt(input, tx, ty);
+    const int wx = firstTileX + tx;
+    const int wy = firstTileY + ty;
+    const auto linked = [&](int k) { return (tile.riverLinks & kRiverDirections[static_cast<size_t>(k)].bit) != 0; };
+    const auto crossing = [&](int k) { return riverCrossing(tx, ty, k, firstTileX, firstTileY); };
+    // Direction of the river where it leaves over edge k
+    const auto outward = [&](int k) {
+        const Direction& d = kRiverDirections[static_cast<size_t>(k)];
+        const SDL_FPoint before = riverBeyond(tile, tx, ty, k, firstTileX, firstTileY);
+        const SDL_FPoint after = riverBeyond(tileAt(input, tx + d.dx, ty + d.dy), tx + d.dx, ty + d.dy, k ^ 1, firstTileX, firstTileY);
+        const SDL_FPoint course = unit({after.x - before.x, after.y - before.y});
+        const float turn = 0.85f * jitter(wx + std::min(d.dx, 0), wy + std::min(d.dy, 0), d.dx != 0 ? 15 : 16);
+        const float c = std::cos(turn);
+        const float n = std::sin(turn);
+        // Never along the edge, where the river would leave the tile too early
+        const SDL_FPoint turned{course.x * c - course.y * n, course.x * n + course.y * c};
+        return unit({turned.x + 0.45f * static_cast<float>(d.dx), turned.y + 0.45f * static_cast<float>(d.dy)});
     };
-    // Rivers cross an edge at a right angle, so they continue smoothly in the next tile.
-    const auto beyond = [&](int direction, SDL_FPoint p) {
-        const Direction& d = kRiverDirections[static_cast<size_t>(direction)];
-        return SDL_FPoint{p.x + 0.2f * static_cast<float>(d.dx), p.y + 0.2f * static_cast<float>(d.dy)};
+    const auto curve = [&](SDL_FPoint a, SDL_FPoint fromA, SDL_FPoint b, SDL_FPoint toB, int salt) {
+        const float distance = std::hypot(b.x - a.x, b.y - a.y);
+        const SDL_FPoint normal = unit({a.y - b.y, b.x - a.x});
+        const float bend = jitter(wx, wy, salt);
+        const float swing = distance * (bend < 0.0f ? -0.10f : 0.10f) + 0.05f * distance * bend;
+        std::vector<SDL_FPoint> points;
+        constexpr int steps = 24;
+        for (int i = 0; i <= steps; ++i) {
+            const float t = static_cast<float>(i) / steps;
+            const float h1 = t * t * (3.0f - 2.0f * t);
+            const float m0 = t * (1.0f - t) * (1.0f - t) * distance;
+            const float m1 = t * t * (t - 1.0f) * distance;
+            const float window = std::sin(3.14159265f * t);
+            const float meander = swing * window * window * std::sin(6.2831853f * t); // a gentle S, still at both ends
+            points.push_back({a.x + (b.x - a.x) * h1 + fromA.x * m0 + toB.x * m1 + normal.x * meander,
+                              a.y + (b.y - a.y) * h1 + fromA.y * m0 + toB.y * m1 + normal.y * meander});
+        }
+        return points;
     };
+    const auto reversed = [](SDL_FPoint v) { return SDL_FPoint{-v.x, -v.y}; };
 
+    std::vector<int> sides;
+    for (int k = 0; k < 4; ++k) {
+        if (linked(k)) sides.push_back(k);
+    }
+    if (sides.empty()) return {};
+    if (sides.size() == 1) { // a spring somewhere near the middle
+        const int k = sides[0];
+        const SDL_FPoint spring{static_cast<float>(tx) + 0.5f + 0.16f * jitter(wx, wy, 11),
+                                static_cast<float>(ty) + 0.5f + 0.16f * jitter(wx, wy, 12)};
+        const SDL_FPoint edge = crossing(k);
+        const SDL_FPoint out = outward(k);
+        const float turn = 0.9f * jitter(wx, wy, 18);
+        const SDL_FPoint first{out.x * std::cos(turn) - out.y * std::sin(turn), out.x * std::sin(turn) + out.y * std::cos(turn)};
+        return {{curve(spring, first, edge, out, 19), -1, k}};
+    }
+    // The main course joins two edges, opposite ones when it can. Others flow into it.
+    std::array<int, 2> main{sides[0], sides[1]};
+    if (linked(0) && linked(1)) main = {0, 1};
+    else if (linked(2) && linked(3)) main = {2, 3};
     std::vector<RiverPath> paths;
-    for (Course& course : courses) {
-        if (course.mirrored && (hash(worldX, worldY, 17) & 1u) != 0) {
-            for (SDL_FPoint& p : course.bends) {
-                if (course.start == W) p.y = 2.0f * crossingY - p.y;
-                else p.x = 2.0f * crossingX - p.x;
-            }
-        }
-        if (!forked) {
-            for (size_t i = 0; i < course.bends.size(); ++i) {
-                course.bends[i].x += 0.05f * jitter(worldX, worldY, 60 + static_cast<int>(i));
-                course.bends[i].y += 0.05f * jitter(worldX, worldY, 70 + static_cast<int>(i));
-            }
-        }
-        std::vector<SDL_FPoint> knots; // the first and last only give the direction
-        if (course.start >= 0) {
-            const SDL_FPoint edge = crossing(course.start);
-            knots.push_back(beyond(course.start, edge));
-            knots.push_back(edge);
-        } else {
-            knots.push_back(course.bends.front());
-        }
-        knots.insert(knots.end(), course.bends.begin(), course.bends.end());
-        const SDL_FPoint edge = crossing(course.end);
-        knots.push_back(edge);
-        knots.push_back(beyond(course.end, edge));
-
-        RiverPath path{{knots[1]}, course.start, course.end};
-        constexpr int steps = 5;
-        for (size_t k = 1; k + 2 < knots.size(); ++k) { // Catmull-Rom curve through the knots
-            const auto along = [&](float p0, float p1, float p2, float p3, float t) {
-                return 0.5f * (2.0f * p1 + (p2 - p0) * t + (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t * t +
-                               (3.0f * p1 - p0 - 3.0f * p2 + p3) * t * t * t);
-            };
-            for (int step = 1; step <= steps; ++step) {
-                const float t = static_cast<float>(step) / steps;
-                path.points.push_back({along(knots[k - 1].x, knots[k].x, knots[k + 1].x, knots[k + 2].x, t),
-                                       along(knots[k - 1].y, knots[k].y, knots[k + 1].y, knots[k + 2].y, t)});
-            }
-        }
-        paths.push_back(std::move(path));
+    paths.push_back({curve(crossing(main[0]), reversed(outward(main[0])), crossing(main[1]), outward(main[1]), 19), main[0], main[1]});
+    const std::vector<SDL_FPoint> course = paths.front().points;
+    const float flow = (hash(wx, wy, 17) & 1u) != 0 ? 1.0f : -1.0f;
+    int branch = 0;
+    for (const int k : sides) {
+        if (k == main[0] || k == main[1]) continue;
+        const size_t at = sides.size() == 3 ? 12 : (branch++ == 0 ? 8 : 16);
+        const SDL_FPoint along = unit({course[at + 1].x - course[at - 1].x, course[at + 1].y - course[at - 1].y});
+        const SDL_FPoint edge = crossing(k);
+        const SDL_FPoint inwards = unit({course[at].x - edge.x, course[at].y - edge.y});
+        const SDL_FPoint join = unit({inwards.x + flow * along.x, inwards.y + flow * along.y});
+        paths.push_back({curve(edge, reversed(outward(k)), course[at], join, 20), k, -1});
     }
     return paths;
 }
@@ -692,23 +677,20 @@ void drawRivers(LineField& field, const LayeredMap::ChunkInput& input, int first
             const Tile& tile = tileAt(input, tx, ty);
             if (tile.riverWidth == 0 || tile.riverLinks == 0) continue;
             const float width = riverWidth(tile);
-            const auto atChunk = [&](SDL_FPoint p) {
-                return SDL_FPoint{static_cast<float>(tx) + p.x, static_cast<float>(ty) + p.y};
-            };
             const bool spring = (tile.riverLinks & (tile.riverLinks - 1)) == 0;
-            for (const RiverPath& path : riverPaths(tile.riverLinks, firstTileX + tx, firstTileY + ty)) {
+            for (const RiverPath& path : riverPaths(input, tx, ty, firstTileX, firstTileY)) {
                 const auto count = static_cast<float>(path.points.size() - 1);
                 const auto widthAt = [&](size_t i) { // a river grows from its spring
                     return spring ? width * std::min(1.0f, 0.35f + static_cast<float>(i) / count) : width;
                 };
                 for (size_t i = 1; i < path.points.size(); ++i) {
-                    field.addSegment(atChunk(path.points[i - 1]), atChunk(path.points[i]), widthAt(i - 1), widthAt(i));
+                    field.addSegment(path.points[i - 1], path.points[i], widthAt(i - 1), widthAt(i));
                 }
                 for (const int side : {path.start, path.end}) {
                     if (side < 0) continue;
                     const Direction& d = kRiverDirections[static_cast<size_t>(side)];
                     if ((tile.riverMouths & d.bit) == 0) continue;
-                    const SDL_FPoint edge = atChunk(side == path.end ? path.points.back() : path.points.front());
+                    const SDL_FPoint edge = side == path.end ? path.points.back() : path.points.front();
                     const SDL_FPoint out{edge.x + 0.25f * static_cast<float>(d.dx), edge.y + 0.25f * static_cast<float>(d.dy)};
                     field.addSegment(edge, out, width, width * 1.7f); // cut through the beach as well
                 }
@@ -845,8 +827,9 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
     canvas.height = size;
     canvas.pixels.resize(static_cast<size_t>(size) * static_cast<size_t>(size) * 4);
 
-    // Dry ground: below 128 in the sea and in rivers, above it on land
+    // Dry ground: below 128 in the sea and in rivers, above it on land. `coast` leaves out the rivers.
     std::vector<uint8_t> shore(static_cast<size_t>(size) * static_cast<size_t>(size), 255);
+    std::vector<uint8_t> coast = shore;
     const auto shoreAt = [&](int x, int y) -> uint8_t& {
         return shore[static_cast<size_t>(y) * static_cast<size_t>(size) + static_cast<size_t>(x)];
     };
@@ -877,7 +860,11 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
                 }
             }
             if (!anyLand) {
-                for (int py = 0; py < tp; ++py) std::fill_n(&shoreAt(tx * tp, ty * tp + py), tp, uint8_t{0});
+                for (int py = 0; py < tp; ++py) {
+                    std::fill_n(&shoreAt(tx * tp, ty * tp + py), tp, uint8_t{0});
+                    std::fill_n(&coast[static_cast<size_t>(ty * tp + py) * static_cast<size_t>(size) + static_cast<size_t>(tx * tp)],
+                                tp, uint8_t{0});
+                }
             }
             if (allHidden || (!anyLand && !anySeaLane)) continue; // covered later, or open sea
             std::vector<std::array<size_t, 2>> coves; // half columns and rows filled in by a beach
@@ -950,6 +937,8 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
                         fromWater = std::min(fromSea, fromRiver);
                         coastal = 1.0f - smoothStep(fromSea, 0.11f, 0.27f);
                         shoreAt(canvasX, canvasY) = toByte(128.0f + 800.0f * fromWater);
+                        coast[static_cast<size_t>(canvasY) * static_cast<size_t>(size) + static_cast<size_t>(canvasX)] =
+                            toByte(128.0f + 800.0f * fromSea);
                     }
                     const float landAlpha = smoothStep(fromWater, -0.8f * pixel, 0.8f * pixel);
 
@@ -1040,7 +1029,8 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
         const auto& sprite = art.sprites[static_cast<size_t>(index)];
         if (!sprite.empty()) placeSprite(canvas, sprite, tx * tp, ty * tp, clip);
     };
-    const auto placeClumpAt = [&](size_t kind, uint32_t pick, float cx, float cy, float tiles) {
+    const auto placeClumpAt = [&](size_t kind, uint32_t pick, float cx, float cy, float tiles,
+                                  const std::vector<uint8_t>* clip) {
         const auto& versions = art.clumps[kind];
         const auto& sizes = versions[pick % versions.size()];
         const auto step = static_cast<size_t>(std::lround((tiles - kClumpSizes.front()) / kClumpSizeStep));
@@ -1048,7 +1038,7 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
         placeSprite(canvas, sprite,
                     static_cast<int>(std::lround(cx * static_cast<float>(tp) - 0.5f * static_cast<float>(sprite.width))),
                     static_cast<int>(std::lround(cy * static_cast<float>(tp) - 0.5f * static_cast<float>(sprite.height))),
-                    &shore);
+                    clip);
     };
     const auto placeClump = [&](size_t kind, int tx, int ty) {
         const Tile& tile = tileAt(input, tx, ty);
@@ -1066,12 +1056,12 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
         const float height = 1.0f - north - south;
         if (kind == 0 && tile.riverWidth > 0 && tile.riverLinks != 0) {
             // Smaller groups on the banks, as far from the water as they get
-            const auto paths = riverPaths(tile.riverLinks, wx, wy);
+            const auto paths = riverPaths(input, tx, ty, firstTileX, firstTileY);
             const auto clearance = [&](float x, float y) {
                 float nearest = 9.0f;
                 for (const RiverPath& path : paths) {
                     for (const SDL_FPoint& p : path.points) {
-                        nearest = std::min(nearest, std::hypot(static_cast<float>(tx) + p.x - x, static_cast<float>(ty) + p.y - y));
+                        nearest = std::min(nearest, std::hypot(p.x - x, p.y - y));
                     }
                 }
                 return nearest - 0.5f * riverWidth(tile);
@@ -1104,7 +1094,7 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
             std::sort(groups.begin(), groups.end(), [](const Group& a, const Group& b) { return a.y < b.y; });
             for (size_t n = 0; n < groups.size(); ++n) {
                 placeClumpAt(kind, hash(wx, wy, 33 + static_cast<int>(n)), groups[n].x, groups[n].y,
-                             std::max(groups[n].size, kClumpSizes.front()));
+                             std::max(groups[n].size, kClumpSizes.front()), &coast); // trees stand in front of the river
             }
             return;
         }
@@ -1114,7 +1104,7 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
         placeClumpAt(kind, hash(wx, wy, 30),
                      left + 0.5f * width + 0.5f * slackX * jitter(wx, wy, 31) * (west < 0.0f && east < 0.0f ? 1.0f : 0.3f),
                      top + 0.5f * height + 0.5f * slackY * jitter(wx, wy, 32) * (north < 0.0f && south < 0.0f ? 1.0f : 0.3f),
-                     size);
+                     size, &shore);
     };
     for (int ty = -1; ty <= kTiles; ++ty) {
         for (int tx = -1; tx <= kTiles; ++tx) {
@@ -1123,6 +1113,28 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
             if (tile.forest >= 0) {
                 if (art.clumps[0].empty()) place(tile.forest, tx, ty, &shore);
                 else placeClump(0, tx, ty);
+            }
+            if (tile.ground == kScrub && tile.forest < 0 && tile.relief < 0 && !art.cactus.empty()) {
+                const auto paths = riverPaths(input, tx, ty, firstTileX, firstTileY);
+                for (int n = 0; n < 4; ++n) { // back row first
+                    const int wx = firstTileX + tx;
+                    const int wy = firstTileY + ty;
+                    if (n > 0 && (hash(wx, wy, 92 + n) & 3u) == 0) continue; // fewer here and there
+                    const auto& sprite = art.cactus[hash(wx, wy, 80 + n) % art.cactus.size()];
+                    const float x = static_cast<float>(tx) + (n % 2 == 0 ? 0.27f : 0.73f) + 0.21f * jitter(wx, wy, 84 + n);
+                    const float foot = static_cast<float>(ty) + (n < 2 ? 0.42f : 0.88f) + 0.10f * jitter(wx, wy, 88 + n);
+                    // Grows on dry ground, but may stand in front of a river
+                    bool dry = seaDistanceAt(input, x, foot, firstTileX, firstTileY) > 0.10f;
+                    for (const RiverPath& path : paths) {
+                        for (const SDL_FPoint& p : path.points) {
+                            dry = dry && std::hypot(p.x - x, p.y - foot) > 0.5f * riverWidth(tile) + 0.07f;
+                        }
+                    }
+                    if (!dry) continue;
+                    placeSprite(canvas, sprite,
+                                static_cast<int>(std::lround(x * static_cast<float>(tp))) - sprite.width / 2,
+                                static_cast<int>(std::lround(foot * static_cast<float>(tp))) - sprite.height, &coast);
+                }
             }
             if (tile.relief >= 0) {
                 const size_t kind = tile.relief >= Colonize::PhysBase::Hill ? 1 : 2;
@@ -1404,12 +1416,24 @@ std::shared_ptr<const LayeredMap::Art> LayeredMap::getArt(AssetManager& assetMan
     art->tilePixels = tilePixels;
     art->textureSize = tilePixels * kTextureTiles;
 
+    for (int v = 1; v <= kVariants; ++v) {
+        const auto hd = HdArt::loadMapArt(root, "cactus", v);
+        if (!hd) continue;
+        const float factor = 0.36f * static_cast<float>(tilePixels) / static_cast<float>(std::max(hd->width, hd->height));
+        art->cactus.push_back(
+            SDLUtil::resizeImage(*hd, std::max(1, static_cast<int>(std::lround(static_cast<float>(hd->width) * factor))),
+                                 std::max(1, static_cast<int>(std::lround(static_cast<float>(hd->height) * factor)))));
+    }
+    const auto groundName = [&](int type) {
+        return kGroundNames[static_cast<size_t>(type == kScrub && !art->cactus.empty() ? 1 : type)];
+    };
+
     parallelFor(kGroundCount, [&](int type) {
         auto& versions = art->ground[static_cast<size_t>(type)];
         Channels first;
         for (int v = 0; v < kVariants; ++v) {
             auto& version = versions[static_cast<size_t>(v)];
-            if (const auto hd = HdArt::loadMapArt(root, kGroundNames[static_cast<size_t>(type)], v + 1);
+            if (const auto hd = HdArt::loadMapArt(root, groundName(type), v + 1);
                 hd && (v == 0 || !versions[0].empty())) {
                 version = makeSeamless(SDLUtil::resizeImage(*hd, art->textureSize, art->textureSize));
                 if (v == 0) first = measure(version);

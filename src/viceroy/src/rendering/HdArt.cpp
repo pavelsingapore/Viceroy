@@ -7,9 +7,13 @@
 #include <unordered_map>
 #include <vector>
 
+#include "colonize/PhysSprites.h"
+
 namespace Viceroy::HdArt {
 
 namespace {
+
+constexpr size_t kFishSprite = 96;
 
 struct Level {
     SDL_Texture* texture = nullptr;
@@ -123,6 +127,44 @@ void detach(SDL_Texture* texture) {
     if (it->second.shadowTexture) SDL_DestroyTexture(it->second.shadowTexture);
     registry().erase(it);
 }
+
+namespace {
+
+/** Resources lie on forests and fields of their own color; a thin black line keeps them apart. */
+SDLUtil::RgbaImage withOutline(const SDLUtil::RgbaImage& image) {
+    const float radius = 0.021f * static_cast<float>(image.width); // about one screen pixel at normal zoom
+    const int reach = static_cast<int>(std::ceil(radius));
+    // Make room for the line inside the frame.
+    const auto small = SDLUtil::resizeImage(image, std::max(1, image.width - 2 * reach), std::max(1, image.height - 2 * reach));
+    const auto alphaAt = [&](int x, int y) {
+        x -= reach;
+        y -= reach;
+        return x < 0 || y < 0 || x >= small.width || y >= small.height ? 0 : static_cast<int>(small.at(x, y)[3]);
+    };
+    SDLUtil::RgbaImage out = image;
+    for (int y = 0; y < image.height; ++y) {
+        for (int x = 0; x < image.width; ++x) {
+            float line = 0.0f;
+            for (int dy = -reach; dy <= reach; ++dy) {
+                for (int dx = -reach; dx <= reach; ++dx) {
+                    const float cover = std::clamp(radius + 0.5f - std::hypot(static_cast<float>(dx), static_cast<float>(dy)), 0.0f, 1.0f);
+                    if (cover > 0.0f) line = std::max(line, cover * static_cast<float>(alphaAt(x + dx, y + dy)));
+                }
+            }
+            const int alpha = alphaAt(x, y);
+            const float behind = line * static_cast<float>(255 - alpha) / 255.0f;
+            const float total = static_cast<float>(alpha) + behind;
+            uint8_t* o = out.at(x, y);
+            for (int c = 0; c < 3; ++c) { // the line is black
+                o[c] = alpha == 0 ? 0 : static_cast<uint8_t>(static_cast<float>(small.at(x - reach, y - reach)[c] * alpha) / total);
+            }
+            o[3] = static_cast<uint8_t>(std::min(255.0f, total));
+        }
+    }
+    return out;
+}
+
+} // namespace
 
 GroundShadow makeGroundShadow(const SDLUtil::RgbaImage& sprite) {
     constexpr int kHeight = 96; // soft edges need no more detail
@@ -295,7 +337,11 @@ std::optional<SDLUtil::RgbaImage> loadSprite(const std::string& root, const std:
     if (root.empty()) return std::nullopt;
     std::string number = std::to_string(index);
     number.insert(0, number.size() < 3 ? 3 - number.size() : 0, '0');
-    return loadIfPresent(std::filesystem::path(root) / "sprites" / stem(sheetFile) / (number + suffix + ".png"));
+    auto image = loadIfPresent(std::filesystem::path(root) / "sprites" / stem(sheetFile) / (number + suffix + ".png"));
+    // Resources on land. The fish is left out: its rings belong to the water.
+    const bool resource = stem(sheetFile) == "PHYS0" && index >= Colonize::PhysBase::Resource &&
+                          index <= Colonize::PhysSpecial::LostCityRumour && index != kFishSprite;
+    return image && resource ? withOutline(*image) : image;
 }
 
 std::optional<SDLUtil::RgbaImage> loadMapArt(const std::string& root, const std::string& name, int variant) {
