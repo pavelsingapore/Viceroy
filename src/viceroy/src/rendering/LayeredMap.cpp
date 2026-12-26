@@ -38,6 +38,11 @@ constexpr std::array<const char*, kGroundCount> kGroundNames = {
 constexpr float kGroundSoftness = 0.24f;
 constexpr float kFogSoftness = 0.18f;
 
+// River widths, in tiles.
+constexpr float kSmallRiverWidth = 0.13f;
+constexpr float kLargeRiverWidth = 0.24f;
+constexpr float kRiverMouthGrowth = 0.12f; // added on both sides where a river meets the sea
+
 // Free-standing art is prepared in these sizes, in tiles. The largest leans over its neighbours.
 constexpr float kClumpSizeStep = 0.07f;
 constexpr std::array<float, 10> kClumpSizes = {0.55f, 0.62f, 0.69f, 0.76f, 0.83f, 0.90f, 0.97f, 1.04f, 1.11f, 1.18f};
@@ -547,7 +552,7 @@ void drawRivers(LineField& field, const LayeredMap::ChunkInput& input, int first
             if (tile.riverWidth == 0 || tile.riverLinks == 0) continue;
             const int wx = firstTileX + tx;
             const int wy = firstTileY + ty;
-            const float width = tile.riverWidth == 2 ? 0.40f : 0.22f;
+            const float width = tile.riverWidth == 2 ? kLargeRiverWidth : kSmallRiverWidth;
             const SDL_FPoint center{static_cast<float>(tx) + 0.5f + 0.14f * jitter(wx, wy, 11),
                                     static_cast<float>(ty) + 0.5f + 0.14f * jitter(wx, wy, 12)};
             struct Arm {
@@ -814,7 +819,7 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
                             // A river widens into a funnel where it reaches the sea.
                             const float open = 1.0f - std::clamp((shape - 0.5f) / 0.45f, 0.0f, 1.0f);
                             const float line = rivers.at(canvasX, canvasY);
-                            if (line < kLineReach) fromRiver = line - 0.20f * open * open + 0.014f * wobble;
+                            if (line < kLineReach) fromRiver = line - kRiverMouthGrowth * open * open + 0.014f * wobble;
                         }
                         fromWater = std::min(fromSea, fromRiver);
                         coastal = 1.0f - smoothStep(fromSea, 0.11f, 0.27f);
@@ -935,7 +940,7 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
         const float height = 1.0f - north - south;
         if (kind == 0 && tile.riverWidth > 0 && tile.riverLinks != 0) {
             // Smaller groups on both banks instead of one that the river would cut through
-            const float half = tile.riverWidth == 2 ? 0.20f : 0.12f;
+            const float half = 0.5f * (tile.riverWidth == 2 ? kLargeRiverWidth : kSmallRiverWidth) + 0.01f;
             for (int j = 0; j < 2; ++j) {
                 for (int i = 0; i < 2; ++i) {
                     const float cellW = i == 0 ? 0.5f - half - west : 0.5f - half - east;
