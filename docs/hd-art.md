@@ -30,6 +30,7 @@ The original `.FF` fonts still decide the line height, the colors and the greate
 | :--- | :--- |
 | `hd/pictures/NAME.png` | `NAME.PIK`. Same proportions as the original. |
 | `hd/pictures/OPENMENU_TITLE.png` | The title of the main menu as a transparent picture in the frame of `OPENMENU.png`, drawn over it. Left out when missing, for a menu picture that contains the title. |
+| `hd/pictures/WOOD.png` | One seamless board in the proportions of the screen (320x200 original pixels), repeated and never stretched. Used for everything the game tiles with `WOODTILE.SS` (dialogs, menus, bars, side panel) and for the plain backgrounds `WOODPANL.PIK` and `WOODPAN2.PIK`. |
 | `hd/sprites/SHEET/NNN.png` | Sprite `NNN` (three digits, from `000`) of `SHEET.SS`. |
 | `hd/sprites/ICONS/NNN_sea.png` | The same ship in the water (at sea on the map, in the European harbor and in a colony's port), with a waterline and wake. Falls back to `NNN.png`. |
 | `hd/sprites/ICONS/010_tribe.png` (also `011` to `013`) | Pennants of a village in shades of grey, in the frame of the village. The game colors them for the tribe. Without the file, camps and longhouses get the colored pixels of the original. |

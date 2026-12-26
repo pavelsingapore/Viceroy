@@ -177,11 +177,7 @@ bool fillTiledRect(SDL_Renderer* renderer,
     if (!renderer || !assetManager || destRect.w <= 0 || destRect.h <= 0) {
         return false;
     }
-    auto ss = assetManager->loadSpriteSheet(spriteSheetFile);
-    if (!ss || spriteIndex >= ss->getSpriteCount()) {
-        return false;
-    }
-    SDL_Texture* tile = ss->getSprite(spriteIndex);
+    SDL_Texture* tile = assetManager->getTile(spriteSheetFile, spriteIndex);
     if (!tile) {
         return false;
     }

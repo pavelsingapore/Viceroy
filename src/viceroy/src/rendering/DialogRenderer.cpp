@@ -1022,14 +1022,10 @@ void DialogRenderer::renderDialogBox(int x, int y, int width, int height) {
   bool drewBackground = false;
 
   if (_assetManager) {
-    auto woodTile = _assetManager->loadSpriteSheet("WOODTILE.SS");
-    if (woodTile && woodTile->getSpriteCount() > 0) {
-      SDL_Texture *tileTexture = woodTile->getSprite(0);
-      if (tileTexture) {
-        SDL_Rect destRect = {x, y, width, height};
-        drewBackground = fillTiledTexture(_renderer, tileTexture, destRect,
-                                          nullptr, _scaleX, _scaleY);
-      }
+    if (SDL_Texture *tileTexture = _assetManager->getTile("WOODTILE.SS", 0)) {
+      SDL_Rect destRect = {x, y, width, height};
+      drewBackground = fillTiledTexture(_renderer, tileTexture, destRect,
+                                        nullptr, _scaleX, _scaleY);
     }
   }
 

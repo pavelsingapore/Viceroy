@@ -57,6 +57,9 @@ void AssetManager::setDefaultPalette(std::shared_ptr<Colonize::Palette> palette)
     _defaultPalette = palette;
 }
 
+// One board for everything made of wood, as large as the original screen (320x200).
+static const std::string kWoodBoard = "WOOD";
+
 std::string AssetManager::getFullPath(const std::string& filename) const {
     return _assetsPath + filename;
 }
@@ -115,7 +118,11 @@ std::shared_ptr<const CachedTexture> AssetManager::loadPicture(const std::string
         cached->texture = texture;
         cached->width = width;
         cached->height = height;
-        if (const auto hd = HdArt::loadPicture(getHdArtPath(), filename)) {
+        auto hd = HdArt::loadPicture(getHdArtPath(), filename);
+        if (!hd && (filename == "WOODPANL.PIK" || filename == "WOODPAN2.PIK")) {
+            hd = HdArt::loadPicture(getHdArtPath(), kWoodBoard); // plain wood in the original
+        }
+        if (hd) {
             HdArt::attach(_renderer, texture, *hd);
         }
         
@@ -154,6 +161,16 @@ std::shared_ptr<const CachedTexture> AssetManager::loadHdOverlay(const std::stri
     cached->height = height;
     entry = cached;
     return cached;
+}
+
+SDL_Texture* AssetManager::getTile(const std::string& sheetFile, size_t spriteIndex) {
+    if (sheetFile == "WOODTILE.SS") {
+        if (const auto board = loadHdOverlay(kWoodBoard, 320, 200)) {
+            return board->texture;
+        }
+    }
+    const auto sheet = loadSpriteSheet(sheetFile);
+    return sheet && spriteIndex < sheet->getSpriteCount() ? sheet->getSprite(spriteIndex) : nullptr;
 }
 
 // Ships float, so they cast no shadow on the ground.

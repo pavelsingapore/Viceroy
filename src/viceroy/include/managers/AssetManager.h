@@ -156,6 +156,13 @@ public:
      * @return nullptr when the file is missing or replacement art is off.
      */
     std::shared_ptr<const CachedTexture> loadHdOverlay(const std::string& name, int width, int height);
+
+    /**
+     * The texture to repeat over an area for a sprite: the large board of the replacement art
+     * (hd/pictures/WOOD.png) for WOODTILE.SS, otherwise the sprite itself.
+     * @return nullptr when there is no such sprite.
+     */
+    SDL_Texture* getTile(const std::string& sheetFile, size_t spriteIndex);
     
     /**
      * Load a sprite sheet file (.SS).

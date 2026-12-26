@@ -620,7 +620,6 @@ protected:
     std::string _backgroundFilename;
     size_t _backgroundSpriteIndex = 0;
     std::shared_ptr<const CachedTexture> _backgroundTexture;
-    std::shared_ptr<const CachedSpriteSheet> _backgroundSpriteSheet;
 
     // Modal dialog state
     Dialog* _lastModalDialog = nullptr;

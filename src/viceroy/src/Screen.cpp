@@ -57,7 +57,6 @@ void Screen::setBackgroundPicture(const std::string& filename) {
     _backgroundType = BackgroundType::Picture;
     _backgroundFilename = filename;
     _backgroundTexture = nullptr;
-    _backgroundSpriteSheet = nullptr;
     
     // Pre-load the texture if asset manager is available
     if (_assetManager && !filename.empty()) {
@@ -70,19 +69,12 @@ void Screen::setBackgroundTiledSprite(const std::string& filename, size_t sprite
     _backgroundFilename = filename;
     _backgroundSpriteIndex = spriteIndex;
     _backgroundTexture = nullptr;
-    _backgroundSpriteSheet = nullptr;
-    
-    // Pre-load the sprite sheet if asset manager is available
-    if (_assetManager && !filename.empty()) {
-        _backgroundSpriteSheet = _assetManager->loadSpriteSheet(filename);
-    }
 }
 
 void Screen::clearBackground() {
     _backgroundType = BackgroundType::None;
     _backgroundFilename.clear();
     _backgroundTexture = nullptr;
-    _backgroundSpriteSheet = nullptr;
 }
 
 void Screen::renderBackground(SDL_Renderer* renderer) {
@@ -108,13 +100,8 @@ void Screen::renderBackground(SDL_Renderer* renderer) {
             break;
             
         case BackgroundType::TiledSprite:
-            // Lazy-load if not yet loaded
-            if (!_backgroundSpriteSheet && _assetManager && !_backgroundFilename.empty()) {
-                _backgroundSpriteSheet = _assetManager->loadSpriteSheet(_backgroundFilename);
-            }
-            if (_backgroundSpriteSheet) {
-                SDL_Texture* tile = _backgroundSpriteSheet->getSprite(_backgroundSpriteIndex);
-                if (tile) {
+            if (_assetManager && !_backgroundFilename.empty()) {
+                if (SDL_Texture* tile = _assetManager->getTile(_backgroundFilename, _backgroundSpriteIndex)) {
                     Viceroy::fillTiledTexture(renderer, tile, fullViewport, nullptr, getScaleX(), getScaleY());
                 }
             }
