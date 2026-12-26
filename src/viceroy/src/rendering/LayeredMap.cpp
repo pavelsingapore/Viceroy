@@ -342,7 +342,6 @@ struct LayeredMap::Art {
     int tilePixels = 16;
     int textureSize = 64;
     std::array<std::array<SDLUtil::RgbaImage, kVariants>, kGroundCount> ground;
-    std::vector<HdArt::GroundShadow> shadows; // of the resources that have replacement art, scaled as well
     std::vector<SDLUtil::RgbaImage> sprites; // PHYS0.SS, scaled so that 16 pixels fill a tile
     // Free-standing forests, hills and mountains: kind, version, size.
     // No versions = use the connected PHYS0.SS sprites.
@@ -1233,15 +1232,6 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
             const Tile& tile = tileAt(input, tx, ty);
             if (tile.hidden) continue;
             place(tile.improvement, tx, ty, &shore);
-            if (tile.isLand() && tile.resource >= 0 && static_cast<size_t>(tile.resource) < art.shadows.size()) {
-                const auto& shadow = art.shadows[static_cast<size_t>(tile.resource)];
-                const auto& sprite = art.sprites[static_cast<size_t>(tile.resource)];
-                if (!shadow.image.empty()) {
-                    placeSprite(canvas, shadow.image,
-                                tx * tp + static_cast<int>(std::lround(shadow.x * static_cast<float>(sprite.width))),
-                                ty * tp + static_cast<int>(std::lround(shadow.y * static_cast<float>(sprite.height))), &shore);
-                }
-            }
             place(tile.resource, tx, ty, nullptr);
         }
     }
@@ -1532,7 +1522,6 @@ std::shared_ptr<const LayeredMap::Art> LayeredMap::getArt(AssetManager& assetMan
     });
 
     art->sprites.resize(phys->data->getSpriteCount());
-    art->shadows.resize(art->sprites.size());
     parallelFor(static_cast<int>(art->sprites.size()), [&](int i) {
         const auto index = static_cast<size_t>(i);
         const bool used = (i >= Colonize::PhysBase::Mountain && i < Colonize::PhysBase::Road) ||
@@ -1544,15 +1533,6 @@ std::shared_ptr<const LayeredMap::Art> LayeredMap::getArt(AssetManager& assetMan
         const int height = std::max(1, sprite.getHeight() * tilePixels / 16);
         if (const auto hd = HdArt::loadSprite(root, "PHYS0.SS", index)) {
             art->sprites[index] = SDLUtil::resizeImage(*hd, width, height);
-            if (i >= Colonize::PhysBase::Resource && i <= Colonize::PhysSpecial::LostCityRumour) {
-                auto& shadow = art->shadows[index];
-                shadow = HdArt::makeGroundShadow(*hd);
-                if (!shadow.image.empty()) {
-                    shadow.image = SDLUtil::resizeImage(
-                        shadow.image, std::max(1, static_cast<int>(std::lround(shadow.width * static_cast<float>(width)))),
-                        std::max(1, static_cast<int>(std::lround(shadow.height * static_cast<float>(height)))));
-                }
-            }
         } else {
             art->sprites[index] =
                 SDLUtil::resizeImageNearest(originalSprite(assetManager, phys.get(), index, true), width, height);

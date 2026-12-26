@@ -42,7 +42,7 @@ Without any `hd` folder, the layered map is still used, painted from the origina
 - `ImageUtils` (`sdlutil`) reads PNG files with `stb_image.h` (public domain) and resizes them.
 - `HdArt` attaches larger textures to an original-size base texture. Layout code keeps reading the original size, and `HdArt::renderCopy`, used instead of `SDL_RenderCopy`, picks the best size. Source rectangles stay in original pixels. New drawing code should use `HdArt::renderCopy`.
 - Land resources get a thin black outline when they are loaded, so the art should not have one.
-- Units, wagons and land resources that have replacement art get a soft ground shadow made from their own outline (`HdArt::makeGroundShadow`). Original sprites keep the original drop shadow, and ships at sea have none.
+- Units and wagons that have replacement art get a soft ground shadow made from their own outline (`HdArt::makeGroundShadow`). Original sprites keep the original drop shadow, and ships at sea have none. Resource icons have an outline and no shadow.
 - `LayeredMap` paints the map in chunks of 8x8 tiles on worker threads, at 16 to 128 pixels per tile. Land is transparent over two water layers. Tile shapes serve only as soft masks between terrain types; coasts get a beach of varying width, surf and shallow water; rivers widen where they meet the sea; rivers sweep from tile to tile in smooth bends (`riverPaths`) and pass behind trees and cactus; roads are curves; clumps and resources go on top. A chunk is painted again only when its tiles change, and chunks not in use are dropped above a memory limit.
 - Units, villages, colonies and labels are drawn over the map each frame.
 
