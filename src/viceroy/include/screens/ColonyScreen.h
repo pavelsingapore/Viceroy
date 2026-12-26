@@ -1,5 +1,6 @@
 #pragma once
 
+#include "widgets/GoodsBar.h"
 #include "Screen.h"
 #include "GameState.h"
 #include "widgets/TerrainBlender.h"
@@ -65,7 +66,7 @@ struct IndoorWorkerSpot {
  * - Middle Section: Scenic COLONY.PIK slice with rebel vs loyalist sentiments,
  *   working colonists on grass, harbor pier "No Ships In Port" with staging crates,
  *   net surplus production icons, and 3 view toggle buttons
- * - Warehouse Bar: 16 cargo bins with stock quantities & highlight, red 'E' Exit button
+ * - Warehouse Bar: 16 cargo bins with stock quantities & highlight
  */
 class ColonyScreen : public Screen {
 public:
@@ -83,6 +84,7 @@ public:
     ScreenResult update(float deltaTime) override;
     void render(SDL_Renderer* renderer) override;
     bool supportsWindowedSubScreen() const override { return true; }
+    bool closesOnOutsideClick() const override { return !_activeDialog && !_isDragging; }
     bool wantsTextInput() const override { return _activeDialog && _activeDialog->hasFocusedTextInput(); }
 
     int getColonyIndex() const { return _colonyIndex; }
@@ -153,7 +155,7 @@ public:
     int getSelectedCargoBin() const { return _selectedCargoBin; }
     void setSelectedCargoBin(int bin) { _selectedCargoBin = bin; }
     static SDL_Rect getStockBinRect(int binIndex) {
-        return SDL_Rect{binIndex * 19, 179, 20, 21};
+        return GoodsBar::cellRect(binIndex);
     }
 
     int getSelectedCitizenIndex() const { return _selectedCitizenIndex; }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "widgets/GoodsBar.h"
 #include "Screen.h"
 #include "GameState.h"
 #include "colonize/SaveGame.h"
@@ -46,7 +47,7 @@ enum class EuropeActionButton {
  * - Box 3: Harbor Basin (center-right) - docked ships and 6 wooden cargo hold slots
  * - Docks / Pier: Immigrants waiting on the wharf (recruitment, arming, boarding)
  * - Warehouse Trading Depot: 16 commodity bins with dynamic bid/ask prices and boycott status
- * - Action hotkeys & buttons: Recruit (R), Purchase (P), Train (T), Exit (E/ESC)
+ * - Action hotkeys & buttons: Recruit (R), Purchase (P), Train (T), Exit (closing cross, E/ESC)
  */
 class EuropeScreen : public Screen {
 public:
@@ -56,9 +57,7 @@ public:
     static constexpr int kHoldH = 12;
     static constexpr int kHoldSpacing = 12;
 
-    static constexpr int kWarehouseY = 179;
-    static constexpr int kBinWidth = 19;
-    static constexpr int kExitButtonX = 304;
+    static constexpr int kWarehouseY = GoodsBar::kY;
 
     explicit EuropeScreen(GameState* gameState = nullptr, std::function<void()> onClose = nullptr);
     ~EuropeScreen() override;
@@ -69,6 +68,7 @@ public:
     ScreenResult update(float deltaTime) override;
     void render(SDL_Renderer* renderer) override;
     bool supportsWindowedSubScreen() const override { return true; }
+    bool closesOnOutsideClick() const override { return !_activeDialog && !_isDragging; }
     bool wantsTextInput() const override { return _activeDialog && _activeDialog->hasFocusedTextInput(); }
 
     GameState* getGameState() const { return _gameState; }
@@ -131,7 +131,6 @@ public:
 
     static SDL_Rect getHoldRect(int slot);
     static SDL_Rect getCommodityBinRect(int binIndex);
-    static SDL_Rect getExitButtonRect();
     static SDL_Rect getRecruitButtonRect() { return SDL_Rect{281, 89, 37, 9}; }
     static SDL_Rect getPurchaseButtonRect() { return SDL_Rect{281, 100, 37, 9}; }
     static SDL_Rect getTrainButtonRect() { return SDL_Rect{281, 111, 37, 9}; }

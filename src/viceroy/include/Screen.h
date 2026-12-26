@@ -148,6 +148,21 @@ public:
     virtual bool supportsWindowedSubScreen() const { return false; }
 
     /**
+     * Whether a click outside this windowed sub-screen closes it right now.
+     * Such clicks never reach the screen underneath.
+     */
+    virtual bool closesOnOutsideClick() const { return false; }
+
+    /**
+     * Closing cross in the top right corner, in 320x200 space (click area).
+     */
+    static constexpr SDL_Rect getCloseButtonRect() { return SDL_Rect{308, 0, 12, 9}; }
+    static constexpr bool isOnCloseButton(int vx, int vy) {
+        const SDL_Rect r = getCloseButtonRect();
+        return vx >= r.x && vx < r.x + r.w && vy >= r.y && vy < r.y + r.h;
+    }
+
+    /**
      * Whether this screen currently has an active text input field that needs
      * SDL_TEXTINPUT events (managed automatically via SDL_StartTextInput/StopTextInput).
      */
@@ -521,6 +536,9 @@ public:
      */
     void fillTiledRect(const SDL_Rect& rect, const std::string& spriteSheetFile = "WOODTILE.SS", size_t spriteIndex = 0);
 
+    /** Draw the closing cross, in the color of the mini-map frame. */
+    void drawCloseButton();
+
     /**
      * Tile a texture across a target rectangle in screen pixel coordinates.
      */
@@ -666,6 +684,8 @@ public:
         _displayConfigCallback = std::move(callback);
     }
     bool isScreenWindowed(const Screen& screen) const;
+    /** Viewport of a windowed sub-screen plus its wooden frame. */
+    SDL_Rect getWindowFrameRect(const Screen& screen) const;
     SDL_Rect getViewportForScreen(const Screen& screen) const;
     float getScaleForScreen(const Screen& screen) const;
     float getScaleXForScreen(const Screen& screen) const;
@@ -743,6 +763,11 @@ private:
     std::vector<TransitionAction> _pendingTransitions;
     bool _destroying = false;
     bool _textInputActive = false;
+
+    // Press that started outside a windowed sub-screen (compared only, never dereferenced)
+    const Screen* _outsidePressScreen = nullptr;
+    uint8_t _outsidePressButton = 0;
+    bool handleOutsideClick(const Screen& screen, const SDL_Event& event, bool& close);
 
     SDL_Window* _window = nullptr;
     SDL_Renderer* _renderer = nullptr;

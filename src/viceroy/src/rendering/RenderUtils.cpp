@@ -701,4 +701,50 @@ int drawDosResourceIcons(SDL_Renderer* renderer,
     return std::min(layout.totalSpan, availableWidth);
 }
 
+void drawCross(SDL_Renderer* renderer, float centerX, float centerY, float reach, float stroke,
+               SDL_Color color, SDL_Color edgeColor) {
+    if (!renderer || reach <= 0.0f || stroke <= 0.0f) return;
+
+    const float edge = std::max(1.0f, stroke * 0.45f);
+    const float half = reach + stroke * 0.5f + edge + 1.0f;
+    const int left = static_cast<int>(std::floor(centerX - half));
+    const int top = static_cast<int>(std::floor(centerY - half));
+    const int size = static_cast<int>(std::ceil(half * 2.0f)) + 1;
+
+    std::vector<Colonize::RGBA> pixels(static_cast<size_t>(size) * size);
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const float dx = static_cast<float>(left + x) + 0.5f - centerX;
+            const float dy = static_cast<float>(top + y) + 0.5f - centerY;
+            // Distance to the nearer arm, each a segment along a diagonal.
+            const auto distanceTo = [&](float across, float along) {
+                const float past = std::max(0.0f, std::abs(along) - reach * 1.41421356f);
+                return std::hypot(across, past);
+            };
+            const float u = (dx + dy) * 0.70710678f;
+            const float v = (dx - dy) * 0.70710678f;
+            const float distance = std::min(distanceTo(u, v), distanceTo(v, u)) - stroke * 0.5f;
+            const float fill = std::clamp(0.5f - distance, 0.0f, 1.0f);
+            const float outline = std::clamp(0.5f - (distance - edge), 0.0f, 1.0f);
+            const auto mix = [&](uint8_t inner, uint8_t outer) {
+                return static_cast<uint8_t>(std::lround(outer + (inner - outer) * fill));
+            };
+            pixels[static_cast<size_t>(y) * size + x] = Colonize::RGBA{
+                mix(color.r, edgeColor.r), mix(color.g, edgeColor.g), mix(color.b, edgeColor.b),
+                static_cast<uint8_t>(std::lround(255.0f * outline))};
+        }
+    }
+
+    SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormatFrom(
+        pixels.data(), size, size, 32, size * 4, SDL_PIXELFORMAT_RGBA32);
+    if (!surface) return;
+    if (SDL_Texture* texture = SDL_CreateTextureFromSurface(renderer, surface)) {
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+        const SDL_Rect target{left, top, size, size};
+        SDL_RenderCopy(renderer, texture, nullptr, &target);
+        SDL_DestroyTexture(texture);
+    }
+    SDL_FreeSurface(surface);
+}
+
 } // namespace Viceroy

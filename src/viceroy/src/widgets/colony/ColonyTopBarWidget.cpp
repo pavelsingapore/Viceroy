@@ -49,6 +49,7 @@ void ColonyTopBarWidget::render(SDL_Renderer* /*renderer*/, const Colonize::Colo
 
     // Green text centered across the entire screen horizontally at y = 1
     _screen.drawTextVirtual(title, startX, startY, greenCol, FontType::Tiny, TextAlign::Left);
+    _screen.drawCloseButton();
 }
 
 } // namespace Viceroy

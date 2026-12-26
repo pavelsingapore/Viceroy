@@ -1054,6 +1054,12 @@ void Screen::fillTiledRect(const SDL_Rect& rect, const std::string& spriteSheetF
     Viceroy::fillTiledRect(_renderer, _assetManager, rect, spriteSheetFile, spriteIndex, getScaleX(), getScaleY());
 }
 
+void Screen::drawCloseButton() {
+    // Centered in the 7-pixel title bar, as far from the top edge as from the right one.
+    Viceroy::drawCross(_renderer, 316.5f * getScaleX(), 3.5f * getScaleY(), 2.2f * getScaleX(), 1.1f * getScaleX(),
+                       getColor(PaletteIndex::MiniMapBorder), getColor(PaletteIndex::Black));
+}
+
 int Screen::measureText(const std::string& text, FontType fontType) const {
     return Viceroy::measureText(_fontManager.get(), text, fontType);
 }
@@ -1279,6 +1285,36 @@ DisplayMetrics ScreenManager::computeDisplayMetrics(int outputW,
     return m;
 }
 
+SDL_Rect ScreenManager::getWindowFrameRect(const Screen& screen) const {
+    const SDL_Rect vp = getViewportForScreen(screen);
+    const int border = std::max(2, static_cast<int>(std::lround(2.0f * getScaleXForScreen(screen))));
+    return SDL_Rect{vp.x - border, vp.y - border, vp.w + border * 2, vp.h + border * 2};
+}
+
+bool ScreenManager::handleOutsideClick(const Screen& screen, const SDL_Event& event, bool& close) {
+    close = false;
+    if (event.type == SDL_MOUSEBUTTONUP && _outsidePressScreen != nullptr) {
+        const bool samePress = _outsidePressScreen == &screen && event.button.button == _outsidePressButton;
+        if (event.button.button == _outsidePressButton) {
+            _outsidePressScreen = nullptr;
+        }
+        close = samePress && event.button.button == SDL_BUTTON_LEFT && screen.closesOnOutsideClick();
+        return true;
+    }
+    if (event.type != SDL_MOUSEBUTTONDOWN || !isScreenWindowed(screen) || !screen.closesOnOutsideClick()) {
+        return false;
+    }
+    const SDL_Rect frame = getWindowFrameRect(screen);
+    const SDL_Point point{event.button.x, event.button.y};
+    if (SDL_PointInRect(&point, &frame)) {
+        return false;
+    }
+    // Close on release, so that neither half of the click acts on the map.
+    _outsidePressScreen = &screen;
+    _outsidePressButton = event.button.button;
+    return true;
+}
+
 void ScreenManager::refreshDisplayMetrics() {
     int outW = _displayMetrics.outputWidth;
     int outH = _displayMetrics.outputHeight;
@@ -1475,18 +1511,28 @@ ScreenResult ScreenManager::handleEvent(const SDL_Event& event) {
             x = static_cast<int>(std::lround(static_cast<float>(x) * sx));
             y = static_cast<int>(std::lround(static_cast<float>(y) * sy));
         }
-        x -= targetVp.x;
-        y -= targetVp.y;
     };
 
+    bool closeByOutsideClick = false;
+    bool outsideClick = false;
     if (translated.type == SDL_MOUSEBUTTONDOWN || translated.type == SDL_MOUSEBUTTONUP) {
         translatePoint(translated.button.x, translated.button.y);
+        outsideClick = handleOutsideClick(*topScreen, translated, closeByOutsideClick);
+        translated.button.x -= targetVp.x;
+        translated.button.y -= targetVp.y;
     } else if (translated.type == SDL_MOUSEMOTION) {
         translatePoint(translated.motion.x, translated.motion.y);
+        translated.motion.x -= targetVp.x;
+        translated.motion.y -= targetVp.y;
     }
 
     const size_t prevCount = _pendingTransitions.size();
-    ScreenResult result = topScreen->handleEvent(translated);
+    ScreenResult result = ScreenResult::Continue;
+    if (closeByOutsideClick) {
+        result = ScreenResult::PopScreen;
+    } else if (!outsideClick) {
+        result = topScreen->handleEvent(translated);
+    }
     
     if (result == ScreenResult::PopScreen) {
         bool hasExplicitPopOrReplace = false;
@@ -1585,14 +1631,9 @@ void ScreenManager::render(SDL_Renderer* renderer) {
         const bool windowed = isScreenWindowed(s);
         if (windowed) {
             SDL_RenderSetViewport(renderer, nullptr);
-            const int border = std::max(2, static_cast<int>(std::lround(2.0f * getScaleXForScreen(s))));
+            const SDL_Rect frameRect = getWindowFrameRect(s);
+            const int border = vp.x - frameRect.x;
             const int shadow = std::max(2, static_cast<int>(std::lround(3.0f * getScaleXForScreen(s))));
-            const SDL_Rect frameRect{
-                vp.x - border,
-                vp.y - border,
-                vp.w + border * 2,
-                vp.h + border * 2
-            };
             const SDL_Color shadowCol = getColor(PaletteIndex::Black);
             SDL_SetRenderDrawColor(renderer, shadowCol.r, shadowCol.g, shadowCol.b, 255);
             const SDL_Rect dropRect{frameRect.x + shadow, frameRect.y + shadow, frameRect.w, frameRect.h};

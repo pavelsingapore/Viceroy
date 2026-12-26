@@ -3,6 +3,7 @@
 #include "screens/ColonyScreen.h"
 #include "models/Colony.h"
 #include "AssetManager.h"
+#include "widgets/GoodsBar.h"
 #include "PaletteConstants.h"
 #include <cmath>
 #include <cstring>
@@ -26,6 +27,7 @@ void ColonyWarehouseWidget::render(SDL_Renderer* renderer, const Colonize::Colon
                 static_cast<int>(std::lround(14.0f * scaleY))
             };
             HdArt::renderCopy(renderer, pik->texture, &srcRect, &dstRect);
+            GoodsBar::renderCells(renderer, pik->texture, 51, scaleX, scaleY);
         }
     }
 
@@ -38,9 +40,9 @@ void ColonyWarehouseWidget::render(SDL_Renderer* renderer, const Colonize::Colon
     int capacity = Colony::getWarehouseCapacity(colony);
     auto iconsSS = _screen._iconsSheet ? _screen._iconsSheet : (_screen._assetManager ? _screen._assetManager->loadSpriteSheet("ICONS.SS") : nullptr);
 
-    // 16 cargo bins at x = 0..303
+    // 16 cargo bins
     for (int i = 0; i < 16; ++i) {
-        const int binX = i * 19;
+        const int binX = i * GoodsBar::kCellWidth;
         const int16_t stockQty = colony.stock[i];
 
         // Active bin green selection outline with scaled stroke framing the cell
@@ -93,10 +95,6 @@ void ColonyWarehouseWidget::render(SDL_Renderer* renderer, const Colonize::Colon
             _screen.drawTextVirtual(s, textX, textY, blueCol, FontType::Tiny, TextAlign::Left);
         }
     }
-
-    // Slot 17 (Exit button at x = 304..319, y = 176..199, text at x = 306, y = 179)
-    std::string exitText = _screen.getLabel("MISC", 210, "Exit");
-    _screen.drawTextVirtual(exitText, 306, 179, whiteCol, FontType::Tiny, TextAlign::Left);
 }
 
 } // namespace Viceroy

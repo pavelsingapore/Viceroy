@@ -9,7 +9,7 @@ class ColonyScreen;
 
 /**
  * Warehouse bar widget for the Colony screen:
- * Displays the 16 cargo bins, stock quantities, capacity warnings, selection border, and exit button.
+ * Displays the 16 cargo bins, stock quantities, capacity warnings, and selection border.
  */
 class ColonyWarehouseWidget {
 public:

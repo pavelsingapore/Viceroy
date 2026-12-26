@@ -369,4 +369,12 @@ int drawOption(SDL_Renderer* renderer,
                SDL_Color textHighlightColor = {0, 0, 0, 0},
                SDL_Color textShadowColor = {0, 0, 0, 0});
 
+/**
+ * Draw a smooth diagonal cross with a dark edge around it.
+ * @param reach Distance from the center to the end of an arm, along each axis (screen pixels).
+ * @param stroke Thickness of the arms (screen pixels).
+ */
+void drawCross(SDL_Renderer* renderer, float centerX, float centerY, float reach, float stroke,
+               SDL_Color color, SDL_Color edgeColor);
+
 } // namespace Viceroy

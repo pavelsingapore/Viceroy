@@ -2051,9 +2051,8 @@ ScreenResult ColonyScreen::handleMouseDown(int vx, int vy, uint8_t button) {
   }
 
   if (button == SDL_BUTTON_LEFT) {
-    // 1. Click on Exit button (x >= 304, y in 180..200 or legacy y in 58..72)
-    if (vx >= 304 && vx < 320 &&
-        ((vy >= 180 && vy <= 200) || (vy >= 58 && vy <= 72))) {
+    // 1. Click on the closing cross in the top right corner
+    if (isOnCloseButton(vx, vy)) {
       return ScreenResult::PopScreen;
     }
 
@@ -2064,12 +2063,12 @@ ScreenResult ColonyScreen::handleMouseDown(int vx, int vy, uint8_t button) {
           previousColony();
           return ScreenResult::Continue;
         }
-        if (vx >= 300 && vx <= 318) {
+        if (vx >= 286 && vx <= 304) {
           nextColony();
           return ScreenResult::Continue;
         }
       }
-      if (vx >= 25 && vx <= 295) {
+      if (vx >= 25 && vx <= 283) {
         promptRenameColonyDialog();
         return ScreenResult::Continue;
       }
@@ -2092,9 +2091,8 @@ ScreenResult ColonyScreen::handleMouseDown(int vx, int vy, uint8_t button) {
       return ScreenResult::Continue;
     }
 
-    // 5. Click / start drag on warehouse cargo bins (y in 179..199, vx < 304)
-    if (vy >= 179 && vy <= 199 && vx < 304) {
-      int bin = std::clamp(vx / 19, 0, 15);
+    // 5. Click / start drag on warehouse cargo bins 
+    if (const int bin = GoodsBar::cellAt(vx, vy); bin >= 0) {
       _selectedCargoBin = bin;
 
       if (_gameState && _colonyIndex >= 0 &&
@@ -2657,8 +2655,7 @@ ScreenResult ColonyScreen::handleCitizenDrop(int vx, int vy, int draggedCitizen,
   }
 
   // Check warehouse bins drop:
-  if (vy >= 179 && vy <= 199 && vx < 304) {
-    int bin = std::clamp(vx / 19, 0, 15);
+  if (const int bin = GoodsBar::cellAt(vx, vy); bin >= 0) {
     handleWarehouseBinCitizenInteraction(bin, draggedCitizen);
     return ScreenResult::Continue;
   }
@@ -2745,8 +2742,7 @@ ScreenResult ColonyScreen::handleOutsideUnitDrop(int vx, int vy,
   }
 
   // Check warehouse bins drop (e.g. horses to mount dragoon)
-  if (vy >= 179 && vy <= 199 && vx < 304) {
-    int bin = std::clamp(vx / 19, 0, 15);
+  if (const int bin = GoodsBar::cellAt(vx, vy); bin >= 0) {
     if (bin == 8 &&
         Colony::canMountDragoon(col, draggedOutsideUnit, *_gameState)) {
       Colony::mountDragoon(col, *_gameState, draggedOutsideUnit);
@@ -3295,13 +3291,12 @@ ColonyScreen::getHoverHintAt(int vx, int vy,
     }
   }
 
-  // 3. Warehouse cargo bins (vx in 0..303, vy in 179..199)
-  if (vx < 304 && vy >= 179 && vy <= 199 && gd) {
-    const int bin = std::clamp(vx / 19, 0, 15);
+  // 3. Warehouse cargo bins
+  if (const int bin = GoodsBar::cellAt(vx, vy); bin >= 0 && gd) {
     if (bin < static_cast<int>(gd->getCargos().size())) {
       const std::string &cargoName = gd->getCargos()[static_cast<size_t>(bin)].name;
       if (!cargoName.empty()) {
-        return HoverHint{cargoName, SDL_Rect{bin * 19, 179, 19, 20}};
+        return HoverHint{cargoName, GoodsBar::cellRect(bin)};
       }
     }
   }

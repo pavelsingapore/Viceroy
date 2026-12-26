@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "widgets/GoodsBar.h"
 #include "AssetManager.h"
 #include "FontManager.h"
 #include "NativeFileDialog.h"
@@ -2262,9 +2263,13 @@ void test_ultrawide_display_metrics_and_overworld_layout() {
   {
     class SubWindowTestScreen : public Viceroy::Screen {
     public:
+      int events = 0;
+      bool closable = false;
       Viceroy::ScreenResult handleEvent(const SDL_Event &) override {
+        ++events;
         return Viceroy::ScreenResult::Continue;
       }
+      bool closesOnOutsideClick() const override { return closable; }
       bool supportsWindowedSubScreen() const override { return true; }
     };
     SDL_Surface *wSurf = SDL_CreateRGBSurfaceWithFormat(0, 1280, 800, 32,
@@ -2308,6 +2313,42 @@ void test_ultrawide_display_metrics_and_overworld_layout() {
     assert(std::abs(subPtr->getScaleX() - 2.0f) < 0.001f);
     assert(std::abs(subPtr->getScaleY() - 2.0f) < 0.001f);
     wSm.render(wRend);
+
+    // A click outside the window closes it on release, and neither half of the
+    // click reaches a screen
+    {
+      auto click = [&](Uint32 type, int x, int y, Uint8 button) {
+        SDL_Event e{};
+        e.type = type;
+        e.button.button = button;
+        e.button.x = x;
+        e.button.y = y;
+        wSm.handleEvent(e);
+      };
+      click(SDL_MOUSEBUTTONDOWN, 5, 700, SDL_BUTTON_LEFT);
+      click(SDL_MOUSEBUTTONUP, 5, 700, SDL_BUTTON_LEFT);
+      assert(wSm.getCurrentScreen() == subPtr && subPtr->events == 2);
+      subPtr->closable = true;
+      click(SDL_MOUSEBUTTONDOWN, 640, 400, SDL_BUTTON_LEFT); // inside
+      click(SDL_MOUSEBUTTONUP, 5, 700, SDL_BUTTON_LEFT); // a drag that ends outside
+      assert(wSm.getCurrentScreen() == subPtr && subPtr->events == 4);
+      click(SDL_MOUSEBUTTONDOWN, 5, 700, SDL_BUTTON_RIGHT);
+      click(SDL_MOUSEBUTTONUP, 5, 700, SDL_BUTTON_RIGHT);
+      assert(wSm.getCurrentScreen() == subPtr && subPtr->events == 4);
+      click(SDL_MOUSEBUTTONDOWN, 5, 700, SDL_BUTTON_LEFT);
+      assert(wSm.getCurrentScreen() == subPtr && subPtr->events == 4);
+      click(SDL_MOUSEBUTTONUP, 5, 700, SDL_BUTTON_LEFT);
+      assert(wSm.getCurrentScreen() != subPtr);
+    }
+
+    // Goods cells fill the full width
+    {
+      namespace Bar = Viceroy::GoodsBar;
+      assert(Bar::cellAt(0, 185) == 0 && Bar::cellAt(319, 185) == 15);
+      assert(Bar::cellAt(320, 185) == -1 && Bar::cellAt(10, 178) == -1);
+      const SDL_Rect last = Bar::cellRect(15);
+      assert(last.x + last.w == 320 && last.y + last.h == 200);
+    }
 
     // Non-responsive base (e.g. MainMenuScreen -> HallOfFameScreen) stays
     // fullscreen centered

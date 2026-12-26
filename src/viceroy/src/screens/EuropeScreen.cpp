@@ -253,11 +253,7 @@ SDL_Rect EuropeScreen::getHoldRect(int slot) {
 }
 
 SDL_Rect EuropeScreen::getCommodityBinRect(int binIndex) {
-  return SDL_Rect{binIndex * kBinWidth, kWarehouseY, kBinWidth + 1, 21};
-}
-
-SDL_Rect EuropeScreen::getExitButtonRect() {
-  return SDL_Rect{kExitButtonX, kWarehouseY + 1, 16, 20};
+  return GoodsBar::cellRect(binIndex);
 }
 
 SDL_Rect EuropeScreen::getBoundForAmericaBoxRect() {
@@ -685,18 +681,16 @@ ScreenResult EuropeScreen::handleMouseDown(int vx, int vy, uint8_t button) {
     }
   }
 
-  // 1. Exit Button check (x: 304..320, y: 180..200)
-  SDL_Rect exitRect = getExitButtonRect();
-  if (vx >= exitRect.x && vx < exitRect.x + exitRect.w && vy >= exitRect.y &&
-      vy < exitRect.y + exitRect.h) {
+  // 1. Closing cross in the top right corner
+  if (isOnCloseButton(vx, vy)) {
     _pendingPopScreen = true;
     return ScreenResult::PopScreen;
   }
 
-  // 2. Cargo Bins check (bottom bar: 0..303, y >= 179)
+  // 2. Cargo Bins check (bottom bar)
   if (vy >= kWarehouseY) {
-    int bin = vx / kBinWidth;
-    if (bin >= 0 && bin < 16) {
+    int bin = GoodsBar::cellAt(vx, vy);
+    if (bin >= 0) {
       _selectedCargoBin = bin;
       auto cargo = static_cast<Colonize::CargoType>(bin);
       if (isBoycotted(cargo)) {
@@ -1871,11 +1865,13 @@ void EuropeScreen::render(SDL_Renderer *renderer) {
       SDL_Rect dst{0, 0, static_cast<int>(320.0f * sx),
                    static_cast<int>(200.0f * sy)};
       HdArt::renderCopy(renderer, pik->texture, nullptr, &dst);
+      GoodsBar::renderCells(renderer, pik->texture, GoodsBar::kY, sx, sy);
     }
   }
 
   // 2. Render Header
   renderHeader(renderer, sx, sy);
+  drawCloseButton();
 
   // 3. Render Transit Boxes
   renderTransitBoxes(renderer, sx, sy);
@@ -2292,13 +2288,12 @@ void EuropeScreen::renderWarehouseBins(SDL_Renderer *renderer, float sx,
   const SDL_Color greenBorder =
       getColor(PaletteIndex::SelectionGreen);               // Index 10
   const SDL_Color blackCol = getColor(PaletteIndex::Black); // Index 0
-  const SDL_Color whiteCol = getColor(PaletteIndex::White);
 
   auto icons =
       _assetManager ? _assetManager->loadSpriteSheet("ICONS.SS") : nullptr;
 
   for (int i = 0; i < 16; ++i) {
-    int binX = i * kBinWidth;
+    int binX = i * GoodsBar::kCellWidth;
     auto cargo = static_cast<Colonize::CargoType>(i);
 
     // Highlight selected bin (MS-DOS VICEROY.EXE 0x310bf draws SelectionGreen when inactive)
@@ -2306,8 +2301,7 @@ void EuropeScreen::renderWarehouseBins(SDL_Renderer *renderer, float sx,
       drawStrokedRect(getCommodityBinRect(i), greenBorder, 1, true);
     }
 
-    // Dynamically center cargo icon based on its authentic sprite width in 19px
-    // bin
+    // Dynamically center cargo icon based on its authentic sprite width in its cell
     int sprW = 8;
     if (icons && static_cast<size_t>(22 + i) < icons->getSpriteCount()) {
       sprW = icons->sprites[22 + i].width;
@@ -2321,17 +2315,13 @@ void EuropeScreen::renderWarehouseBins(SDL_Renderer *renderer, float sx,
       drawSprite(renderer, "ICONS.SS", 55, redXX, 181, sx, sy);
     }
 
-    // Price text at y = 194: "Bid/Ask" in Black font (centered in 19px bin)
+    // Price text at y = 194: "Bid/Ask" in Black font (centered in its cell)
     int bid = getBidPrice(cargo);
     int ask = getAskPrice(cargo);
     std::string priceStr = std::to_string(bid) + "/" + std::to_string(ask);
     drawTextVirtual(priceStr, binX + 10, 194, blackCol, FontType::Tiny,
                     TextAlign::Center);
   }
-
-  // Exit Button text at x = 312, y = 179
-  drawTextVirtual("Exit", 312, 179, whiteCol, FontType::Tiny,
-                  TextAlign::Center);
 }
 
 void EuropeScreen::renderDraggedItem(SDL_Renderer *renderer, float sx,

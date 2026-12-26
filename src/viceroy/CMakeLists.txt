@@ -44,6 +44,7 @@ add_library(viceroy_lib STATIC
     src/rendering/DialogRenderer.cpp
     src/managers/FontManager.cpp
     src/widgets/GameMenu.cpp
+    src/widgets/GoodsBar.cpp
     src/widgets/MapViewportWidget.cpp
     src/widgets/MapCameraController.cpp
     src/widgets/RoadRenderer.cpp

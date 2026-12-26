@@ -2398,12 +2398,12 @@ TEST(test_colony_screen_events) {
          Viceroy::ScreenResult::Continue);
   assert(colonyScreen.getColonyIndex() == 2);
 
-  // Mouse click on 'E' exit button (x = 310, y = 65 in 320x200 space)
+  // Mouse click on the closing cross in the top right corner
   SDL_Event eClick{};
   eClick.type = SDL_MOUSEBUTTONDOWN;
   eClick.button.button = SDL_BUTTON_LEFT;
-  eClick.button.x = 310;
-  eClick.button.y = 65;
+  eClick.button.x = 315;
+  eClick.button.y = 4;
   assert(colonyScreen.handleEvent(eClick) == Viceroy::ScreenResult::PopScreen);
 
   // Mouse click on '<' previous arrow button (x = 10, y = 8)
@@ -2416,11 +2416,11 @@ TEST(test_colony_screen_events) {
          Viceroy::ScreenResult::Continue);
   assert(colonyScreen.getColonyIndex() == 4);
 
-  // Mouse click on '>' next arrow button (x = 308, y = 8)
+  // Mouse click on '>' next arrow area (x = 295, y = 8)
   SDL_Event nextClick{};
   nextClick.type = SDL_MOUSEBUTTONDOWN;
   nextClick.button.button = SDL_BUTTON_LEFT;
-  nextClick.button.x = 308;
+  nextClick.button.x = 295;
   nextClick.button.y = 8;
   assert(colonyScreen.handleEvent(nextClick) ==
          Viceroy::ScreenResult::Continue);
@@ -2435,14 +2435,15 @@ TEST(test_colony_screen_events) {
   assert(colonyScreen.handleEvent(bottomClick) ==
          Viceroy::ScreenResult::Continue);
 
-  // Mouse click on Exit button (x = 310, y = 190) closes colony screen
+  // The last goods cell reaches the right edge, where the exit button used to be
   SDL_Event exitClick{};
   exitClick.type = SDL_MOUSEBUTTONDOWN;
   exitClick.button.button = SDL_BUTTON_LEFT;
   exitClick.button.x = 310;
   exitClick.button.y = 190;
   assert(colonyScreen.handleEvent(exitClick) ==
-         Viceroy::ScreenResult::PopScreen);
+         Viceroy::ScreenResult::Continue);
+  assert(colonyScreen.getSelectedCargoBin() == 15);
 }
 
 TEST(test_gamescreen_click_colony_interaction) {
@@ -2666,12 +2667,12 @@ TEST(test_colony_screen_render_to_png) {
   assert(rawScreen->getFocusTarget() ==
          Viceroy::ColonyScreen::FocusTarget::GrassCitizen);
 
-  // Test mouse clicks on Exit button and warehouse cargo bins
+  // Test mouse clicks on the closing cross and warehouse cargo bins
   SDL_Event clickExit{};
   clickExit.type = SDL_MOUSEBUTTONDOWN;
   clickExit.button.button = SDL_BUTTON_LEFT;
   clickExit.button.x = 312;
-  clickExit.button.y = 192;
+  clickExit.button.y = 3;
   assert(rawScreen->handleEvent(clickExit) == Viceroy::ScreenResult::PopScreen);
 
   SDL_Event clickBin{};
@@ -3601,18 +3602,18 @@ TEST(test_colony_screen_unit_bounding_box) {
   assert(rectPlain.w == 10);
   assert(rectPlain.h == 18);
 
-  // 5. Warehouse selected stock bin rectangle (authentic DOS 20x21 cell at
-  // y=179)
+  // 5. Warehouse selected stock bin rectangle (cells of 20 pixels that share
+  // their borders, at y=179)
   SDL_Rect bin0Rect = Viceroy::ColonyScreen::getStockBinRect(0);
   assert(bin0Rect.x == 0);
   assert(bin0Rect.y == 179);
-  assert(bin0Rect.w == 20);
+  assert(bin0Rect.w == 21);
   assert(bin0Rect.h == 21);
 
   SDL_Rect bin1Rect = Viceroy::ColonyScreen::getStockBinRect(1);
-  assert(bin1Rect.x == 19);
+  assert(bin1Rect.x == 20);
   assert(bin1Rect.y == 179);
-  assert(bin1Rect.w == 20);
+  assert(bin1Rect.w == 21);
   assert(bin1Rect.h == 21);
 }
 

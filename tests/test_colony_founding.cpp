@@ -1452,11 +1452,11 @@ void test_colony_cargo_drag_and_transfer() {
     // Put 20 Ore in colony stock (bin 6)
     colRef.stock[6] = 20;
 
-    // Start drag on Ore warehouse bin (bin 6: x = 6 * 19 + 5 = 119, y = 185)
+    // Start drag on Ore warehouse bin (bin 6: x = 6 * 20 + 5 = 125, y = 185)
     SDL_Event md{};
     md.type = SDL_MOUSEBUTTONDOWN;
     md.button.button = SDL_BUTTON_LEFT;
-    md.button.x = 119;
+    md.button.x = 125;
     md.button.y = 185;
     screen.handleEvent(md);
     assert(screen.getDraggedCargoBin() == 6);
@@ -3438,7 +3438,7 @@ void test_colony_hover_hints() {
         const auto hintFood = screen.getHoverHintAt(5, 185, colRef);
         assert(hintFood.valid());
         assert(hintFood.text == gameData->getCargos()[0].name);
-        assert(hintFood.targetRect.x == 0 && hintFood.targetRect.w == 19);
+        assert(hintFood.targetRect.x == 0 && hintFood.targetRect.w == 21);
     }
 
     // 4. Hover hints are suppressed while dragging a colonist, then resume on mouse release
