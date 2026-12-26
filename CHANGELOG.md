@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Villages with replacement art can fly pennants in the color of their tribe (`hd/sprites/ICONS/NNN_tribe.png`).
 - The pier of a colony can stand in front of the first ship in port (`hd/pictures/COLONY_PIER.png`).
 - Frames of the opening, the victory celebration and the signature that have no replacement art are smoothed instead of shown as large pixels while `hd_art` is on.
+- The mini-map shows smooth land and round marks for colonies, villages and units while `hd_art` is on, and the harbor captions of the Europe screen are white with a soft shadow.
 - The victory celebration follows `CLOSING.TXT` again: the crowd, the thrown hat, the bell, the rocket and the fireworks stand where the original drew them.
 - Dialogs, menus, bars and panels can share one large wood texture (`hd/pictures/WOOD.png`) instead of the repeated 32x24 tile.
 - The main menu can show its title as a separate transparent picture (`hd/pictures/OPENMENU_TITLE.png`).

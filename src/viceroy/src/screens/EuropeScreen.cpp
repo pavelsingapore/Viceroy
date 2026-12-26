@@ -1,5 +1,6 @@
 #include "screens/EuropeScreen.h"
 #include "rendering/HdArt.h"
+#include "rendering/SmoothText.h"
 #include "PaletteConstants.h"
 #include "game/MovementSystem.h"
 #include "game/TradeRouteSystem.h"
@@ -1981,7 +1982,6 @@ void EuropeScreen::renderHeader(SDL_Renderer * /*renderer*/, float /*sx*/,
 
 void EuropeScreen::renderTransitBoxes(SDL_Renderer *renderer, float sx,
                                       float sy) {
-  const SDL_Color greenCol = getColor(PaletteIndex::TextDarkGreen);
   const auto nation =
       _gameState ? _gameState->getHumanNation() : Colonize::Nation::English;
   const auto &gd = resolveGameData();
@@ -2060,22 +2060,40 @@ void EuropeScreen::renderTransitBoxes(SDL_Renderer *renderer, float sx,
                                                           : "Bound For";
 
   // Box 1 (Left, x: 2..70): Expected Soon
-  drawTextVirtual(expectedSoonLabel, 36, 120, greenCol, FontType::Tiny,
-                  TextAlign::Center);
+  drawHarborCaption(expectedSoonLabel, 36, 120);
   renderTransitBoxShips(getExpectedSoonShipIndices(), 2, 69);
 
   // Box 2 (Middle, x: 73..141): Bound For <ColonyName>
-  drawTextVirtual(boundForLabel, 107, 120, greenCol, FontType::Tiny,
-                  TextAlign::Center);
+  drawHarborCaption(boundForLabel, 107, 120);
   std::string colonyName = country ? country->colonyName : "New World";
-  drawTextVirtual(colonyName, 107, 127, greenCol, FontType::Tiny,
-                  TextAlign::Center);
+  drawHarborCaption(colonyName, 107, 127);
   renderTransitBoxShips(getBoundForAmericaShipIndices(), 73, 69);
+}
+
+void EuropeScreen::drawHarborCaption(const std::string& text, int centerX, int y) {
+  if (!SmoothText::isActive()) {
+    drawTextVirtual(text, centerX, y, getColor(PaletteIndex::TextDarkGreen), FontType::Tiny,
+                    TextAlign::Center);
+    return;
+  }
+  // White like the buttons, with a soft shadow: the words lie on sky, water and houses.
+  constexpr SDL_Color kShade{12, 22, 48, 190};
+  constexpr SDL_Color kCaption{255, 255, 255, 255};
+  const float sx = getScaleX();
+  const float sy = getScaleY();
+  const auto draw = [&](SDL_Color color, float shift) {
+    Viceroy::drawText(_renderer, _fontManager.get(), _textCache.get(), text,
+                      static_cast<int>(std::lround((static_cast<float>(centerX) + shift) * sx)),
+                      static_cast<int>(std::lround((static_cast<float>(y) + shift) * sy)),
+                      color, FontType::Tiny, TextAlign::Center, sx, sy, color, color);
+  };
+  draw(kShade, 0.5f);
+  draw(kShade, 0.25f);
+  draw(kCaption, 0.0f);
 }
 
 void EuropeScreen::renderHarborBasin(SDL_Renderer *renderer, float sx,
                                      float sy) {
-  const SDL_Color greenCol = getColor(PaletteIndex::TextDarkGreen);
   auto icons =
       _assetManager ? _assetManager->loadSpriteSheet("ICONS.SS") : nullptr;
   const auto *tinyFont =
@@ -2088,8 +2106,7 @@ void EuropeScreen::renderHarborBasin(SDL_Renderer *renderer, float sx,
 
   auto dockedShips = getDockedShipIndices();
   if (dockedShips.empty()) {
-    drawTextVirtual("No Ships In Port", 185, 120, greenCol, FontType::Tiny,
-                    TextAlign::Center);
+    drawHarborCaption("No Ships In Port", 185, 120);
     // All 6 cargo hold slots are unavailable/empty, covered with Sprite 122
     // (wooden crate)
     for (int s = 0; s < 6; ++s) {
@@ -2113,13 +2130,13 @@ void EuropeScreen::renderHarborBasin(SDL_Renderer *renderer, float sx,
     if (misc.size() > 23 && !misc[23].empty()) {
         loadingLabel = misc[23] + ":";
     }
-    drawTextVirtual(loadingLabel, 182, 120, greenCol, FontType::Tiny, TextAlign::Center);
+    drawHarborCaption(loadingLabel, 182, 120);
 
     std::string shipName = "Ship";
     if (ship->type < gd.getUnits().size()) {
         shipName = gd.getUnits()[ship->type].name;
     }
-    drawTextVirtual(shipName, 182, 127, greenCol, FontType::Tiny, TextAlign::Center);
+    drawHarborCaption(shipName, 182, 127);
 
     // Render all docked ships in the harbor
     for (size_t i = 0; i < dockedShips.size() && i < 2; ++i) {

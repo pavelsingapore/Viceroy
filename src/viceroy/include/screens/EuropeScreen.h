@@ -185,6 +185,7 @@ private:
     void renderHeader(SDL_Renderer* renderer, float sx, float sy);
     void renderTransitBoxes(SDL_Renderer* renderer, float sx, float sy);
     void renderHarborBasin(SDL_Renderer* renderer, float sx, float sy);
+    void drawHarborCaption(const std::string& text, int centerX, int y);
     void renderDockColonists(SDL_Renderer* renderer, float sx, float sy);
     void renderActionButtons(SDL_Renderer* renderer, float sx, float sy);
     void renderWarehouseBins();

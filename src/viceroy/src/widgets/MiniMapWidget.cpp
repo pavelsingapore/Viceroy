@@ -1,4 +1,5 @@
 #include "MiniMapWidget.h"
+#include "AssetManager.h"
 #include "rendering/HdArt.h"
 #include "Screen.h"
 #include "MapViewportWidget.h"
@@ -57,6 +58,10 @@ MiniMapWidget::~MiniMapWidget() {
     if (_texture) {
         SDL_DestroyTexture(_texture);
         _texture = nullptr;
+    }
+    if (_smoothTexture) {
+        SDL_DestroyTexture(_smoothTexture);
+        _smoothTexture = nullptr;
     }
 }
 
@@ -132,6 +137,55 @@ SDL_Color MiniMapWidget::getCellColor(int tileX, int tileY) const {
         case 6: return _screen.getColor(PaletteIndex::MiniMapMarsh);
         case 7: return _screen.getColor(PaletteIndex::MiniMapSwamp);
         default: return _screen.getColor(PaletteIndex::MiniMapGrassland);
+    }
+}
+
+void MiniMapWidget::updateSmoothTexture(SDL_Renderer* renderer) {
+    if (_smoothTexture && _smoothPixels == _pixelBuffer && _smoothMarks == _marks) {
+        return;
+    }
+    _smoothPixels = _pixelBuffer;
+    _smoothMarks = _marks;
+
+    SDLUtil::RgbaImage ground;
+    ground.width = kInteriorWidth;
+    ground.height = kInteriorHeight;
+    ground.pixels.reserve(_pixelBuffer.size() * 4);
+    for (const uint32_t pixel : _pixelBuffer) {
+        for (int shift = 0; shift < 32; shift += 8) {
+            ground.pixels.push_back(static_cast<uint8_t>(pixel >> shift));
+        }
+    }
+    SDLUtil::RgbaImage image = HdArt::smoothOriginal(ground);
+
+    // Colonies, villages and units are round dots, a little larger than their tile.
+    const float cell = static_cast<float>(image.width) / static_cast<float>(kInteriorWidth);
+    const float radius = 0.62f * cell;
+    for (const Mark& mark : _marks) {
+        const float centerX = (static_cast<float>(mark.x) + 0.5f) * cell;
+        const float centerY = (static_cast<float>(mark.y) + 0.5f) * cell;
+        const int reach = static_cast<int>(std::ceil(radius + 1.0f));
+        const int fromX = std::max(0, static_cast<int>(centerX) - reach);
+        const int toX = std::min(image.width - 1, static_cast<int>(centerX) + reach);
+        const int fromY = std::max(0, static_cast<int>(centerY) - reach);
+        const int toY = std::min(image.height - 1, static_cast<int>(centerY) + reach);
+        for (int y = fromY; y <= toY; ++y) {
+            for (int x = fromX; x <= toX; ++x) {
+                const float distance = std::hypot(static_cast<float>(x) + 0.5f - centerX, static_cast<float>(y) + 0.5f - centerY);
+                const float cover = std::clamp(radius + 0.5f - distance, 0.0f, 1.0f);
+                uint8_t* pixel = image.at(x, y);
+                const uint8_t color[3] = {mark.color.r, mark.color.g, mark.color.b};
+                for (int c = 0; c < 3; ++c) {
+                    pixel[c] = static_cast<uint8_t>(static_cast<float>(pixel[c]) * (1.0f - cover) + static_cast<float>(color[c]) * cover + 0.5f);
+                }
+            }
+        }
+    }
+
+    if (!_smoothTexture) {
+        _smoothTexture = HdArt::createTexture(renderer, image);
+    } else {
+        SDL_UpdateTexture(_smoothTexture, nullptr, image.pixels.data(), image.width * 4);
     }
 }
 
@@ -369,6 +423,10 @@ void MiniMapWidget::renderAt(SDL_Renderer* renderer, int outerScreenX, int outer
     const SDL_Color privateerCol = _screen.getColor(PaletteIndex::BrownSelection);
 
     // 4. Populate pixel buffer for the 56x39 visible mini-map window
+    // With replacement art, everything that stands on the ground is kept apart from the smoothed ground.
+    const AssetManager* assets = _screen.getAssetManager();
+    const bool smooth = assets && !assets->getHdArtPath().empty();
+    _marks.clear();
     for (int py = 0; py < kInteriorHeight; ++py) {
         const int tileY = _miniScrollY + py;
         for (int px = 0; px < kInteriorWidth; ++px) {
@@ -413,6 +471,10 @@ void MiniMapWidget::renderAt(SDL_Renderer* renderer, int outerScreenX, int outer
                     else {
                         color = getCellColor(tileX, tileY);
                     }
+                    if (smooth && (colonyGrid[winIdx] >= 0 || villageGrid[winIdx] >= 0 || unitGrid[winIdx] != -1)) {
+                        _marks.push_back(Mark{px, py, color});
+                        color = getCellColor(tileX, tileY);
+                    }
                 }
             } else {
                 color = blackCol;
@@ -423,7 +485,11 @@ void MiniMapWidget::renderAt(SDL_Renderer* renderer, int outerScreenX, int outer
     }
 
     // 5. Update streaming texture with latest pixels
-    updateTexture(renderer);
+    if (smooth) {
+        updateSmoothTexture(renderer);
+    } else {
+        updateTexture(renderer);
+    }
 
     // 6. Destination rectangles for scaled rendering relative to (outerScreenX, outerScreenY)
     const SDL_Rect dstOuterRect{
@@ -437,7 +503,9 @@ void MiniMapWidget::renderAt(SDL_Renderer* renderer, int outerScreenX, int outer
     const SDL_Rect dstInteriorRect = computeMiniMapInteriorRect(outerScreenX, outerScreenY, scaleX, scaleY, borderThick);
 
     // 7. Render mini-map interior texture
-    if (_texture) {
+    if (smooth && _smoothTexture) {
+        SDL_RenderCopy(renderer, _smoothTexture, nullptr, &dstInteriorRect);
+    } else if (_texture) {
         HdArt::renderCopy(renderer, _texture, nullptr, &dstInteriorRect);
     }
 
