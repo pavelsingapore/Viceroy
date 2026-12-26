@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <iostream>
 #include <iterator>
 #include <optional>
@@ -47,6 +48,7 @@ constexpr float kCactusTilePixels = 256.0f; // cactus pictures are drawn for thi
 constexpr float kRiverMouthGrowth = 0.09f; // added on both sides where a river meets the sea
 
 // Free-standing art is prepared in these sizes, in tiles. The largest leans over its neighbours.
+constexpr float kClumpPixels = 896.0f; // size of a clump picture; single trees are drawn to the same scale
 constexpr float kClumpSizeStep = 0.07f;
 constexpr std::array<float, 12> kClumpSizes = {0.41f, 0.48f, 0.55f, 0.62f, 0.69f, 0.76f, 0.83f, 0.90f, 0.97f, 1.04f, 1.11f, 1.18f};
 
@@ -346,6 +348,14 @@ struct LayeredMap::Art {
     // Free-standing forests, hills and mountains: kind, version, size.
     // No versions = use the connected PHYS0.SS sprites.
     std::array<std::vector<std::vector<SDLUtil::RgbaImage>>, 3> clumps;
+    // Single trees for forests without a visible pattern. They replace the forest clumps.
+    struct Tree {
+        std::vector<SDLUtil::RgbaImage> sizes; // for the clump sizes of kClumpSizes
+        float width = 0.0f; // of the picture, as a share of a clump
+        float height = 0.0f;
+        bool pine = false;
+    };
+    std::vector<Tree> trees;
     std::vector<SDLUtil::RgbaImage> cactus; // stands on scrub, which is plain desert then
     std::array<std::vector<SDLUtil::RgbaImage>, 3> shoreDetails; // rocks, boulders, tufts of grass
     Rgb bank;
@@ -800,6 +810,46 @@ void placeSprite(SDLUtil::RgbaImage& canvas, const SDLUtil::RgbaImage& sprite, i
     }
 }
 
+/** Scattered points with an even distance and no visible rows. Repeats every kTreePatternTiles tiles. */
+constexpr int kTreePatternTiles = 16;
+constexpr float kTreeDistance = 0.43f;
+
+const std::vector<std::vector<SDL_FPoint>>& treePattern() {
+    static const std::vector<std::vector<SDL_FPoint>> pattern = [] {
+        constexpr auto size = static_cast<float>(kTreePatternTiles);
+        std::vector<std::vector<SDL_FPoint>> tiles(static_cast<size_t>(kTreePatternTiles * kTreePatternTiles));
+        const auto tile = [&](int x, int y) -> std::vector<SDL_FPoint>& {
+            return tiles[static_cast<size_t>(floorMod(y, kTreePatternTiles) * kTreePatternTiles + floorMod(x, kTreePatternTiles))];
+        };
+        const auto apart = [&](float a, float b) {
+            const float d = std::abs(a - b);
+            return std::min(d, size - d);
+        };
+        for (int n = 0; n < 40000; ++n) {
+            const float x = 0.4999f * size * (1.0f + jitter(n, 1, 301));
+            const float y = 0.4999f * size * (1.0f + jitter(n, 2, 302));
+            const int tx = static_cast<int>(x);
+            const int ty = static_cast<int>(y);
+            bool free = true;
+            for (int j = -1; j <= 1 && free; ++j) {
+                for (int i = -1; i <= 1 && free; ++i) {
+                    for (const SDL_FPoint& p : tile(tx + i, ty + j)) {
+                        if (std::hypot(apart(p.x, x), apart(p.y, y)) < kTreeDistance) free = false;
+                    }
+                }
+            }
+            if (free) tile(tx, ty).push_back({x, y});
+        }
+        for (int y = 0; y < kTreePatternTiles; ++y) {
+            for (int x = 0; x < kTreePatternTiles; ++x) {
+                for (SDL_FPoint& p : tile(x, y)) p = {p.x - static_cast<float>(x), p.y - static_cast<float>(y)};
+            }
+        }
+        return tiles;
+    }();
+    return pattern;
+}
+
 struct GroundSampler {
     const LayeredMap::Art& art;
     int worldPixelX;
@@ -1064,7 +1114,6 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
                     clip);
     };
     const auto placeClump = [&](size_t kind, int tx, int ty) {
-        const Tile& tile = tileAt(input, tx, ty);
         const int wx = firstTileX + tx;
         const int wy = firstTileY + ty;
         // Clumps lean over neighbouring land a little, but stay clear of water.
@@ -1077,50 +1126,6 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
         const float top = static_cast<float>(ty) + north;
         const float width = 1.0f - west - east;
         const float height = 1.0f - north - south;
-        if (kind == 0 && tile.riverWidth > 0 && tile.riverLinks != 0) {
-            // Smaller groups on the banks, as far from the water as they get
-            const auto paths = riverPaths(input, tx, ty, firstTileX, firstTileY);
-            const auto clearance = [&](float x, float y) {
-                float nearest = 9.0f;
-                for (const RiverPath& path : paths) {
-                    for (const SDL_FPoint& p : path.points) {
-                        nearest = std::min(nearest, std::hypot(p.x - x, p.y - y));
-                    }
-                }
-                return nearest - 0.5f * riverWidth(tile);
-            };
-            struct Group {
-                float x;
-                float y;
-                float size;
-            };
-            std::vector<Group> groups;
-            constexpr int kGrid = 9;
-            for (int n = 0; n < 5; ++n) {
-                Group best{0.0f, 0.0f, 0.0f};
-                for (int j = 0; j < kGrid; ++j) {
-                    for (int i = 0; i < kGrid; ++i) {
-                        const float inset = 0.5f * kClumpSizes.front();
-                        const float x = left + inset + (width - 2.0f * inset) * static_cast<float>(i) / (kGrid - 1);
-                        const float y = top + inset + (height - 2.0f * inset) * static_cast<float>(j) / (kGrid - 1);
-                        const float edge = std::min({x - left, left + width - x, y - top, top + height - y});
-                        const float size = std::min({2.0f * clearance(x, y) + 0.12f, 2.0f * edge, 0.62f});
-                        const bool free = std::none_of(groups.begin(), groups.end(), [&](const Group& g) {
-                            return std::hypot(g.x - x, g.y - y) < 0.36f * (g.size + size);
-                        });
-                        if (free && size > best.size) best = {x, y, size};
-                    }
-                }
-                if (best.size < 0.36f) break;
-                groups.push_back(best);
-            }
-            std::sort(groups.begin(), groups.end(), [](const Group& a, const Group& b) { return a.y < b.y; });
-            for (size_t n = 0; n < groups.size(); ++n) {
-                placeClumpAt(kind, hash(wx, wy, 33 + static_cast<int>(n)), groups[n].x, groups[n].y,
-                             std::max(groups[n].size, kClumpSizes.front()), &coast); // trees stand in front of the river
-            }
-            return;
-        }
         const float size = std::min({width, height, kClumpSizes.back()});
         const float slackX = width - size + 0.10f;
         const float slackY = height - size + 0.10f;
@@ -1129,13 +1134,131 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
                      top + 0.5f * height + 0.5f * slackY * jitter(wx, wy, 32) * (north < 0.0f && south < 0.0f ? 1.0f : 0.3f),
                      size, &shore);
     };
+    // What stands on the land is collected first and drawn from north to south
+    struct Standing {
+        float foot;
+        std::function<void()> draw;
+    };
+    std::vector<Standing> standing;
+    const auto plantForest = [&](int tx, int ty) {
+        struct Tree {
+            float x; // middle of the picture
+            float y;
+            float scale;
+            size_t picture;
+        };
+        const int wx = firstTileX + tx;
+        const int wy = firstTileY + ty;
+        std::vector<RiverPath> rivers;
+        for (int j = ty - 1; j <= ty + 1; ++j) {
+            for (int i = tx - 1; i <= tx + 1; ++i) {
+                if (tileAt(input, i, j).riverLinks == 0) continue;
+                auto paths = riverPaths(input, i, j, firstTileX, firstTileY);
+                std::move(paths.begin(), paths.end(), std::back_inserter(rivers));
+            }
+        }
+        // A tree may lean over the next forest, a little over open land, and not over water.
+        const auto lean = [&](int dx, int dy) {
+            const Tile& next = tileAt(input, tx + dx, ty + dy);
+            return !next.isLand() ? -0.08f : next.forest >= 0 ? 0.5f : 0.10f;
+        };
+        const float left = static_cast<float>(tx) - lean(-1, 0);
+        const float right = static_cast<float>(tx) + 1.0f + lean(1, 0);
+        const float top = static_cast<float>(ty) - lean(0, -1);
+        const float bottom = static_cast<float>(ty) + 1.0f + lean(0, 1);
+        std::vector<Tree> trees;
+        const auto fits = [&](const Tree& tree) {
+            const float halfWidth = 0.5f * tree.scale * art.trees[tree.picture].width;
+            const float halfHeight = 0.5f * tree.scale * art.trees[tree.picture].height;
+            const auto inland = [&](float x, float y) { return seaDistanceAt(input, x, y, firstTileX, firstTileY); };
+            if (inland(tree.x - 0.5f * halfWidth, tree.y + halfHeight) < 0.10f ||
+                inland(tree.x + 0.5f * halfWidth, tree.y + halfHeight) < 0.10f ||
+                inland(tree.x - halfWidth, tree.y) < 0.05f || inland(tree.x + halfWidth, tree.y) < 0.05f ||
+                inland(tree.x, tree.y - halfHeight) < 0.05f) {
+                return false;
+            }
+            for (const RiverPath& path : rivers) {
+                for (const SDL_FPoint& p : path.points) {
+                    if (std::hypot((p.x - tree.x) / (halfWidth + 0.02f), (p.y - tree.y) / (halfHeight + 0.03f)) < 1.0f) return false;
+                }
+            }
+            return std::none_of(trees.begin(), trees.end(), [&](const Tree& other) {
+                return std::hypot(other.x - tree.x, other.y - tree.y) < 0.20f * (other.scale + tree.scale);
+            });
+        };
+        // The largest size up to `scale` that has room, near the wanted place
+        const auto plant = [&](Tree tree) {
+            const SDL_FPoint wanted{tree.x, tree.y};
+            // Trees pushed in from the border do not line up along it
+            const auto hundredths = [](float v) { return static_cast<int>(std::lround(v * 100.0f)); };
+            const float insetX = 0.09f * (1.0f + jitter(wx, wy, 1000 + hundredths(wanted.y - top)));
+            const float insetY = 0.09f * (1.0f + jitter(wx, wy, 2000 + hundredths(wanted.x - left)));
+            for (; tree.scale >= kClumpSizes.front(); tree.scale -= kClumpSizeStep) {
+                const float halfWidth = 0.5f * tree.scale * art.trees[tree.picture].width;
+                const float halfHeight = 0.5f * tree.scale * art.trees[tree.picture].height;
+                if (2.0f * (halfWidth + insetX) > right - left || 2.0f * (halfHeight + insetY) > bottom - top) continue;
+                tree.x = std::clamp(wanted.x, left + halfWidth + insetX, right - halfWidth - insetX);
+                tree.y = std::clamp(wanted.y, top + halfHeight + insetY, bottom - halfHeight - insetY);
+                if (fits(tree)) return tree;
+            }
+            tree.scale = 0.0f;
+            return tree;
+        };
+        // Leafy trees and pines each gather in groves, with some of the other kind among them
+        const float grove = NoisePoint(0.31f * static_cast<float>(wx), 0.31f * static_cast<float>(wy)).sample(noise.broad);
+        const auto pick = [&](int n) {
+            const bool pine = grove + 0.9f * jitter(wx, wy, 320 + n) > 0.0f;
+            const size_t first = hash(wx, wy, 330 + n) % art.trees.size();
+            for (size_t k = 0; k < art.trees.size(); ++k) {
+                const size_t index = (first + k) % art.trees.size();
+                if (art.trees[index].pine == pine) return index;
+            }
+            return first;
+        };
+        const auto& points = treePattern()[static_cast<size_t>(floorMod(wy, kTreePatternTiles) * kTreePatternTiles +
+                                                               floorMod(wx, kTreePatternTiles))];
+        int n = 0;
+        for (const SDL_FPoint& p : points) {
+            const float scale = 0.96f + 0.16f * jitter(wx, wy, 340 + n);
+            const Tree tree = plant({static_cast<float>(tx) + p.x, static_cast<float>(ty) + p.y, scale, pick(n)});
+            if (tree.scale > 0.0f) trees.push_back(tree);
+            ++n;
+        }
+        // Every forest tile must look like one: fill up where water or chance left it bare
+        const size_t enough = rivers.empty() ? 3 : 5;
+        for (; trees.size() < enough && n < 12; ++n) {
+            Tree best{0.0f, 0.0f, 0.0f, 0};
+            for (int k = 0; k < 24; ++k) {
+                const Tree tree = plant({static_cast<float>(tx) + 0.5f + 0.5f * jitter(wx, wy, 400 + 40 * n + k),
+                                         static_cast<float>(ty) + 0.5f + 0.5f * jitter(wy, wx, 400 + 40 * n + k), 0.84f, pick(n)});
+                if (tree.scale > best.scale) best = tree;
+            }
+            if (best.scale > 0.0f) trees.push_back(best);
+        }
+        for (const Tree& tree : trees) {
+            standing.push_back({tree.y + 0.5f * tree.scale * art.trees[tree.picture].height, [&, tree] {
+                                    const auto step = static_cast<size_t>(
+                                        std::max(0L, std::lround((tree.scale - kClumpSizes.front()) / kClumpSizeStep)));
+                                    const auto& sizes = art.trees[tree.picture].sizes;
+                                    const auto& sprite = sizes[std::min(step, sizes.size() - 1)];
+                                    placeSprite(canvas, sprite,
+                                                static_cast<int>(std::lround(tree.x * static_cast<float>(tp))) - sprite.width / 2,
+                                                static_cast<int>(std::lround(tree.y * static_cast<float>(tp))) - sprite.height / 2,
+                                                &coast);
+                                }});
+        }
+    };
     for (int ty = -1; ty <= kTiles; ++ty) {
         for (int tx = -1; tx <= kTiles; ++tx) {
             const Tile& tile = tileAt(input, tx, ty);
             if (tile.hidden) continue;
-            if (tile.forest >= 0) {
-                if (art.clumps[0].empty()) place(tile.forest, tx, ty, &shore);
-                else placeClump(0, tx, ty);
+            const float row = static_cast<float>(ty) + 0.95f; // where hills and mountains stand
+            if (tile.forest >= 0 && (tile.relief < 0 || art.trees.empty())) { // a hill or mountain hides the trees
+                if (art.trees.empty()) standing.push_back({row, [&, tx, ty] {
+                                                               if (art.clumps[0].empty()) place(tile.forest, tx, ty, &shore);
+                                                               else placeClump(0, tx, ty);
+                                                           }});
+                else plantForest(tx, ty);
             }
             if (tile.ground == kScrub && tile.forest < 0 && tile.relief < 0 && !art.cactus.empty()) {
                 const auto paths = riverPaths(input, tx, ty, firstTileX, firstTileY);
@@ -1168,19 +1291,26 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
                 }
                 std::sort(plants.begin(), plants.end(), [](const Plant& a, const Plant& b) { return a.foot < b.foot; });
                 for (const Plant& plant : plants) {
-                    const auto& sprite = art.cactus[plant.variant];
-                    placeSprite(canvas, sprite,
-                                static_cast<int>(std::lround(plant.x * static_cast<float>(tp))) - sprite.width / 2,
-                                static_cast<int>(std::lround(plant.foot * static_cast<float>(tp))) - sprite.height, &coast);
+                    standing.push_back({plant.foot, [&, plant] {
+                                            const auto& sprite = art.cactus[plant.variant];
+                                            placeSprite(canvas, sprite,
+                                                        static_cast<int>(std::lround(plant.x * static_cast<float>(tp))) - sprite.width / 2,
+                                                        static_cast<int>(std::lround(plant.foot * static_cast<float>(tp))) - sprite.height,
+                                                        &coast);
+                                        }});
                 }
             }
             if (tile.relief >= 0) {
                 const size_t kind = tile.relief >= Colonize::PhysBase::Hill ? 1 : 2;
-                if (art.clumps[kind].empty()) place(tile.relief, tx, ty, &shore);
-                else placeClump(kind, tx, ty);
+                standing.push_back({row, [&, kind, tx, ty] {
+                                        if (art.clumps[kind].empty()) place(tile.relief, tx, ty, &shore);
+                                        else placeClump(kind, tx, ty);
+                                    }});
             }
         }
     }
+    std::stable_sort(standing.begin(), standing.end(), [](const Standing& a, const Standing& b) { return a.foot < b.foot; });
+    for (const Standing& item : standing) item.draw();
 
     // 3. Rocks where the beach is narrow, tufts of grass where it is wide
     for (int ty = -1; ty <= kTiles; ++ty) {
@@ -1538,6 +1668,24 @@ std::shared_ptr<const LayeredMap::Art> LayeredMap::getArt(AssetManager& assetMan
                 SDLUtil::resizeImageNearest(originalSprite(assetManager, phys.get(), index, true), width, height);
         }
     });
+
+    for (const bool pine : {false, true}) {
+        for (int v = 1; v <= kVariants; ++v) {
+            const auto hd = HdArt::loadMapArt(root, pine ? "pine" : "leafy", v);
+            if (!hd) continue;
+            auto& tree = art->trees.emplace_back();
+            tree.pine = pine;
+            tree.width = static_cast<float>(hd->width) / kClumpPixels;
+            tree.height = static_cast<float>(hd->height) / kClumpPixels;
+            tree.sizes.resize(kClumpSizes.size());
+            parallelFor(static_cast<int>(tree.sizes.size()), [&](int i) {
+                const auto index = static_cast<size_t>(i);
+                const float pixels = kClumpSizes[index] * static_cast<float>(tilePixels);
+                tree.sizes[index] = SDLUtil::resizeImage(*hd, std::max(1, static_cast<int>(std::lround(tree.width * pixels))),
+                                                         std::max(1, static_cast<int>(std::lround(tree.height * pixels))));
+            });
+        }
+    }
 
     constexpr std::array<const char*, 3> clumpNames = {"forest", "hill", "mountain"};
     for (size_t kind = 0; kind < clumpNames.size(); ++kind) {
