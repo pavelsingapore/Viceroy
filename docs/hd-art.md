@@ -30,6 +30,7 @@ The original `.FF` fonts still decide the line height, the colors and the greate
 | :--- | :--- |
 | `hd/pictures/NAME.png` | `NAME.PIK`. Same proportions as the original. |
 | `hd/pictures/OPENMENU_TITLE.png` | The title of the main menu as a transparent picture in the frame of `OPENMENU.png`, drawn over it. Left out when missing, for a menu picture that contains the title. |
+| `hd/pictures/COLONY_PIER.png` | The end of the pier in the frame of `COLONY.png`, transparent around it. It is drawn in front of the first ship in port. Left out when missing. |
 | `hd/pictures/WOOD.png` | One seamless board in the proportions of the screen (320x200 original pixels), repeated and never stretched. Used for everything the game tiles with `WOODTILE.SS` (dialogs, menus, bars, side panel) and for the plain backgrounds `WOODPANL.PIK` and `WOODPAN2.PIK`. |
 | `hd/sprites/SHEET/NNN.png` | Sprite `NNN` (three digits, from `000`) of `SHEET.SS`. |
 | `hd/sprites/ICONS/NNN_sea.png` | The same ship in the water (at sea on the map, in the European harbor and in a colony's port), with a waterline and wake. Falls back to `NNN.png`. |

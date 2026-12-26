@@ -451,7 +451,19 @@ void ColonyMiddleSectionWidget::renderHarborPier(
                            unitSpriteY, scaleX, scaleY);
       }
 
-      // 4. Flashing selection border if selected
+      // 4. The end of the pier stands in front of the first ship, but not over a badge on its left
+      if (i == 0 && _screen._assetManager) {
+        if (const auto pier = _screen._assetManager->loadHdOverlay("COLONY_PIER", 320, 72)) {
+          const int top = badgeX == curShipX ? badgeY + badgeH - 128 : 0;
+          const SDL_Rect src{0, top, 320, 58 - top};
+          const SDL_Rect dst{0, static_cast<int>(std::lround(static_cast<float>(128 + top) * scaleY)),
+                             static_cast<int>(std::lround(320.0f * scaleX)),
+                             static_cast<int>(std::lround(static_cast<float>(58 - top) * scaleY))};
+          HdArt::renderCopy(renderer, pier->texture, &src, &dst);
+        }
+      }
+
+      // 5. Flashing selection border if selected
       if (i == _screen._selectedDockUnitIndex) {
         SDL_Rect unitRect = _screen.calculateUnitBoundingBox(
             unitSpriteX, unitSpriteY, spriteW, spriteH, true, 2, &badgeRect, 1,

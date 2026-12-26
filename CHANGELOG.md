@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Roads on the layered map run in smooth bends without corners, trees keep off them, and roads and plowed fields can have their own textures (`hd/map/road_1.png`, `hd/map/field_1.png`).
 - Units with replacement art cast a soft shadow on the ground.
 - Villages with replacement art can fly pennants in the color of their tribe (`hd/sprites/ICONS/NNN_tribe.png`).
+- The pier of a colony can stand in front of the first ship in port (`hd/pictures/COLONY_PIER.png`).
 - Dialogs, menus, bars and panels can share one large wood texture (`hd/pictures/WOOD.png`) instead of the repeated 32x24 tile.
 - The main menu can show its title as a separate transparent picture (`hd/pictures/OPENMENU_TITLE.png`).
 - Added the departure film of the original game: a new game opens with the ten pictures of the ship leaving the home port and their captions (`LEVN0001.PIK` to `LEVN0010.PIK`, `GAME.TXT` `@BUILD1` to `@BUILD10`), with cross-fades. Any key or click skips it.
