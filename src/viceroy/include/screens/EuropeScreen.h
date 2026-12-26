@@ -35,7 +35,8 @@ enum class EuropeActionButton {
     None,
     Recruit,
     Purchase,
-    Train
+    Train,
+    Exit
 };
 
 /**
@@ -47,7 +48,7 @@ enum class EuropeActionButton {
  * - Box 3: Harbor Basin (center-right) - docked ships and 6 wooden cargo hold slots
  * - Docks / Pier: Immigrants waiting on the wharf (recruitment, arming, boarding)
  * - Warehouse Trading Depot: 16 commodity bins with dynamic bid/ask prices and boycott status
- * - Action hotkeys & buttons: Recruit (R), Purchase (P), Train (T), Exit (closing cross, E/ESC)
+ * - Action hotkeys & buttons: Recruit (R), Purchase (P), Train (T), Exit (E/ESC, or the closing cross)
  */
 class EuropeScreen : public Screen {
 public:
@@ -134,6 +135,7 @@ public:
     static SDL_Rect getRecruitButtonRect() { return SDL_Rect{281, 89, 37, 9}; }
     static SDL_Rect getPurchaseButtonRect() { return SDL_Rect{281, 100, 37, 9}; }
     static SDL_Rect getTrainButtonRect() { return SDL_Rect{281, 111, 37, 9}; }
+    static SDL_Rect getExitButtonRect() { return SDL_Rect{281, 122, 37, 9}; }
     static SDL_Rect getBoundForAmericaBoxRect();
     static SDL_Rect getExpectedSoonBoxRect();
     static SDL_Rect getHarborBoxRect();

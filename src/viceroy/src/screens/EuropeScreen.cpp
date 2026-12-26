@@ -667,7 +667,7 @@ ScreenResult EuropeScreen::handleMouseDown(int vx, int vy, uint8_t button) {
   if (button != SDL_BUTTON_LEFT)
     return ScreenResult::Continue;
 
-  // 0. Action Buttons: Recruit, Purchase, Train (x: 281..317)
+  // 0. Action Buttons: Recruit, Purchase, Train, Exit (x: 281..317)
   if (vx >= 281 && vx <= 317) {
     if (vy >= 89 && vy <= 97) {
       openRecruitDialog();
@@ -678,6 +678,9 @@ ScreenResult EuropeScreen::handleMouseDown(int vx, int vy, uint8_t button) {
     } else if (vy >= 111 && vy <= 119) {
       openTrainDialog();
       return ScreenResult::Continue;
+    } else if (vy >= 122 && vy <= 130) {
+      _pendingPopScreen = true;
+      return ScreenResult::PopScreen;
     }
   }
 
@@ -1882,7 +1885,7 @@ void EuropeScreen::render(SDL_Renderer *renderer) {
   // 5. Render Dock Colonists
   renderDockColonists(renderer, sx, sy);
 
-  // 6. Render Action Buttons (Recruit, Purchase, Train)
+  // 6. Render Action Buttons (Recruit, Purchase, Train, Exit)
   renderActionButtons(renderer, sx, sy);
 
   // 7. Render Bottom Warehouse Bins
@@ -2279,6 +2282,9 @@ void EuropeScreen::renderActionButtons(SDL_Renderer * /*renderer*/,
   drawBtn(getPurchaseButtonRect(), 'P', "URCHASE",
           EuropeActionButton::Purchase);
   drawBtn(getTrainButtonRect(), 'T', "RAIN", EuropeActionButton::Train);
+  // The roofs of the town reach behind this one, so it brings its own piece of sky.
+  drawFilledRect(getExitButtonRect(), getColor(PaletteIndex::EuropeSky), true);
+  drawBtn(getExitButtonRect(), 'E', "XIT", EuropeActionButton::Exit);
 }
 
 void EuropeScreen::renderWarehouseBins(SDL_Renderer *renderer, float sx,

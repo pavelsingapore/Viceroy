@@ -18,7 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Added a one-click **EUROPE** entry in the menu bar, just before Colonizopedia (`@EUROPE` in `extensions/MENU.TXT.EXT`; any section whose only item is `@id=menubar_button` acts as a button).
 
 ### Changed
-- Colony and Europe screens: the exit button in the goods row is replaced by a closing cross in the top right corner, the 16 goods cells fill the whole width, and a click outside the window closes it without acting on the map. On the colony screen, the click area for the next colony moved left of the cross.
+- Colony and Europe screens: the exit button in the goods row is replaced by a closing cross in the top right corner, the 16 goods cells fill the whole width, and a click outside the window closes it without acting on the map. The Europe screen also has an **EXIT** button under **TRAIN**. On the colony screen, the click area for the next colony moved left of the cross.
 - **Exit to DOS** in the GAME menu (and `Esc`) is now **Exit to Menu** and returns to the title screen, whose menu has a new **Exit Game** entry.
 - `Windowed Adviser/Colony Screens` is now on by default. The first launch with an older `viceroy.cfg` turns it on, and moves an explicit `ui_scale` to `subscreen_scale` with the map back on `Auto`.
 - **Viceroy Options** is now a short dialog with the everyday settings; the five settings categories moved under **Advanced...** (`@VICEROY_ADVANCED`).
