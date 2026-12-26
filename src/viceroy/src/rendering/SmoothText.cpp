@@ -24,7 +24,14 @@ constexpr float kMaxWiden = 1.06f;
 constexpr float kMaxNarrow = 0.78f;
 
 std::unique_ptr<SDLUtil::OutlineFont> g_font;
+std::unique_ptr<SDLUtil::OutlineFont> g_bookFont;
+std::vector<const Colonize::Font*> g_bookFaceUsers;
 bool g_enabled = true;
+
+const SDLUtil::OutlineFont& outlineFor(const Colonize::Font& font) {
+    const bool isBookText = std::find(g_bookFaceUsers.begin(), g_bookFaceUsers.end(), &font) != g_bookFaceUsers.end();
+    return (isBookText && g_bookFont) ? *g_bookFont : *g_font;
+}
 
 /** What the glyphs of a pixel font tell about its size and coloring. */
 struct PixelFontStyle {
@@ -80,15 +87,16 @@ int shownCharacter(const PixelFontStyle& style, char c) {
 }
 
 /** Distance to the next character as a share of the capital height. */
-float relativeAdvance(int character, int next) {
+float relativeAdvance(const SDLUtil::OutlineFont& outline, int character, int next) {
     if (character == '$') {
         return 0.9f;
     }
-    return static_cast<float>(g_font->advance(character, next == '$' ? 0 : next)) /
-           static_cast<float>(g_font->capHeight());
+    return static_cast<float>(outline.advance(character, next == '$' ? 0 : next)) /
+           static_cast<float>(outline.capHeight());
 }
 
 int measureWith(const Colonize::Font& font, const PixelFontStyle& style, const std::string& text) {
+    const SDLUtil::OutlineFont& outline = outlineFor(font);
     int pixelWidth = 0;
     float natural = 0.0f;
     int previous = 0;
@@ -100,13 +108,13 @@ int measureWith(const Colonize::Font& font, const PixelFontStyle& style, const s
         }
         pixelWidth += width;
         const int character = shownCharacter(style, c);
-        natural += previous ? relativeAdvance(previous, character) : 0.0f;
+        natural += previous ? relativeAdvance(outline, previous, character) : 0.0f;
         previous = character;
     }
     if (!previous) {
         return pixelWidth;
     }
-    natural += relativeAdvance(previous, 0);
+    natural += relativeAdvance(outline, previous, 0);
     const float capHeight = static_cast<float>(style.baseline - style.capTop) * kLetterSize;
     return std::clamp(static_cast<int>(std::lround(natural * capHeight)), 1, pixelWidth);
 }
@@ -166,6 +174,15 @@ bool loadFont(const std::string& path) {
     return g_font != nullptr;
 }
 
+bool loadBookFont(const std::string& path) {
+    g_bookFont = SDLUtil::OutlineFont::load(path);
+    return g_bookFont != nullptr;
+}
+
+void useBookFace(const Colonize::Font& font) {
+    g_bookFaceUsers.push_back(&font);
+}
+
 void setEnabled(bool enabled) {
     g_enabled = enabled;
 }
@@ -189,6 +206,7 @@ std::optional<Rendered> render(const Colonize::Font& font, const std::string& te
         return std::nullopt;
     }
 
+    const SDLUtil::OutlineFont& outline = outlineFor(font);
     const PixelFontStyle style = inspect(font);
     const float middle = static_cast<float>(style.capTop + style.baseline) * 0.5f * scaleY;
     const int capPixels = std::max(1, static_cast<int>(std::lround(
@@ -196,7 +214,7 @@ std::optional<Rendered> render(const Colonize::Font& font, const std::string& te
     const int capTop = static_cast<int>(std::lround(middle - static_cast<float>(capPixels) * 0.5f));
     const int baseline = capTop + capPixels;
     const float capHeight = static_cast<float>(baseline - capTop);
-    const float unitY = capHeight / static_cast<float>(g_font->capHeight());
+    const float unitY = capHeight / static_cast<float>(outline.capHeight());
     const float unitX = unitY * scaleX / scaleY;
 
     // Characters the pixel font does not have take no space and are not drawn.
@@ -224,7 +242,7 @@ std::optional<Rendered> render(const Colonize::Font& font, const std::string& te
 
     const auto advanceOf = [&](size_t i) {
         const int next = (i + 1 < items.size()) ? items[i + 1].character : 0;
-        return relativeAdvance(items[i].character, next) * capHeight * scaleX / scaleY;
+        return relativeAdvance(outline, items[i].character, next) * capHeight * scaleX / scaleY;
     };
     float natural = 0.0f;
     for (size_t i = 0; i < items.size(); ++i) {
@@ -264,7 +282,7 @@ std::optional<Rendered> render(const Colonize::Font& font, const std::string& te
         if (items[i].character == '$') {
             placed.push_back(Placed{makeCoin(rest + width * 0.5f, capHeight), whole, &items[i]});
         } else if (items[i].character != ' ') {
-            placed.push_back(Placed{g_font->rasterize(items[i].character, unitX * stretch, unitY, rest), whole, &items[i]});
+            placed.push_back(Placed{outline.rasterize(items[i].character, unitX * stretch, unitY, rest), whole, &items[i]});
         }
         pen += width + tracking;
     }

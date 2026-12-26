@@ -69,6 +69,16 @@ int main() {
         }
     }
 
+    // The map and the tutorial have a face of their own, and it falls back to the main one
+    const Colonize::Font mapFont = loadFont(assets / "FONTINTR.FF");
+    SmoothText::useBookFace(mapFont);
+    const std::string colony = "Fort Orange";
+    assert(SmoothText::measure(mapFont, colony) == SmoothText::measure(intro, colony));
+    assert(SmoothText::loadBookFont("fonts/Caudex-Bold.ttf"));
+    const auto onMap = SmoothText::render(mapFont, colony, colors, 3.0f, 3.0f);
+    const auto elsewhere = SmoothText::render(intro, colony, colors, 3.0f, 3.0f);
+    assert(onMap && elsewhere && onMap->image.pixels != elsewhere->image.pixels);
+
     // Nothing to draw, or several lines: left to the pixel font
     assert(!SmoothText::render(intro, "", colors, 3.0f, 3.0f));
     assert(!SmoothText::render(intro, "two\nlines", colors, 3.0f, 3.0f));

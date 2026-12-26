@@ -587,6 +587,13 @@ DialogRenderer::getDialogFont(const Dialog &dialog) const {
       useSmallFont ? compactFont : (normalFont ? normalFont : compactFont);
   assert(selected != nullptr &&
          "DialogRenderer: no valid font available in FontManager");
+  if (dialog.useBookFont()) {
+    const Colonize::Font *book = _fontManager->getFont(
+        selected == normalFont ? FontType::Book : FontType::BookTiny);
+    if (book && (selected == normalFont || selected == tinyFont)) {
+      return *book;
+    }
+  }
   return *selected;
 }
 
