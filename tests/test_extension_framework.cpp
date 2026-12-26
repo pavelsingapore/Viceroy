@@ -734,7 +734,8 @@ void test_builtin_extensions_viceroy_options() {
 
   // EUROPE menu-bar button runs its action on click without opening a dropdown
   {
-    const auto &europe = sections.back();
+    assert(sections.back().name == "PEDIA");
+    const auto &europe = sections[sections.size() - 2];
     assert(europe.name == "EUROPE" && europe.isButton());
     SDL_Event ev{};
     ev.type = SDL_KEYDOWN;

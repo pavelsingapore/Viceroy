@@ -203,6 +203,10 @@ void GameMenu::initialize(const Colonize::TextFile& menuText) {
 
         _sections.push_back(std::move(section));
     }
+
+    // PEDIA sits above the side panel, so sections added by overlays go before it.
+    std::stable_partition(_sections.begin(), _sections.end(),
+                          [](const MenuSection& section) { return section.name != "PEDIA"; });
 }
 
 bool GameMenu::setItemEnabled(std::string_view itemId, bool enabled) {
@@ -255,22 +259,13 @@ std::vector<GameMenu::SectionLayout> GameMenu::calculateLayouts() const {
     const int contentPadY = static_cast<int>(kDropContentPadY * scaleY);
     const int outerPadY = static_cast<int>(kDropOuterPadY * scaleY);
 
-    // One section sits above the side panel: a trailing menu-bar button if there is one, else PEDIA.
-    int rightAnchoredIndex = -1;
-    for (size_t i = 0; i < _sections.size(); ++i) {
-        if (_sections[i].isButton() ||
-            (_sections[i].name == "PEDIA" && rightAnchoredIndex < 0)) {
-            rightAnchoredIndex = static_cast<int>(i);
-        }
-    }
-
     int currentX = leftIndent;
     for (size_t i = 0; i < _sections.size(); ++i) {
         const auto& section = _sections[i];
         const int labelWidth = static_cast<int>(_screen.measureText(section.label, kMenuFont) * scaleX);
 
         SectionLayout layout;
-        if (static_cast<int>(i) == rightAnchoredIndex) {
+        if (section.name == "PEDIA") {
             const int anchoredX = sidePanelX + static_cast<int>(std::lround(pediaOffsetInPanel * scaleX));
             layout.labelX = std::min(std::max(currentX, anchoredX), std::max(currentX, screenW - labelWidth));
         } else {
@@ -317,7 +312,7 @@ std::vector<GameMenu::SectionLayout> GameMenu::calculateLayouts() const {
             };
         }
 
-        if (static_cast<int>(i) != rightAnchoredIndex) {
+        if (section.name != "PEDIA") {
             currentX = layout.labelX + labelWidth + sectionGap;
         }
         layouts.push_back(layout);
