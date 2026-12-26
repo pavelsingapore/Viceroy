@@ -559,11 +559,29 @@ SDL_FPoint unit(SDL_FPoint v) {
     return {v.x / length, v.y / length};
 }
 
+/** A river that turns through a quarter; it needs no other bends to look natural. */
+bool isRiverCorner(const Tile& tile) {
+    const bool acrossX = (tile.riverLinks & (Colonize::PhysConnection::East | Colonize::PhysConnection::West)) != 0;
+    const bool acrossY = (tile.riverLinks & (Colonize::PhysConnection::North | Colonize::PhysConnection::South)) != 0;
+    const uint8_t links = tile.riverLinks;
+    return acrossX && acrossY && links != 0 && (links & (links - 1) & ((links & (links - 1)) - 1)) == 0;
+}
+
 /** Where a river crosses an edge of a tile. Both tiles at the edge compute the same point. */
-SDL_FPoint riverCrossing(int tx, int ty, int direction, int firstTileX, int firstTileY) {
+SDL_FPoint riverCrossing(const LayeredMap::ChunkInput& input, int tx, int ty, int direction, int firstTileX, int firstTileY) {
     const Direction& d = kRiverDirections[static_cast<size_t>(direction)];
-    const float along = 0.22f * jitter(firstTileX + tx + std::min(d.dx, 0), firstTileY + ty + std::min(d.dy, 0),
-                                       d.dx != 0 ? 13 : 14);
+    // A tile where the river turns moves its crossings outwards, which makes the bend wide.
+    const auto outwards = [&](const Tile& tile) {
+        if (!isRiverCorner(tile)) return 0.0f;
+        if (d.dx != 0) return (tile.riverLinks & Colonize::PhysConnection::South) != 0 ? -1.0f : 1.0f;
+        return (tile.riverLinks & Colonize::PhysConnection::East) != 0 ? -1.0f : 1.0f;
+    };
+    const float here = outwards(tileAt(input, tx, ty));
+    const float there = outwards(tileAt(input, tx + d.dx, ty + d.dy));
+    const float random = here == 0.0f && there == 0.0f ? 0.22f : 0.06f;
+    const float along = std::clamp(0.2f * (here + there), -0.28f, 0.28f) +
+                        random * jitter(firstTileX + tx + std::min(d.dx, 0), firstTileY + ty + std::min(d.dy, 0),
+                                        d.dx != 0 ? 13 : 14);
     const auto x = static_cast<float>(tx) + 0.5f;
     const auto y = static_cast<float>(ty) + 0.5f;
     return d.dx != 0 ? SDL_FPoint{x + 0.5f * static_cast<float>(d.dx), y + along}
@@ -571,12 +589,13 @@ SDL_FPoint riverCrossing(int tx, int ty, int direction, int firstTileX, int firs
 }
 
 /** Middle of the other places a river reaches in a tile, seen from one of its edges. */
-SDL_FPoint riverBeyond(const Tile& tile, int tx, int ty, int from, int firstTileX, int firstTileY) {
+SDL_FPoint riverBeyond(const LayeredMap::ChunkInput& input, int tx, int ty, int from, int firstTileX, int firstTileY) {
+    const Tile& tile = tileAt(input, tx, ty);
     SDL_FPoint sum{0.0f, 0.0f};
     float count = 0.0f;
     for (int k = 0; k < 4; ++k) {
         if (k == from || (tile.riverLinks & kRiverDirections[static_cast<size_t>(k)].bit) == 0) continue;
-        const SDL_FPoint p = riverCrossing(tx, ty, k, firstTileX, firstTileY);
+        const SDL_FPoint p = riverCrossing(input, tx, ty, k, firstTileX, firstTileY);
         sum = {sum.x + p.x, sum.y + p.y};
         count += 1.0f;
     }
@@ -596,25 +615,28 @@ std::vector<RiverPath> riverPaths(const LayeredMap::ChunkInput& input, int tx, i
     const int wx = firstTileX + tx;
     const int wy = firstTileY + ty;
     const auto linked = [&](int k) { return (tile.riverLinks & kRiverDirections[static_cast<size_t>(k)].bit) != 0; };
-    const auto crossing = [&](int k) { return riverCrossing(tx, ty, k, firstTileX, firstTileY); };
+    const auto crossing = [&](int k) { return riverCrossing(input, tx, ty, k, firstTileX, firstTileY); };
     // Direction of the river where it leaves over edge k
     const auto outward = [&](int k) {
         const Direction& d = kRiverDirections[static_cast<size_t>(k)];
-        const SDL_FPoint before = riverBeyond(tile, tx, ty, k, firstTileX, firstTileY);
-        const SDL_FPoint after = riverBeyond(tileAt(input, tx + d.dx, ty + d.dy), tx + d.dx, ty + d.dy, k ^ 1, firstTileX, firstTileY);
+        const SDL_FPoint before = riverBeyond(input, tx, ty, k, firstTileX, firstTileY);
+        const SDL_FPoint after = riverBeyond(input, tx + d.dx, ty + d.dy, k ^ 1, firstTileX, firstTileY);
         const SDL_FPoint course = unit({after.x - before.x, after.y - before.y});
-        const float turn = 0.85f * jitter(wx + std::min(d.dx, 0), wy + std::min(d.dy, 0), d.dx != 0 ? 15 : 16);
+        const bool corner = isRiverCorner(tile) || isRiverCorner(tileAt(input, tx + d.dx, ty + d.dy));
+        const float turn = (corner ? 0.25f : 0.85f) * jitter(wx + std::min(d.dx, 0), wy + std::min(d.dy, 0), d.dx != 0 ? 15 : 16);
         const float c = std::cos(turn);
         const float n = std::sin(turn);
         // Never along the edge, where the river would leave the tile too early
         const SDL_FPoint turned{course.x * c - course.y * n, course.x * n + course.y * c};
-        return unit({turned.x + 0.45f * static_cast<float>(d.dx), turned.y + 0.45f * static_cast<float>(d.dy)});
+        const bool mouth = tileAt(input, tx + d.dx, ty + d.dy).riverLinks == 0;
+        const float push = mouth ? 1.0f : corner ? 0.15f : 0.45f;
+        return unit({turned.x + push * static_cast<float>(d.dx), turned.y + push * static_cast<float>(d.dy)});
     };
     const auto curve = [&](SDL_FPoint a, SDL_FPoint fromA, SDL_FPoint b, SDL_FPoint toB, int salt) {
         const float distance = std::hypot(b.x - a.x, b.y - a.y);
         const SDL_FPoint normal = unit({a.y - b.y, b.x - a.x});
         const float bend = jitter(wx, wy, salt);
-        const float swing = distance * (bend < 0.0f ? -0.10f : 0.10f) + 0.05f * distance * bend;
+        const float swing = (isRiverCorner(tile) ? 0.25f : 1.0f) * distance * ((bend < 0.0f ? -0.10f : 0.10f) + 0.05f * bend);
         std::vector<SDL_FPoint> points;
         constexpr int steps = 24;
         for (int i = 0; i <= steps; ++i) {
@@ -1127,7 +1149,7 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
                     bool dry = seaDistanceAt(input, x, foot, firstTileX, firstTileY) > 0.10f;
                     for (const RiverPath& path : paths) {
                         for (const SDL_FPoint& p : path.points) {
-                            dry = dry && std::hypot(p.x - x, p.y - foot) > 0.5f * riverWidth(tile) + 0.07f;
+                            dry = dry && std::hypot(p.x - x, p.y - foot) > 0.5f * riverWidth(tile) + 0.18f;
                         }
                     }
                     if (!dry) continue;

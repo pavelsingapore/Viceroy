@@ -78,7 +78,7 @@ public:
         bool operator==(const Tile&) const = default;
         bool isLand() const { return ground < 10; }
     };
-    static constexpr int kMargin = 2; // tiles around the chunk that can affect it
+    static constexpr int kMargin = 3; // tiles around the chunk that can affect it
     static constexpr int kInputTiles = kChunkTiles + 2 * kMargin;
     using ChunkInput = std::array<Tile, kInputTiles * kInputTiles>;
 
