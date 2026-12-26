@@ -755,7 +755,12 @@ void EntityRenderer::renderIndianVillage(SDL_Renderer* renderer,
     // Tribal roof/wall color accents (VICEROY.EXE 0x03e6d..0x04037)
     const int normTribe = (nation >= 4) ? (nation - 4) : nation;
     const SDL_Color tribeColor = getPaletteColor(palette, resolveTribeColorIndex(normTribe, gameData), SDL_Color{109, 60, 24, 255});
-    if (spriteIdx == 10) {
+    if (SDL_Texture* pennants = icons.getTribeSprite(static_cast<size_t>(spriteIdx))) {
+        // A little lighter than the tribe's color, which can be as dark as the forest behind.
+        const auto lighten = [](Uint8 value) { return static_cast<Uint8>(value + (255 - value) / 5); };
+        SDL_SetTextureColorMod(pennants, lighten(tribeColor.r), lighten(tribeColor.g), lighten(tribeColor.b));
+        HdArt::renderCopy(renderer, pennants, nullptr, &dstRect);
+    } else if (spriteIdx == 10) {
         drawRelPixel(5, 4, 1, 1, tribeColor);
         drawRelPixel(14, 4, 1, 1, tribeColor);
         drawRelPixel(11, 6, 1, 1, tribeColor);

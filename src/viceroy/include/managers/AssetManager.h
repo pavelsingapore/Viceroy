@@ -63,6 +63,8 @@ struct CachedSpriteSheet {
     std::vector<size_t> cycledSpriteIndices;
     // Replacement art for ships on open water, with foam and wake (NNN_sea.png)
     std::unordered_map<size_t, CachedTexture> seaSprites;
+    // Grey pennants of a village, drawn over it in the color of the tribe (NNN_tribe.png)
+    std::unordered_map<size_t, CachedTexture> tribeSprites;
     
     SDL_Texture* getSprite(size_t index) const {
         return index < sprites.size() ? sprites[index].texture : nullptr;
@@ -72,6 +74,12 @@ struct CachedSpriteSheet {
     SDL_Texture* getSeaSprite(size_t index) const {
         const auto it = seaSprites.find(index);
         return it != seaSprites.end() ? it->second.texture : nullptr;
+    }
+
+    /** The pennants of a village sprite, or nullptr when there are none. */
+    SDL_Texture* getTribeSprite(size_t index) const {
+        const auto it = tribeSprites.find(index);
+        return it != tribeSprites.end() ? it->second.texture : nullptr;
     }
 
     bool hasCycledSprite(size_t index) const {

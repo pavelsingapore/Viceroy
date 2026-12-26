@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Added a layered map renderer (`LayeredMap`): repeating ground and water textures with soft borders, sand beaches with surf, winding rivers, and free-standing forests and mountains that stay off the water. The classic tile map returns when `hd_art` is off.
 - Forests on the layered map are planted tree by tree, without rows (`hd/map/leafy_N.png`, `hd/map/pine_N.png`), and each ground can have its own trees (`hd/map/tree_<ground>_N.png`).
 - Units with replacement art cast a soft shadow on the ground.
+- Villages with replacement art can fly pennants in the color of their tribe (`hd/sprites/ICONS/NNN_tribe.png`).
 - The main menu can show its title as a separate transparent picture (`hd/pictures/OPENMENU_TITLE.png`).
 - Added the departure film of the original game: a new game opens with the ten pictures of the ship leaving the home port and their captions (`LEVN0001.PIK` to `LEVN0010.PIK`, `GAME.TXT` `@BUILD1` to `@BUILD10`), with cross-fades. Any key or click skips it.
 - Text is drawn with a smooth outline font (Alegreya Sans Bold, `fonts/`) at screen resolution while `hd_art` is on. Its letters are slightly smaller than those of the original pixel fonts, with the same colors, and no text is wider than before. The pixel fonts return when `hd_art` is off or the font file is missing.
