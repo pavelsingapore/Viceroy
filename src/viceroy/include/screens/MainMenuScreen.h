@@ -78,6 +78,7 @@ private:
     std::unique_ptr<Dialog> _mainDialog;
     std::unique_ptr<Dialog> _activeOptionsDialog;
     std::vector<std::string> _optionsDialogStack;
+    std::optional<int> _baseMainDialogX;
     std::optional<int> _baseMainDialogY;
     int _pendingSelection = -1;
     bool _isPaused = false;

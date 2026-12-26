@@ -16,6 +16,10 @@
 
 namespace Viceroy {
 
+namespace {
+constexpr int kTitleShipLeft = 146; // Free water before the ship, in pixels of OPENMENU.PIK
+}
+
 void MainMenuScreen::ensureMenuMusicPlaying() {
     if (!_soundManager || !_soundManager->isBackgroundMusicEnabled()) {
         return;
@@ -85,6 +89,7 @@ void MainMenuScreen::createMainDialog() {
     }
 
     if (_mainDialog) {
+        _baseMainDialogX = _mainDialog->getX();
         _baseMainDialogY = _mainDialog->getY();
         _mainDialog->setOptionActivatedCallback([this](Dialog&, int option) {
             queueMainMenuSelection(option);
@@ -147,6 +152,14 @@ void MainMenuScreen::syncMainDialogPosition(int screenW, int screenH) {
             const int margin = std::max(2, static_cast<int>(std::lround(2.0f * scaleY)));
             desiredPxY = std::clamp(
                 desiredPxY, margin, std::max(margin, screenH - layout.dialogHeight - margin));
+
+            // Beside the ship at the coast of the title picture, or centered when there is no room.
+            const int shipLeft = bgRect.x + static_cast<int>(std::lround(
+                static_cast<float>(kTitleShipLeft) * static_cast<float>(bgRect.w) / static_cast<float>(imgW)));
+            const int left = shipLeft - layout.dialogWidth;
+            _mainDialog->setX(left >= margin
+                ? std::optional<int>(static_cast<int>(std::lround(static_cast<float>(left) / scaleX)))
+                : _baseMainDialogX);
         }
     }
 
