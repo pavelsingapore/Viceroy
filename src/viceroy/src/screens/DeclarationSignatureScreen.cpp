@@ -237,8 +237,8 @@ void DeclarationSignatureScreen::render(SDL_Renderer* renderer) {
         HdArt::renderCopy(renderer, pik->texture, nullptr, &viewRect);
     }
     
-    // 4. Render nation name heading on parchment if available
-    if (!_countryName.empty()) {
+    // 4. Render nation name heading on parchment if available. Replacement art has a readable heading there.
+    if (!_countryName.empty() && !(pik && HdArt::isAttached(pik->texture))) {
         drawText(renderer, _countryName, originX + static_cast<int>(160 * scale), originY + static_cast<int>(52 * scale), black, FontType::Normal, TextAlign::Center);
     }
     

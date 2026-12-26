@@ -327,6 +327,57 @@ int renderCopy(SDL_Renderer* renderer, SDL_Texture* texture, const SDL_Rect* src
     return SDL_RenderCopy(renderer, level->texture, &scaled, dst);
 }
 
+SDLUtil::RgbaImage smoothOriginal(const SDLUtil::RgbaImage& original, bool edges) {
+    constexpr int kScale = 4;
+    constexpr int kReach = 2;       // original pixels on each side that count
+    constexpr float kSigma = 0.47f; // softness, in original pixels
+    SDLUtil::RgbaImage out;
+    if (original.empty()) return out;
+    out.width = original.width * kScale;
+    out.height = original.height * kScale;
+    out.pixels.assign(static_cast<size_t>(out.width) * static_cast<size_t>(out.height) * 4, 0);
+
+    float weights[kScale][2 * kReach + 1];
+    for (int phase = 0; phase < kScale; ++phase) {
+        float total = 0.0f;
+        for (int i = -kReach; i <= kReach; ++i) {
+            const float distance = (static_cast<float>(phase) + 0.5f) / kScale - 0.5f - static_cast<float>(i);
+            total += weights[phase][i + kReach] = std::exp(-0.5f * distance * distance / (kSigma * kSigma));
+        }
+        for (float& w : weights[phase]) w /= total;
+    }
+
+    // Colors weighted by alpha, first along the rows, then down the columns. The rim repeats itself.
+    std::vector<float> rows(static_cast<size_t>(out.width) * static_cast<size_t>(original.height) * 4, 0.0f);
+    for (int y = 0; y < original.height; ++y) {
+        for (int x = 0; x < out.width; ++x) {
+            float* to = &rows[(static_cast<size_t>(y) * static_cast<size_t>(out.width) + static_cast<size_t>(x)) * 4];
+            for (int i = -kReach; i <= kReach; ++i) {
+                const uint8_t* from = original.at(std::clamp(x / kScale + i, 0, original.width - 1), y);
+                const float w = weights[x % kScale][i + kReach] * static_cast<float>(from[3]) / 255.0f;
+                for (int c = 0; c < 3; ++c) to[c] += w * static_cast<float>(from[c]);
+                to[3] += w;
+            }
+        }
+    }
+    for (int y = 0; y < out.height; ++y) {
+        for (int x = 0; x < out.width; ++x) {
+            float sum[4] = {};
+            for (int i = -kReach; i <= kReach; ++i) {
+                const int row = std::clamp(y / kScale + i, 0, original.height - 1);
+                const float* from = &rows[(static_cast<size_t>(row) * static_cast<size_t>(out.width) + static_cast<size_t>(x)) * 4];
+                for (int c = 0; c < 4; ++c) sum[c] += weights[y % kScale][i + kReach] * from[c];
+            }
+            if (sum[3] <= 0.001f) continue;
+            uint8_t* to = out.at(x, y);
+            for (int c = 0; c < 3; ++c) to[c] = static_cast<uint8_t>(std::clamp(sum[c] / sum[3] + 0.5f, 0.0f, 255.0f));
+            const float alpha = edges ? (sum[3] - 0.5f) * 2.5f + 0.5f : sum[3];
+            to[3] = static_cast<uint8_t>(std::clamp(alpha, 0.0f, 1.0f) * 255.0f + 0.5f);
+        }
+    }
+    return out;
+}
+
 std::optional<SDLUtil::RgbaImage> loadPicture(const std::string& root, const std::string& pictureFile) {
     if (root.empty()) return std::nullopt;
     return loadIfPresent(std::filesystem::path(root) / "pictures" / (stem(pictureFile) + ".png"));

@@ -60,6 +60,30 @@ void AssetManager::setDefaultPalette(std::shared_ptr<Colonize::Palette> palette)
 // One board for everything made of wood, as large as the original screen (320x200).
 static const std::string kWoodBoard = "WOOD";
 
+/** The pixels of a texture that was just made from original art. */
+static SDLUtil::RgbaImage toImage(const std::vector<uint8_t>& pixels, int width, int height, const Colonize::Palette& palette,
+                                  bool useTransparency, bool transparentGray) {
+    SDLUtil::RgbaImage image;
+    SDL_Surface* raw = SDLUtil::createSurfaceFromIndexedPixels(pixels, width, height, palette, 0, useTransparency, transparentGray);
+    SDL_Surface* surface = raw ? SDL_ConvertSurfaceFormat(raw, SDL_PIXELFORMAT_RGBA32, 0) : nullptr;
+    if (raw) SDL_FreeSurface(raw);
+    if (!surface) return image;
+    image.width = width;
+    image.height = height;
+    for (int y = 0; y < height; ++y) {
+        const auto* row = static_cast<const uint8_t*>(surface->pixels) + static_cast<ptrdiff_t>(y) * surface->pitch;
+        image.pixels.insert(image.pixels.end(), row, row + static_cast<ptrdiff_t>(width) * 4);
+    }
+    SDL_FreeSurface(surface);
+    return image;
+}
+
+/** The films and the signature have hundreds of small frames; without art of their own they are smoothed. */
+static bool isFilmSheet(const std::string& filename) {
+    return filename.starts_with("OPEN") || filename.starts_with("CLOS-") || filename.starts_with("DEC-") ||
+           filename.starts_with("MPS");
+}
+
 std::string AssetManager::getFullPath(const std::string& filename) const {
     return _assetsPath + filename;
 }
@@ -124,6 +148,8 @@ std::shared_ptr<const CachedTexture> AssetManager::loadPicture(const std::string
         }
         if (hd) {
             HdArt::attach(_renderer, texture, *hd);
+        } else if (!getHdArtPath().empty()) {
+            HdArt::attach(_renderer, texture, HdArt::smoothOriginal(toImage(pixels, width, height, *palette, useTrans, false)));
         }
         
         _pictures[filename] = cached;
@@ -249,6 +275,27 @@ std::shared_ptr<const CachedSpriteSheet> AssetManager::loadSpriteSheet(const std
                 if (const auto hd = HdArt::loadSprite(getHdArtPath(), filename, i)) {
                     HdArt::attach(_renderer, texture, *hd);
                     if (filename == "ICONS.SS" && !isShipIcon(i)) HdArt::attachShadow(_renderer, texture, *hd);
+                } else if (isFilmSheet(filename) && !getHdArtPath().empty()) {
+                    auto original = toImage(pixels, width, height, effectivePalette, false, transparentGray);
+                    const bool fireworks = filename == "CLOS-FWK.SS";
+                    if (fireworks) {
+                        // These frames carry scraps of the original night sky, which show on a repainted one.
+                        for (size_t p = 0; p + 3 < original.pixels.size(); p += 4) {
+                            uint8_t* px = &original.pixels[p];
+                            if (std::max(px[0], px[1]) < 96) px[3] = 0;
+                        }
+                    }
+                    const bool ink = filename.starts_with("DEC-");
+                    if (ink) {
+                        // Pen strokes mixed with scraps of the original paper: the darker, the more ink.
+                        for (size_t p = 0; p + 3 < original.pixels.size(); p += 4) {
+                            uint8_t* px = &original.pixels[p];
+                            const int light = (px[0] + px[1] + px[2]) / 3;
+                            px[3] = px[3] == 0 ? 0 : static_cast<uint8_t>(std::clamp((165 - light) * 255 / 75, 0, 255));
+                            px[0] = 38, px[1] = 30, px[2] = 22;
+                        }
+                    }
+                    HdArt::attach(_renderer, texture, HdArt::smoothOriginal(original, !fireworks && !ink));
                 }
             }
             cached->sprites.push_back(std::move(spriteTexture));

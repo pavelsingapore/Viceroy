@@ -56,6 +56,12 @@ SDL_Texture* createTexture(SDL_Renderer* renderer, const SDLUtil::RgbaImage& ima
 /** Largest enlargement of the original size worth keeping in memory on this display. */
 int maxUsefulScale(SDL_Renderer* renderer);
 
+/**
+ * The original drawing, enlarged without visible pixels, for frames that have no replacement art.
+ * `edges` keeps the outline crisp; leave it out for glowing or fading drawings.
+ */
+SDLUtil::RgbaImage smoothOriginal(const SDLUtil::RgbaImage& original, bool edges = true);
+
 /** `<root>/pictures/NAME.png` for NAME.PIK. */
 std::optional<SDLUtil::RgbaImage> loadPicture(const std::string& root, const std::string& pictureFile);
 

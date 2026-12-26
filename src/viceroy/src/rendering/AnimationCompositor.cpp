@@ -4,6 +4,7 @@
 #include "PaletteConstants.h"
 #include "rendering/EntityRenderer.h"
 #include <algorithm>
+#include <cmath>
 
 namespace Viceroy {
 
@@ -58,7 +59,7 @@ void SpriteTrack::update(float deltaTime) {
 }
 
 void SpriteTrack::render(SDL_Renderer* renderer, const CachedSpriteSheet& spriteSheet, const SDL_Rect& viewportRect, float scaleX, float scaleY) const {
-    if (!visible) {
+    if (!visible || initialDelay > 0.0f) {
         return;
     }
     
@@ -96,10 +97,10 @@ void SpriteTrack::render(SDL_Renderer* renderer, const CachedSpriteSheet& sprite
     }
     
     SDL_Rect dstRect;
-    dstRect.x = viewportRect.x + static_cast<int>(drawX * scaleX);
-    dstRect.y = viewportRect.y + static_cast<int>(drawY * scaleY);
-    dstRect.w = static_cast<int>(spriteW * scaleX);
-    dstRect.h = static_cast<int>(spriteH * scaleY);
+    dstRect.x = viewportRect.x + static_cast<int>(std::lround(static_cast<float>(drawX) * scaleX));
+    dstRect.y = viewportRect.y + static_cast<int>(std::lround(static_cast<float>(drawY) * scaleY));
+    dstRect.w = static_cast<int>(std::lround(static_cast<float>(spriteW) * scaleX));
+    dstRect.h = static_cast<int>(std::lround(static_cast<float>(spriteH) * scaleY));
     
     HdArt::renderCopy(renderer, tex, nullptr, &dstRect);
 }
