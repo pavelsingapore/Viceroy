@@ -25,8 +25,9 @@ Without any `hd` folder, the layered map is still used, painted from the origina
 | `hd/pictures/NAME.png` | `NAME.PIK`. Same proportions as the original. |
 | `hd/sprites/SHEET/NNN.png` | Sprite `NNN` (three digits, from `000`) of `SHEET.SS`. |
 | `hd/sprites/ICONS/NNN_sea.png` | The same ship while it is at sea on the map, with a waterline and wake. Falls back to `NNN.png`. |
-| `hd/map/NAME_1.png` ... `NAME_3.png` | Repeating ground texture. Names: `tundra`, `desert`, `plains`, `prairie`, `grassland`, `savannah`, `marsh`, `swamp`, `scrub`, `arctic`, `ocean`, `sealane`, `unexplored`. |
+| `hd/map/NAME_1.png` ... `NAME_3.png` | Repeating ground texture. Names: `tundra`, `desert`, `plains`, `prairie`, `grassland`, `savannah`, `marsh`, `swamp`, `scrub`, `arctic`, `ocean`, `sealane`, `unexplored`, and `beach` for the sand along the coast. |
 | `hd/map/forest_1..3.png`, `hill_1..3.png`, `mountain_1..3.png` | Transparent clumps placed on top of the ground. |
+| `hd/map/rock_1..3.png`, `boulder_1..3.png`, `tuft_1..3.png` | Small transparent pieces scattered along the coast. Left out when missing. |
 
 - A sprite must fill exactly the frame of the original sprite, transparent parts included. About 16 times the original size is enough.
 - Ground textures are square, repeat at their edges, and cover 4x4 map tiles (1024 px is a good size). Variants should differ only a little.
@@ -39,7 +40,7 @@ Without any `hd` folder, the layered map is still used, painted from the origina
 
 - `ImageUtils` (`sdlutil`) reads PNG files with `stb_image.h` (public domain) and resizes them.
 - `HdArt` attaches larger textures to an original-size base texture. Layout code keeps reading the original size, and `HdArt::renderCopy`, used instead of `SDL_RenderCopy`, picks the best size. Source rectangles stay in original pixels. New drawing code should use `HdArt::renderCopy`.
-- `LayeredMap` paints the map in chunks of 8x8 tiles on worker threads, at 16 to 128 pixels per tile. Land is transparent over two water layers. Tile shapes serve only as soft masks between terrain types; rivers and roads are curves; clumps and resources go on top. A chunk is painted again only when its tiles change, and chunks not in use are dropped above a memory limit.
+- `LayeredMap` paints the map in chunks of 8x8 tiles on worker threads, at 16 to 128 pixels per tile. Land is transparent over two water layers. Tile shapes serve only as soft masks between terrain types; coasts get a beach of varying width, surf and shallow water; rivers widen where they meet the sea; rivers and roads are curves; clumps and resources go on top. A chunk is painted again only when its tiles change, and chunks not in use are dropped above a memory limit.
 - Units, villages, colonies and labels are drawn over the map each frame.
 
 `layered_map_tests` checks that each tile shows its own terrain, that hidden tiles stay hidden, that chunks join without a seam, and that replaced images keep their original size.

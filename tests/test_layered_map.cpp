@@ -53,7 +53,7 @@ void testTileCentersShowTheirTerrain() {
                         // Nearest ground level is the tile's own
                         assert(std::abs(pixel[0] - 20 * tile.ground) < 10 || tile.ground == 0);
                     } else {
-                        assert(pixel[3] < 230); // the sea below shows through
+                        assert(pixel[3] < 255); // never land; the sea below shows through, even under surf
                     }
                 }
             }

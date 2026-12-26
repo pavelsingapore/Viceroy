@@ -21,17 +21,18 @@ namespace Viceroy {
 
 namespace {
 
-constexpr int kGroundCount = 13;
+constexpr int kGroundCount = 14;
 constexpr int kLandCount = 10;
 constexpr int kArctic = 9;
 constexpr int kOcean = 10;
 constexpr int kSeaLane = 11;
 constexpr int kUnexplored = 12;
+constexpr int kBeach = 13; // has no original sprite
 constexpr int kTextureTiles = 4; // a ground texture shows 4x4 map tiles
 constexpr int kVariants = 3;
 constexpr std::array<const char*, kGroundCount> kGroundNames = {
     "tundra", "desert", "plains", "prairie", "grassland", "savannah", "marsh",
-    "swamp", "scrub", "arctic", "ocean", "sealane", "unexplored"};
+    "swamp", "scrub", "arctic", "ocean", "sealane", "unexplored", "beach"};
 
 // Border softness, in tiles. Small enough that the middle of a tile always shows its own terrain.
 constexpr float kGroundSoftness = 0.24f;
@@ -128,6 +129,7 @@ std::vector<float> makeNoise(int salt, float sigma) {
 }
 
 struct NoiseSet {
+    std::vector<float> coarse; // breaks in the surf
     std::vector<float> wobble; // shape of coasts and ground borders
     std::vector<float> broad;  // larger bulges
     std::vector<float> patchA; // where the second texture version shows
@@ -143,6 +145,7 @@ const NoiseSet& noiseSet() {
         for (size_t i = 0; i < coarse.size(); ++i) {
             set.wobble[i] = 0.6f * coarse[i] + 0.4f * fine[i];
         }
+        set.coarse = coarse;
         set.broad = makeNoise(3, 9.5f);
         set.patchA = makeNoise(4, 14.0f);
         set.patchB = makeNoise(5, 14.0f);
@@ -335,9 +338,10 @@ struct LayeredMap::Art {
     // Free-standing forests, hills and mountains: kind, version, size.
     // No versions = use the connected PHYS0.SS sprites.
     std::array<std::vector<std::vector<SDLUtil::RgbaImage>>, 3> clumps;
-    Rgb sand;
+    std::array<std::vector<SDLUtil::RgbaImage>, 3> shoreDetails; // rocks, boulders, tufts of grass
     Rgb bank;
     Rgb shallow;
+    Rgb foam;
     Rgb roadLight;
     Rgb roadDark;
 
@@ -415,6 +419,51 @@ std::array<int, 2> coveCorner(const LayeredMap::ChunkInput& input, int tx, int t
     return {east ? 1 : 0, south ? 1 : 0};
 }
 
+constexpr float kLineReach = 0.60f; // distances to rivers and roads are known up to here
+constexpr float kFarInland = 0.74f; // largest distance to the sea that is told apart
+
+/** Turns the share of land around a point into its distance from the waterline, in tiles. */
+float distanceFromShare(float share) {
+    constexpr int kSteps = 1024;
+    static const std::vector<float> table = [] {
+        std::vector<float> values(kSteps + 1);
+        for (int i = 0; i <= kSteps; ++i) {
+            const float wanted = static_cast<float>(i) / kSteps;
+            float low = -kFarInland;
+            float high = kFarInland;
+            for (int k = 0; k < 24; ++k) {
+                const float middle = 0.5f * (low + high);
+                const float value = 0.5f * std::erfc(-middle / (kGroundSoftness * 1.41421356f));
+                (value < wanted ? low : high) = middle;
+            }
+            values[static_cast<size_t>(i)] = 0.5f * (low + high);
+        }
+        return values;
+    }();
+    const float at = std::clamp(share, 0.0f, 1.0f) * kSteps;
+    const auto index = std::min(static_cast<size_t>(at), static_cast<size_t>(kSteps - 1));
+    return table[index] + (table[index + 1] - table[index]) * (at - static_cast<float>(index));
+}
+
+/** Moves the waterline in and out, so that coasts do not follow the tiles. */
+float irregularCoast(float share, float wobble, float broad) {
+    return share + (0.05f * wobble + 0.07f * broad) * std::min(1.0f, 5.0f * std::max(0.0f, share)) *
+                       std::min(1.0f, 5.0f * std::max(0.0f, 1.0f - share));
+}
+
+/** Width of the beach here, in tiles: from almost nothing to a quarter of a tile. */
+float beachWidth(const NoisePoint& at, const NoiseSet& noise) {
+    const float wide = std::clamp(0.5f + 0.28f * at.sample(noise.patchA), 0.0f, 1.0f);
+    return 0.02f + 0.23f * std::pow(wide, 1.7f);
+}
+
+/** Soft line across a distance, never thinner than a pixel can show. */
+float softLine(float distance, float center, float halfWidth, float pixel) {
+    const float shown = std::max(halfWidth, 0.6f * pixel);
+    const float d = (distance - center) / shown;
+    return std::exp(-d * d) * halfWidth / shown;
+}
+
 /** Distance in tiles from every pixel to the nearest edge of the lines drawn (negative = inside). */
 class LineField {
 public:
@@ -445,7 +494,7 @@ public:
 
 private:
     void addSegment(SDL_FPoint a, SDL_FPoint b, float widthA, float widthB) {
-        constexpr float reach = 0.25f; // beyond this the distance is never used
+        constexpr float reach = kLineReach; // beyond this the distance is never used
         const float margin = std::max(widthA, widthB) * 0.5f + reach;
         const auto pixel = [&](float v) { return static_cast<int>(std::floor(v * static_cast<float>(_tilePixels))); };
         const int x1 = std::max(0, pixel(std::min(a.x, b.x) - margin));
@@ -565,6 +614,26 @@ void drawRoads(LineField& field, const LayeredMap::ChunkInput& input, int firstT
     }
 }
 
+/** Distance from the open sea at any point near the chunk (+ on land), in tiles relative to the chunk. */
+float seaDistanceAt(const LayeredMap::ChunkInput& input, float x, float y, int firstTileX, int firstTileY) {
+    const int tx = static_cast<int>(std::floor(x));
+    const int ty = static_cast<int>(std::floor(y));
+    const auto cumulative = [](float v) { return 0.5f * std::erfc(-v / (kGroundSoftness * 1.41421356f)); };
+    const auto weight = [&](float from, float to, float v) { return cumulative(to - v) - cumulative(from - v); };
+    float share = 0.0f;
+    for (int j = ty - 1; j <= ty + 1; ++j) {
+        for (int i = tx - 1; i <= tx + 1; ++i) {
+            const auto left = static_cast<float>(i);
+            const auto top = static_cast<float>(j);
+            if (tileAt(input, i, j).isLand()) {
+                share += weight(left, left + 1.0f, x) * weight(top, top + 1.0f, y);
+            }
+        }
+    }
+    const NoisePoint at(static_cast<float>(firstTileX) + x, static_cast<float>(firstTileY) + y);
+    return distanceFromShare(irregularCoast(share, at.sample(noiseSet().wobble), at.sample(noiseSet().broad)));
+}
+
 /** Put a straight-alpha sprite on a premultiplied canvas. With `shore`, nothing lands on water. */
 void placeSprite(SDLUtil::RgbaImage& canvas, const SDLUtil::RgbaImage& sprite, int left, int top,
                  const std::vector<uint8_t>* shore = nullptr) {
@@ -638,7 +707,6 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
 
     // One screen pixel, in tiles. Keeps borders smooth at small sizes and crisp at large ones.
     const float pixel = 1.0f / static_cast<float>(tp);
-    const float coastEdge = std::max(0.012f, 0.9f * pixel);
     const float lineEdge = std::max(0.010f, 0.7f * pixel);
 
     SDLUtil::RgbaImage canvas; // premultiplied until the end
@@ -646,7 +714,7 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
     canvas.height = size;
     canvas.pixels.resize(static_cast<size_t>(size) * static_cast<size_t>(size) * 4);
 
-    // How far each pixel is on land: 0 open sea, 0.5 waterline, 1 inland
+    // Dry ground: below 128 in the sea and in rivers, above it on land
     std::vector<uint8_t> shore(static_cast<size_t>(size) * static_cast<size_t>(size), 255);
     const auto shoreAt = [&](int x, int y) -> uint8_t& {
         return shore[static_cast<size_t>(y) * static_cast<size_t>(size) + static_cast<size_t>(x)];
@@ -659,6 +727,7 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
             bool anyLand = false;
             bool anyWater = false;
             bool anySeaLane = false;
+            bool anyRiver = false;
             bool allHidden = true;
             std::array<bool, kLandCount> present{};
             for (int j = 0; j < 3; ++j) {
@@ -666,6 +735,7 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
                     const Tile& t = tileAt(input, tx + i - 1, ty + j - 1);
                     near[static_cast<size_t>(j * 3 + i)] = &t;
                     allHidden = allHidden && t.hidden;
+                    anyRiver = anyRiver || (t.riverWidth > 0 && t.riverLinks != 0);
                     anySeaLane = anySeaLane || t.ground == kSeaLane;
                     if (t.isLand()) {
                         anyLand = true;
@@ -729,24 +799,57 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
                         shape += halfWeights[static_cast<size_t>(px)][cove[0]] * halfWeights[static_cast<size_t>(py)][cove[1]];
                     }
 
-                    // Transparent part: sea lanes and shallows over the moving water below
+                    // Distances in tiles. All widths below are tuned for 128 pixels per tile.
+                    const bool atWater = anyWater || (anyRiver && !rivers.empty());
+                    const int canvasX = tx * tp + px;
+                    const int canvasY = ty * tp + py;
+                    float fromSea = kFarInland; // + on land
+                    float fromWater = kFarInland; // from the sea or a river, + on dry ground
+                    float fromRiver = kFarInland;
+                    float turf = kFarInland; // + where plants grow
+                    float coastal = 0.0f; // 1 at the sea, 0 up the river
+                    if (atWater) {
+                        if (anyWater) fromSea = anyLand ? distanceFromShare(irregularCoast(shape, wobble, broad)) : -kFarInland;
+                        if (anyRiver && !rivers.empty()) {
+                            // A river widens into a funnel where it reaches the sea.
+                            const float open = 1.0f - std::clamp((shape - 0.5f) / 0.45f, 0.0f, 1.0f);
+                            const float line = rivers.at(canvasX, canvasY);
+                            if (line < kLineReach) fromRiver = line - 0.20f * open * open + 0.014f * wobble;
+                        }
+                        fromWater = std::min(fromSea, fromRiver);
+                        coastal = 1.0f - smoothStep(fromSea, 0.11f, 0.27f);
+                        shoreAt(canvasX, canvasY) = toByte(128.0f + 800.0f * fromWater);
+                    }
+                    const float landAlpha = smoothStep(fromWater, -0.8f * pixel, 0.8f * pixel);
+
+                    // Transparent part: sea lanes, shallows, rivers and surf over the moving water below
                     Rgb under = art.shallow;
                     float underAlpha = 0.0f;
-                    float landAlpha = 1.0f;
-                    float coast = 1.0f;
-                    if (anyWater) {
-                        coast = anyLand ? shape + (0.05f * wobble + 0.07f * broad) * std::min(1.0f, 5.0f * shape) *
-                                                      std::min(1.0f, 5.0f * std::max(0.0f, 1.0f - shape))
-                                        : 0.0f;
-                        shoreAt(tx * tp + px, ty * tp + py) = toByte(255.0f * coast);
-                        landAlpha = smoothStep(coast, 0.5f - coastEdge, 0.5f + coastEdge);
-                        underAlpha = 0.62f * smoothStep(coast, 0.10f, 0.50f);
-                        const float lane = 0.65f * smoothStep(seaLane + 0.05f * broad, 0.35f, 0.65f);
-                        if (lane > 0.0f) {
-                            const float total = lane + underAlpha * (1.0f - lane);
-                            under = mix(ground(kSeaLane), art.shallow, underAlpha / std::max(total, 1e-4f) *
-                                                                          (1.0f - lane * 0.5f));
-                            underAlpha = total;
+                    const auto cover = [&](const Rgb& c, float alpha) {
+                        const float total = alpha + underAlpha * (1.0f - alpha);
+                        if (total > 0.0f) under = mix(under, c, alpha / total);
+                        underAlpha = total;
+                    };
+                    if (atWater && landAlpha < 1.0f) {
+                        const float lane = anySeaLane ? 0.65f * smoothStep(seaLane + 0.05f * broad, 0.35f, 0.65f) : 0.0f;
+                        if (lane > 0.0f) cover(ground(kSeaLane), lane);
+                        const float glow = fromSea < 0.0f ? 1.0f - smoothStep(-fromSea, 0.0f, 0.36f)
+                                                          : 1.0f - 0.55f * smoothStep(fromSea, 0.0f, 0.70f);
+                        cover(art.shallow, 0.66f * glow);
+                        const float depth = -fromWater;
+                        if (anyLand && depth < 0.25f) {
+                            const float calm = coastal * smoothStep(fromRiver, 0.0f, 0.065f); // no surf across a river mouth
+                            cover(mix(art.shallow, ground(kBeach), 0.55f), (1.0f - smoothStep(depth, 0.0f, 0.07f)) * 0.45f * coastal);
+                            const NoisePoint second(worldX + 5.3f, worldY + 9.1f);
+                            const float breaks = at.sample(noise.coarse);
+                            const float bend = second.sample(noise.broad);
+                            float foam = softLine(depth, 0.012f, 0.012f, pixel) *
+                                         (0.2f + 0.75f * std::clamp(0.5f + 0.28f * breaks, 0.0f, 1.0f));
+                            foam += 0.55f * softLine(depth, 0.0625f + 0.023f * bend, 0.010f, pixel) *
+                                    smoothStep(second.sample(noise.coarse), 0.0f, 0.8f);
+                            foam += 0.28f * softLine(depth, 0.133f + 0.031f * at.sample(noise.patchB), 0.011f, pixel) *
+                                    smoothStep(breaks, 0.3f, 1.1f);
+                            cover(art.foam, std::clamp(foam * calm, 0.0f, 0.92f));
                         }
                     }
 
@@ -775,10 +878,18 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
                                 color = {color.r + c.r * s, color.g + c.g * s, color.b + c.b * s};
                             }
                         }
-                        if (anyWater) {
-                            const float ice = share[kArctic];
-                            const float beach = (1.0f - smoothStep(coast, 0.53f, 0.63f)) * (ice > 0.0f ? 0.0f : 0.85f);
-                            color = mix(color, art.sand, beach);
+                        if (atWater && fromWater < 0.40f) {
+                            // Sand along the sea, a narrow muddy bank along rivers, and a ragged edge of plants
+                            const float ice = types[0] == kArctic && typeCount == 1 ? 1.0f : share[kArctic] > 0.5f ? 1.0f : 0.0f;
+                            const float ragged = NoisePoint(worldX * 4.0f, worldY * 4.0f).sample(noise.wobble);
+                            const float width = beachWidth(at, noise) * coastal * (1.0f - ice) + 0.012f * (1.0f - coastal);
+                            turf = fromWater - width + 0.017f * ragged * (0.35f + 0.65f * coastal);
+                            Rgb sand = ground(kBeach);
+                            sand = scale(sand, 1.0f - 0.30f * (1.0f - smoothStep(fromWater, 0.008f, 0.055f)));
+                            sand = mix(art.bank, sand, coastal);
+                            sand = scale(sand, 1.0f - 0.38f * smoothStep(turf, -0.04f, 0.0f));
+                            color = scale(color, 1.0f - 0.22f * (1.0f - smoothStep(turf, 0.0f, std::max(0.031f, pixel))));
+                            color = mix(sand, color, smoothStep(turf, -0.7f * pixel, 0.7f * pixel));
                         }
                     }
 
@@ -860,30 +971,47 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
         }
     }
 
-    // 3. Rivers cut through everything drawn so far, as in the original.
-    if (!rivers.empty()) {
-        for (int y = 0; y < size; ++y) {
-            const float worldY = static_cast<float>(firstTileY) + (static_cast<float>(y) + 0.5f) * pixel;
-            uint8_t* out = canvas.at(0, y);
-            for (int x = 0; x < size; ++x, out += 4) {
-                float distance = rivers.at(x, y);
-                if (distance > 0.2f) continue;
-                const float worldX = static_cast<float>(firstTileX) + (static_cast<float>(x) + 0.5f) * pixel;
-                distance += 0.014f * NoisePoint(worldX, worldY).sample(noise.wobble);
-                const float inside = 1.0f - smoothStep(distance, -lineEdge, lineEdge);
-                const float bank = (1.0f - smoothStep(distance, 0.03f, 0.075f)) * 0.75f;
-                const float alpha = static_cast<float>(out[3]);
-                const Rgb land = mix({static_cast<float>(out[0]), static_cast<float>(out[1]), static_cast<float>(out[2])},
-                                     scale(art.bank, alpha / 255.0f), alpha > 200.0f ? bank : 0.0f);
-                // Beyond the waterline the river fades into the sea that is already painted.
-                const float inland = smoothStep(static_cast<float>(shoreAt(x, y)) / 255.0f, 0.15f, 0.55f);
-                const float tint = 0.30f * smoothStep(distance, -0.12f, 0.0f) + 0.10f;
-                const Rgb mixed = mix(land, scale(art.shallow, tint), inside * inland);
-                out[0] = toByte(mixed.r);
-                out[1] = toByte(mixed.g);
-                out[2] = toByte(mixed.b);
-                out[3] = toByte(alpha + (tint * 255.0f - alpha) * inside * inland);
+    // 3. Rocks where the beach is narrow, tufts of grass where it is wide
+    for (int ty = -1; ty <= kTiles; ++ty) {
+        for (int tx = -1; tx <= kTiles; ++tx) {
+            const Tile& tile = tileAt(input, tx, ty);
+            if (tile.hidden || !tile.isLand() || tile.ground == kArctic || tile.riverLinks != 0) continue;
+            const int wx = firstTileX + tx;
+            const int wy = firstTileY + ty;
+            const Direction& side = kRiverDirections[hash(wx, wy, 40) % kRiverDirections.size()];
+            const int seaX = tx + side.dx;
+            const int seaY = ty + side.dy;
+            if (seaX < -1 || seaY < -1 || seaX > kTiles || seaY > kTiles) continue; // too far to be seen here
+            if (tileAt(input, seaX, seaY).isLand()) continue;
+            const float along = 0.3f * jitter(wx, wy, 41);
+            const auto dx = static_cast<float>(side.dx);
+            const auto dy = static_cast<float>(side.dy);
+            const auto pointAt = [&](float out) {
+                return SDL_FPoint{static_cast<float>(tx) + 0.5f + dx * out + (side.dx != 0 ? 0.0f : along),
+                                  static_cast<float>(ty) + 0.5f + dy * out + (side.dy != 0 ? 0.0f : along)};
+            };
+            const auto isDry = [&](float out) {
+                const SDL_FPoint p = pointAt(out);
+                return seaDistanceAt(input, p.x, p.y, firstTileX, firstTileY) > 0.0f;
+            };
+            float dry = 0.0f; // steps from the middle of the tile to the sea
+            float wet = 0.95f;
+            if (!isDry(dry) || isDry(wet)) continue;
+            for (int i = 0; i < 8; ++i) {
+                const float middle = 0.5f * (dry + wet);
+                (isDry(middle) ? dry : wet) = middle;
             }
+            SDL_FPoint p = pointAt(dry);
+            const float width = beachWidth(NoisePoint(static_cast<float>(firstTileX) + p.x, static_cast<float>(firstTileY) + p.y), noise);
+            const uint32_t pick = hash(wx, wy, 42);
+            const size_t kind = width >= 0.0625f ? 2 : (pick & 1u);
+            const auto& versions = art.shoreDetails[kind];
+            if (versions.empty()) continue;
+            if (kind == 2) p = pointAt(dry - 1.05f * width);
+            const auto& sprite = versions[(pick >> 4) % versions.size()];
+            placeSprite(canvas, sprite,
+                        static_cast<int>(std::lround(p.x * static_cast<float>(tp))) - sprite.width / 2,
+                        static_cast<int>(std::lround(p.y * static_cast<float>(tp) - 0.7f * static_cast<float>(sprite.height))));
         }
     }
 
@@ -1122,6 +1250,25 @@ std::shared_ptr<const LayeredMap::Art> LayeredMap::getArt(AssetManager& assetMan
                 version = deriveVariant(versions[0], v);
                 continue;
             }
+            if (type == kBeach) { // plain sand in the color of the desert, with a little grain
+                Rgb sand = measure(originalSprite(assetManager, terrain.get(), 1, false)).mean;
+                sand = mix(sand, {255.0f, 255.0f, 255.0f}, 0.12f);
+                version.width = art->textureSize;
+                version.height = art->textureSize;
+                version.pixels.resize(static_cast<size_t>(art->textureSize) * static_cast<size_t>(art->textureSize) * 4);
+                for (int y = 0; y < version.height; ++y) {
+                    for (int x = 0; x < version.width; ++x) {
+                        const Rgb c = scale(sand, 1.0f + 0.05f * jitter(x, y, 50));
+                        uint8_t* o = version.at(x, y);
+                        o[0] = toByte(c.r);
+                        o[1] = toByte(c.g);
+                        o[2] = toByte(c.b);
+                        o[3] = 255;
+                    }
+                }
+                first = measure(version);
+                continue;
+            }
             if (type == kSeaLane) {
                 if (const auto ocean = HdArt::loadMapArt(root, kGroundNames[kOcean], 1)) {
                     // Painted sea without a painted sea lane: a lighter sea fits better than pixel art.
@@ -1183,10 +1330,23 @@ std::shared_ptr<const LayeredMap::Art> LayeredMap::getArt(AssetManager& assetMan
         }
     }
 
+    constexpr std::array<const char*, 3> detailNames = {"rock", "boulder", "tuft"};
+    constexpr std::array<float, 3> detailSizes = {0.20f, 0.12f, 0.17f};
+    for (size_t kind = 0; kind < detailNames.size(); ++kind) {
+        for (int v = 1; v <= kVariants; ++v) {
+            const auto hd = HdArt::loadMapArt(root, detailNames[kind], v);
+            if (!hd) continue;
+            const float size = detailSizes[kind] * (0.70f + 0.15f * static_cast<float>(v)) * static_cast<float>(tilePixels);
+            const float factor = size / static_cast<float>(std::max(hd->width, hd->height));
+            art->shoreDetails[kind].push_back(
+                SDLUtil::resizeImage(*hd, std::max(1, static_cast<int>(std::lround(static_cast<float>(hd->width) * factor))),
+                                     std::max(1, static_cast<int>(std::lround(static_cast<float>(hd->height) * factor)))));
+        }
+    }
+
     // Border colors come from the ground art itself, so they fit whatever art is installed.
     const auto average = [&](int type) { return measure(art->ground[static_cast<size_t>(type)][0]).mean; };
-    art->sand = mix(average(1), {255.0f, 255.0f, 255.0f}, 0.06f);
-    art->bank = scale(average(4), 0.72f);
+    art->bank = scale(average(kBeach), 0.43f);
     const auto paletteColor = [&](uint8_t index, Rgb fallback) {
         const auto palette = assetManager.getDefaultPalette();
         if (!palette) return fallback;
@@ -1194,6 +1354,7 @@ std::shared_ptr<const LayeredMap::Art> LayeredMap::getArt(AssetManager& assetMan
         return Rgb{static_cast<float>(c.r), static_cast<float>(c.g), static_cast<float>(c.b)};
     };
     art->shallow = paletteColor(PaletteIndex::MapShallowWater, average(kOcean));
+    art->foam = paletteColor(PaletteIndex::White, {255.0f, 255.0f, 255.0f});
     art->roadLight = paletteColor(PaletteIndex::MapRoad, scale(average(1), 0.7f));
     art->roadDark = scale(art->roadLight, 0.72f);
 
