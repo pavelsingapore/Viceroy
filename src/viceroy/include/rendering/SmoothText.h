@@ -14,9 +14,9 @@ namespace Viceroy {
 /**
  * Text drawn from an outline font at screen resolution, in place of the enlarged pixel fonts.
  *
- * The pixel fonts stay in charge of the layout: a string is fitted to exactly the width it has
- * in the pixel font, on the same baseline and with the same capital height. Code that measures,
- * wraps or aligns text needs no changes.
+ * The letters are slightly smaller than in the pixel fonts and stay on the middle of their lines.
+ * A string is never wider than in its pixel font, so it fits wherever the original did. Code that
+ * places text must take widths from measure(), or from the helpers built on it.
  */
 namespace SmoothText {
 
@@ -39,10 +39,13 @@ struct Rendered {
     SDLUtil::RgbaImage image;
     int offsetX = 0; // Where the image goes, relative to the top left corner of the text
     int offsetY = 0;
-    int width = 0;   // Size the same text has in the pixel font, on screen
+    int width = 0;   // measure() and the line height of the pixel font, on screen
     int height = 0;
     float capCenterY = 0.0f; // Middle of the capitals, below the top of the text
 };
+
+/** Width of a text in original pixels, as it will be drawn: smooth, or in the pixel font. */
+int measure(const Colonize::Font& font, const std::string& text);
 
 /**
  * Render one line of text. Nothing when smooth text is off or the text has nothing to draw.

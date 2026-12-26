@@ -38,7 +38,6 @@ constexpr uint8_t StockBlue = 61;        // RGB(24, 28, 125) - Warehouse stock c
 constexpr uint8_t StockYellow = 147;     // RGB(255, 226, 44) - Warehouse stock hundred digit (>=100)
 constexpr uint8_t DeficitRed = 112;       // RGB(242, 0, 0) - Production deficit badge number & red X
 constexpr uint8_t DarkRed = 117;         // RGB(161, 0, 0) - Stock overcapacity
-constexpr uint8_t EuropeSky = 52;        // RGB(140, 168, 212) - Sky of EUROPE.PIK behind the action buttons
 constexpr uint8_t InactiveBorder = 57;   // RGB(64, 88, 164) - Authentic DOS inactive button border (Index 57)
 constexpr uint8_t ButtonHighlight = 48;  // RGB(216, 236, 252) - Europe action button bottom/right highlight
 constexpr uint8_t CoinGold = 148;        // RGB(226, 194, 40) - Gold coin fill

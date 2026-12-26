@@ -1,3 +1,4 @@
+#include "rendering/SmoothText.h"
 #include "screens/WoodcutScreen.h"
 #include "rendering/HdArt.h"
 #include "AssetManager.h"
@@ -230,7 +231,7 @@ void WoodcutScreen::render(SDL_Renderer* renderer) {
     const auto* fontNP = _fontManager ? _fontManager->getFont(FontType::NoPalette) : nullptr;
     int textW = 0;
     if (fontNP) {
-        textW = fontNP->calculateStringWidth(displayTitle);
+        textW = SmoothText::measure(*fontNP, displayTitle);
     } else {
         textW = measureText(displayTitle, FontType::NoPalette);
     }

@@ -1686,6 +1686,16 @@ void DialogRenderer::renderDropdownPopup(const Dialog &dialog,
 
 int DialogRenderer::calculateTextWidth(const std::string &text,
                                        const Colonize::Font &font) const {
+  if (SmoothText::isActive()) {
+    std::string plain;
+    for (size_t index = 0; index < text.size(); ++index) {
+      if (text[index] != '~' || index + 1 >= text.size()) {
+        plain += text[index];
+      }
+    }
+    return SmoothText::measure(font, plain);
+  }
+
   int width = 0;
   for (size_t index = 0; index < text.size(); ++index) {
     char c = text[index];

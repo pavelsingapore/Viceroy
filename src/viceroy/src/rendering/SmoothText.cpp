@@ -16,6 +16,9 @@ constexpr uint8_t kPixelText = 0x0F;
 constexpr uint8_t kPixelHighlight = 0x07;
 constexpr uint8_t kPixelShadow = 0x08;
 
+// Size of the letters compared with the pixel fonts.
+constexpr float kLetterSize = 0.88f;
+
 // How far a string may be widened or narrowed before the space between letters changes instead.
 constexpr float kMaxWiden = 1.06f;
 constexpr float kMaxNarrow = 0.78f;
@@ -66,6 +69,46 @@ PixelFontStyle inspect(const Colonize::Font& font) {
     style.capitalsOnly = font.getCharacterPixels('a') == font.getCharacterPixels('A') &&
                          font.getCharacterPixels('g') == font.getCharacterPixels('G');
     return style;
+}
+
+int characterWidth(const Colonize::Font& font, char c) {
+    return (c == ' ') ? font.measureTextWidth(" ") : font.getCharWidth(c);
+}
+
+int shownCharacter(const PixelFontStyle& style, char c) {
+    return style.capitalsOnly ? std::toupper(static_cast<unsigned char>(c)) : c;
+}
+
+/** Distance to the next character as a share of the capital height. */
+float relativeAdvance(int character, int next) {
+    if (character == '$') {
+        return 0.9f;
+    }
+    return static_cast<float>(g_font->advance(character, next == '$' ? 0 : next)) /
+           static_cast<float>(g_font->capHeight());
+}
+
+int measureWith(const Colonize::Font& font, const PixelFontStyle& style, const std::string& text) {
+    int pixelWidth = 0;
+    float natural = 0.0f;
+    int previous = 0;
+    for (const char raw : text) {
+        const char c = static_cast<char>(raw & 0x7F);
+        const int width = characterWidth(font, c);
+        if (width <= 0) {
+            continue;
+        }
+        pixelWidth += width;
+        const int character = shownCharacter(style, c);
+        natural += previous ? relativeAdvance(previous, character) : 0.0f;
+        previous = character;
+    }
+    if (!previous) {
+        return pixelWidth;
+    }
+    natural += relativeAdvance(previous, 0);
+    const float capHeight = static_cast<float>(style.baseline - style.capTop) * kLetterSize;
+    return std::clamp(static_cast<int>(std::lround(natural * capHeight)), 1, pixelWidth);
 }
 
 /** The pixel fonts hold a coin in place of the dollar sign: a ring with a dot. */
@@ -131,6 +174,13 @@ bool isActive() {
     return g_enabled && g_font != nullptr;
 }
 
+int measure(const Colonize::Font& font, const std::string& text) {
+    if (!isActive() || text.empty() || text.find('\n') != std::string::npos) {
+        return font.measureTextWidth(text);
+    }
+    return measureWith(font, inspect(font), text);
+}
+
 std::optional<Rendered> render(const Colonize::Font& font, const std::string& text, const Colors& colors,
                                float scaleX, float scaleY,
                                const std::vector<bool>& hotkeys, const Colors& hotkeyColors) {
@@ -140,12 +190,14 @@ std::optional<Rendered> render(const Colonize::Font& font, const std::string& te
     }
 
     const PixelFontStyle style = inspect(font);
-    const int baseline = static_cast<int>(std::lround(style.baseline * scaleY));
-    const int capTop = std::min(baseline - 1, static_cast<int>(std::lround(style.capTop * scaleY)));
+    const float middle = static_cast<float>(style.capTop + style.baseline) * 0.5f * scaleY;
+    const int capPixels = std::max(1, static_cast<int>(std::lround(
+        static_cast<float>(style.baseline - style.capTop) * scaleY * kLetterSize)));
+    const int capTop = static_cast<int>(std::lround(middle - static_cast<float>(capPixels) * 0.5f));
+    const int baseline = capTop + capPixels;
     const float capHeight = static_cast<float>(baseline - capTop);
     const float unitY = capHeight / static_cast<float>(g_font->capHeight());
-    float unitX = unitY * scaleX / scaleY;
-    const float coinAdvance = capHeight * 0.9f * scaleX / scaleY;
+    const float unitX = unitY * scaleX / scaleY;
 
     // Characters the pixel font does not have take no space and are not drawn.
     struct Item {
@@ -155,37 +207,30 @@ std::optional<Rendered> render(const Colonize::Font& font, const std::string& te
         SDL_Color shadow;
     };
     std::vector<Item> items;
-    int pixelWidth = 0;
     for (size_t i = 0; i < text.size(); ++i) {
         const char c = static_cast<char>(text[i] & 0x7F);
-        const int width = (c == ' ') ? font.measureTextWidth(" ") : font.getCharWidth(c);
-        if (width <= 0) {
+        if (characterWidth(font, c) <= 0) {
             continue;
         }
-        pixelWidth += width;
         const Colors& own = (i < hotkeys.size() && hotkeys[i]) ? hotkeyColors : colors;
         const SDL_Color body = style.bodyPixel == kPixelHighlight ? own.highlight
                              : style.bodyPixel == kPixelShadow    ? own.shadow
                                                                   : own.text;
-        const int character = style.capitalsOnly ? std::toupper(static_cast<unsigned char>(c)) : c;
-        items.push_back(Item{character, body.a ? body : own.text, own.highlight, own.shadow});
+        items.push_back(Item{shownCharacter(style, c), body.a ? body : own.text, own.highlight, own.shadow});
     }
-    if (items.empty() || pixelWidth <= 0) {
+    if (items.empty()) {
         return std::nullopt;
     }
 
     const auto advanceOf = [&](size_t i) {
-        if (items[i].character == '$') {
-            return coinAdvance;
-        }
-        const int next = (i + 1 < items.size() && items[i + 1].character != '$') ? items[i + 1].character : 0;
-        return static_cast<float>(g_font->advance(items[i].character, next)) * unitX;
+        const int next = (i + 1 < items.size()) ? items[i + 1].character : 0;
+        return relativeAdvance(items[i].character, next) * capHeight * scaleX / scaleY;
     };
     float natural = 0.0f;
     for (size_t i = 0; i < items.size(); ++i) {
         natural += advanceOf(i);
     }
-    const float target = static_cast<float>(pixelWidth) * scaleX;
+    const float target = static_cast<float>(measureWith(font, style, text)) * scaleX;
     const float stretch = natural > 0.0f ? std::clamp(target / natural, kMaxNarrow, kMaxWiden) : 1.0f;
     const float tracking = (target - natural * stretch) / static_cast<float>(items.size());
 

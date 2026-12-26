@@ -53,14 +53,15 @@ int main() {
     assert(SmoothText::loadFont("fonts/Caudex-Bold.ttf"));
     assert(SmoothText::isActive());
 
-    // Text keeps the width of the pixel font at every scale, so buttons and lists still fit
+    // Text is never wider than in the pixel font, so buttons and lists still fit
     for (const char* file : {"FONTINTR.FF", "FONTTINY.FF", "FONTSMAL.FF"}) {
         const Colonize::Font font = loadFont(assets / file);
         for (const float scale : {1.0f, 2.25f, 3.0f, 6.0f}) {
             for (const std::string text : {"COLONIZOPEDIA", "Gold: 150608$", "Master Tobacco Planters", "13/14", "iiiiii", "WWWW"}) {
                 const auto rendered = SmoothText::render(font, text, colors, scale, scale);
                 assert(rendered);
-                assert(rendered->width == static_cast<int>(font.measureTextWidth(text) * scale));
+                assert(rendered->width == static_cast<int>(SmoothText::measure(font, text) * scale));
+                assert(SmoothText::measure(font, text) <= font.measureTextWidth(text));
                 const auto [first, last] = inkRange(*rendered);
                 assert(first >= -scale - 1.0f);
                 assert(last <= rendered->width + scale + 1.0f);
@@ -75,6 +76,7 @@ int main() {
     // Follows the High-Resolution Art option
     SmoothText::setEnabled(false);
     assert(!SmoothText::isActive());
+    assert(SmoothText::measure(intro, "Colony") == intro.measureTextWidth("Colony"));
 
     std::cout << "Smooth text tests passed" << std::endl;
     return 0;

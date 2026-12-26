@@ -317,7 +317,7 @@ int measureText(const FontManager* fontManager,
     if (!font) font = fontManager->getNormalFont();
     if (!font) return 0;
 
-    return font->measureTextWidth(text, 0);
+    return SmoothText::measure(*font, text);
 }
 
 int getLineHeight(const FontManager* fontManager,
@@ -706,11 +706,10 @@ int drawDosResourceIcons(SDL_Renderer* renderer,
 }
 
 void drawCross(SDL_Renderer* renderer, float centerX, float centerY, float reach, float stroke,
-               SDL_Color color, SDL_Color edgeColor) {
+               SDL_Color color) {
     if (!renderer || reach <= 0.0f || stroke <= 0.0f) return;
 
-    const float edge = std::max(1.0f, stroke * 0.45f);
-    const float half = reach + stroke * 0.5f + edge + 1.0f;
+    const float half = reach + stroke * 0.5f + 1.0f;
     const int left = static_cast<int>(std::floor(centerX - half));
     const int top = static_cast<int>(std::floor(centerY - half));
     const int size = static_cast<int>(std::ceil(half * 2.0f)) + 1;
@@ -729,13 +728,8 @@ void drawCross(SDL_Renderer* renderer, float centerX, float centerY, float reach
             const float v = (dx - dy) * 0.70710678f;
             const float distance = std::min(distanceTo(u, v), distanceTo(v, u)) - stroke * 0.5f;
             const float fill = std::clamp(0.5f - distance, 0.0f, 1.0f);
-            const float outline = std::clamp(0.5f - (distance - edge), 0.0f, 1.0f);
-            const auto mix = [&](uint8_t inner, uint8_t outer) {
-                return static_cast<uint8_t>(std::lround(outer + (inner - outer) * fill));
-            };
-            pixels[static_cast<size_t>(y) * size + x] = Colonize::RGBA{
-                mix(color.r, edgeColor.r), mix(color.g, edgeColor.g), mix(color.b, edgeColor.b),
-                static_cast<uint8_t>(std::lround(255.0f * outline))};
+            pixels[static_cast<size_t>(y) * size + x] =
+                Colonize::RGBA{color.r, color.g, color.b, static_cast<uint8_t>(std::lround(255.0f * fill))};
         }
     }
 

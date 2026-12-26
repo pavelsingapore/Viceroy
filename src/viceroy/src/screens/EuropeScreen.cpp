@@ -667,21 +667,26 @@ ScreenResult EuropeScreen::handleMouseDown(int vx, int vy, uint8_t button) {
   if (button != SDL_BUTTON_LEFT)
     return ScreenResult::Continue;
 
-  // 0. Action Buttons: Recruit, Purchase, Train, Exit (x: 281..317)
-  if (vx >= 281 && vx <= 317) {
-    if (vy >= 89 && vy <= 97) {
-      openRecruitDialog();
-      return ScreenResult::Continue;
-    } else if (vy >= 100 && vy <= 108) {
-      openPurchaseDialog();
-      return ScreenResult::Continue;
-    } else if (vy >= 111 && vy <= 119) {
-      openTrainDialog();
-      return ScreenResult::Continue;
-    } else if (vy >= 122 && vy <= 130) {
-      _pendingPopScreen = true;
-      return ScreenResult::PopScreen;
-    }
+  // 0. Action Buttons: Recruit, Purchase, Train, Exit
+  const SDL_Point point{vx, vy};
+  const auto isOn = [&point](const SDL_Rect &rect) {
+    return SDL_PointInRect(&point, &rect) == SDL_TRUE;
+  };
+  if (isOn(getRecruitButtonRect())) {
+    openRecruitDialog();
+    return ScreenResult::Continue;
+  }
+  if (isOn(getPurchaseButtonRect())) {
+    openPurchaseDialog();
+    return ScreenResult::Continue;
+  }
+  if (isOn(getTrainButtonRect())) {
+    openTrainDialog();
+    return ScreenResult::Continue;
+  }
+  if (isOn(getExitButtonRect())) {
+    _pendingPopScreen = true;
+    return ScreenResult::PopScreen;
   }
 
   // 1. Closing cross in the top right corner
@@ -2282,8 +2287,6 @@ void EuropeScreen::renderActionButtons(SDL_Renderer * /*renderer*/,
   drawBtn(getPurchaseButtonRect(), 'P', "URCHASE",
           EuropeActionButton::Purchase);
   drawBtn(getTrainButtonRect(), 'T', "RAIN", EuropeActionButton::Train);
-  // The roofs of the town reach behind this one, so it brings its own piece of sky.
-  drawFilledRect(getExitButtonRect(), getColor(PaletteIndex::EuropeSky), true);
   drawBtn(getExitButtonRect(), 'E', "XIT", EuropeActionButton::Exit);
 }
 

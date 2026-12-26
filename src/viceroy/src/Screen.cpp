@@ -1057,8 +1057,8 @@ void Screen::fillTiledRect(const SDL_Rect& rect, const std::string& spriteSheetF
 
 void Screen::drawCloseButton() {
     // Centered in the 7-pixel title bar, as far from the top edge as from the right one.
-    Viceroy::drawCross(_renderer, 316.5f * getScaleX(), 3.5f * getScaleY(), 2.2f * getScaleX(), 1.1f * getScaleX(),
-                       getColor(PaletteIndex::MiniMapBorder), getColor(PaletteIndex::Black));
+    Viceroy::drawCross(_renderer, 316.5f * getScaleX(), 3.5f * getScaleY(), 2.2f * getScaleX(), 1.3f * getScaleX(),
+                       getColor(PaletteIndex::MiniMapBorder));
 }
 
 int Screen::measureText(const std::string& text, FontType fontType) const {

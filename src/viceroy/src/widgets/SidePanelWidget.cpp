@@ -51,7 +51,7 @@ std::string resolveSectionLabel(const LabelManager* labels, const Colonize::Game
 }
 
 std::vector<std::string> wrapPanelTextLines(const Colonize::Font* font, const std::string& text, int maxWidth) {
-    if (text.empty() || !font || maxWidth <= 0 || font->measureTextWidth(text) <= maxWidth) {
+    if (text.empty() || !font || maxWidth <= 0 || SmoothText::measure(*font, text) <= maxWidth) {
         return {text};
     }
 
@@ -71,14 +71,14 @@ std::vector<std::string> wrapPanelTextLines(const Colonize::Font* font, const st
         pos = nextSpace;
 
         auto pushLongWord = [&](const std::string& w) {
-            if (font->measureTextWidth(w) <= maxWidth) {
+            if (SmoothText::measure(*font, w) <= maxWidth) {
                 current = w;
                 return;
             }
             std::string chunk;
             for (char ch : w) {
                 std::string next = chunk + ch;
-                if (!chunk.empty() && font->measureTextWidth(next) > maxWidth) {
+                if (!chunk.empty() && SmoothText::measure(*font, next) > maxWidth) {
                     lines.push_back(chunk);
                     chunk.assign(1, ch);
                 } else {
@@ -92,7 +92,7 @@ std::vector<std::string> wrapPanelTextLines(const Colonize::Font* font, const st
             pushLongWord(word);
         } else {
             const std::string candidate = current + " " + word;
-            if (font->measureTextWidth(candidate) <= maxWidth) {
+            if (SmoothText::measure(*font, candidate) <= maxWidth) {
                 current = candidate;
             } else {
                 lines.push_back(current);
@@ -1172,7 +1172,7 @@ void SidePanelWidget::renderForeignTurnIndicator(SDL_Renderer* renderer, AssetMa
     const std::string factionName = getForeignTurnFactionName(_foreignTurnOwner, gameData);
     if (!factionName.empty() && tinyFont) {
         const int innerW = kVirtualWidth - kVirtualDividerThickness;
-        const int textW = tinyFont->measureTextWidth(factionName);
+        const int textW = SmoothText::measure(*tinyFont, factionName);
         const int fontH = static_cast<int>(tinyFont->getMaxHeight());
         const int textLocalX = kVirtualDividerThickness + std::max(0, (innerW - textW) / 2);
         const int textLocalY = stripeLocalY + std::max(0, (kForeignTurnStripeHeight - fontH) / 2);
@@ -1304,7 +1304,7 @@ void SidePanelWidget::renderSettlementBlock(SDL_Renderer* renderer, AssetManager
             if (!validCargos.empty()) {
                 drawPanelText(renderer, tinyFont, withLabel, layout, kContentLeftPad, curLocalY, greenCol);
 
-                int withW = tinyFont ? tinyFont->measureTextWidth(withLabel) : 20;
+                int withW = tinyFont ? SmoothText::measure(*tinyFont, withLabel) : 20;
                 int goodsLocalX = kContentLeftPad + withW + 2;
                 if (icons) {
                     for (const auto& item : validCargos) {
@@ -1578,7 +1578,7 @@ void SidePanelWidget::renderActiveUnitContext(SDL_Renderer* renderer, AssetManag
             const std::string withLabel = resolveSectionLabel(labelManager, gameData, "INFO", 2, "With:");
 
             drawPanelText(renderer, tinyFont, withLabel, layout, kContentLeftPad, curLocalY + 2, greenCol);
-            const int withW = tinyFont ? tinyFont->measureTextWidth(withLabel) : 20;
+            const int withW = tinyFont ? SmoothText::measure(*tinyFont, withLabel) : 20;
             int goodsLocalX = kContentLeftPad + withW + 2;
 
             if (icons) {
@@ -1908,7 +1908,7 @@ void SidePanelWidget::renderImpl(SDL_Renderer* renderer, AssetManager* assetMana
     char row2Buffer[128];
     std::snprintf(row2Buffer, sizeof(row2Buffer), "%s %u  %s %u%%",
                   goldLabel.c_str(), gold, taxLabel.c_str(), taxRate);
-    if (tinyFont && tinyFont->measureTextWidth(row2Buffer) > kHeaderMaxTextWidth) {
+    if (tinyFont && SmoothText::measure(*tinyFont, row2Buffer) > kHeaderMaxTextWidth) {
         std::snprintf(row2Buffer, sizeof(row2Buffer), "%s %u %s %u%%",
                       goldLabel.c_str(), gold, taxLabel.c_str(), taxRate);
     }

@@ -132,10 +132,10 @@ public:
 
     static SDL_Rect getHoldRect(int slot);
     static SDL_Rect getCommodityBinRect(int binIndex);
-    static SDL_Rect getRecruitButtonRect() { return SDL_Rect{281, 89, 37, 9}; }
-    static SDL_Rect getPurchaseButtonRect() { return SDL_Rect{281, 100, 37, 9}; }
-    static SDL_Rect getTrainButtonRect() { return SDL_Rect{281, 111, 37, 9}; }
-    static SDL_Rect getExitButtonRect() { return SDL_Rect{281, 122, 37, 9}; }
+    static SDL_Rect getRecruitButtonRect() { return SDL_Rect{281, 78, 37, 9}; }
+    static SDL_Rect getPurchaseButtonRect() { return SDL_Rect{281, 89, 37, 9}; }
+    static SDL_Rect getTrainButtonRect() { return SDL_Rect{281, 100, 37, 9}; }
+    static SDL_Rect getExitButtonRect() { return SDL_Rect{281, 111, 37, 9}; }
     static SDL_Rect getBoundForAmericaBoxRect();
     static SDL_Rect getExpectedSoonBoxRect();
     static SDL_Rect getHarborBoxRect();
