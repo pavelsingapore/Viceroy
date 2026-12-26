@@ -250,7 +250,17 @@ private:
      */
     const char* getBackgroundForPhase() const;
     
+    /** Buttons that every page of the setup has. */
+    enum class PageButton { None, Close, Continue };
+
+    /** Place of the Continue button on the current page, in 320x200 space. */
+    SDL_Rect getContinueButtonRect() const;
+
+    /** The button at a point in screen pixels. */
+    PageButton getPageButtonAt(int x, int y) const;
+
     NewGameType _gameType;
+    PageButton _pressedButton = PageButton::None;
     Phase _phase;
     std::unique_ptr<SetupSubScreen> _currentSubScreen;
     std::unique_ptr<Dialog> _errorDialog;

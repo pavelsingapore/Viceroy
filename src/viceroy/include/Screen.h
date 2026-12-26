@@ -557,7 +557,7 @@ public:
     void drawTitleBar(const std::string& title);
 
     /** Draw the button that turns the page of a report. */
-    void drawPageButton(const std::string& label);
+    void drawPageButton(const std::string& label, const SDL_Rect& rect = getPageButtonRect());
 
     /** Draw a picture of ICONS.SS around a point, reduced to the given size if it is larger. */
     void drawIconCentered(size_t spriteIdx, float centerX, float centerY, float maxSize);

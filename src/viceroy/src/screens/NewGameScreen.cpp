@@ -13,6 +13,7 @@
 #include "colonize/Map.h"
 
 #include <iostream>
+#include <utility>
 #include <algorithm>
 #include <cctype>
 #include <cassert>
@@ -102,18 +103,6 @@ SubScreenResult DifficultySubScreen::handleSubScreenEvent(const SDL_Event& event
         }
     }
 
-    if (event.type == SDL_MOUSEBUTTONUP && event.button.button == SDL_BUTTON_LEFT) {
-        if (!getLabelManager()) return SubScreenResult::Continue;
-        const std::string clickHere = "(" + getLabelManager()->getLabel("MISC", 161) + ")";
-        int textWidth = measureText(clickHere, Viceroy::FontType::Tiny);
-        int textHeight = getLineHeight(Viceroy::FontType::Tiny);
-        const SDL_Rect clickHereRect = scaleRect(SDL_Rect{14, 81, textWidth, textHeight});
-        const SDL_Point clickPoint = { event.button.x, event.button.y };
-        if (SDL_PointInRect(&clickPoint, &clickHereRect)) {
-            return SubScreenResult::Complete;
-        }
-    }
-
     if (event.type != SDL_KEYDOWN || !_dialog) {
         return SubScreenResult::Continue;
     }
@@ -190,8 +179,6 @@ void DifficultySubScreen::render(SDL_Renderer* renderer) {
     const std::string &difficultyLevel = getLabelManager()->getLabel("MISC", 163);
     drawTextVirtual(difficultyLevel, 55, 32, textColor, Viceroy::FontType::Normal, TextAlign::Center);
 
-    const std::string &clickHere = "(" + getLabelManager()->getLabel("MISC", 161) + ")";
-    drawTextVirtual(clickHere, 14, 81, textColor, Viceroy::FontType::Tiny, TextAlign::Left);
     
     int selectedIndex = _dialog->getSelectedIndex();
 
@@ -243,19 +230,6 @@ SubScreenResult NationSubScreen::handleSubScreenEvent(const SDL_Event& event) {
         }
         return SubScreenResult::Continue;
     }
-
-    if (event.type == SDL_MOUSEBUTTONUP && event.button.button == SDL_BUTTON_LEFT) {
-        if (!getLabelManager()) return SubScreenResult::Continue;
-        const std::string clickHere = "(" + getLabelManager()->getLabel("MISC", 161) + ")";
-        int textWidth = measureText(clickHere, Viceroy::FontType::Tiny);
-        int textHeight = getLineHeight(Viceroy::FontType::Tiny);
-        const SDL_Rect clickHereRect = scaleRect(SDL_Rect{8, 181, textWidth, textHeight});
-        const SDL_Point clickPoint = { event.button.x, event.button.y };
-        if (SDL_PointInRect(&clickPoint, &clickHereRect)) {
-            return SubScreenResult::Complete;
-        }
-    }
-
 
     if (event.type != SDL_KEYDOWN || !_dialog) {
         return SubScreenResult::Continue;
@@ -342,8 +316,6 @@ void NationSubScreen::render(SDL_Renderer* renderer) {
 
     const SDL_Color textColor = getColor(PaletteIndex::TextGreen);
 
-    const std::string &clickHere = "(" + getLabelManager()->getLabel("MISC", 161) + ")";
-    drawTextVirtual(clickHere, 8, 181, textColor, Viceroy::FontType::Tiny, TextAlign::Left);
 
     const std::string &select = getLabelManager()->getLabel("MISC", 170);
     const std::string &europeanPower = getLabelManager()->getLabel("MISC", 171);
@@ -481,19 +453,6 @@ SubScreenResult CustomizeSubScreen::handleSubScreenEvent(const SDL_Event& event)
         return SubScreenResult::Continue;
     }
 
-    if (event.type == SDL_MOUSEBUTTONUP && event.button.button == SDL_BUTTON_LEFT) {
-        if (!getLabelManager()) return SubScreenResult::Continue;
-        const std::string clickHere = "(" + getLabelManager()->getLabel("MISC", 161) + ")";
-        int textWidth = measureText(clickHere, Viceroy::FontType::Tiny);
-        int textHeight = getLineHeight(Viceroy::FontType::Tiny);
-        SDL_Rect orig = {160 - textWidth / 2, 190, textWidth, textHeight};
-        const SDL_Rect clickHereRect = scaleRect(orig);
-        const SDL_Point clickPoint = { event.button.x, event.button.y };
-        if (SDL_PointInRect(&clickPoint, &clickHereRect)) {
-            return SubScreenResult::Complete;
-        }
-    }
-
     if (event.type != SDL_KEYDOWN) {
         return SubScreenResult::Continue;
     }
@@ -571,8 +530,6 @@ void CustomizeSubScreen::render(SDL_Renderer* renderer) {
     const std::string &customizeWorld = getLabelManager()->getLabel("MISC", 160);
     drawTextVirtual(customizeWorld, 160, 4, textColor, Viceroy::FontType::Normal, TextAlign::Center);
 
-    const std::string &clickHere = "(" + getLabelManager()->getLabel("MISC", 161) + ")";
-    drawTextVirtual(clickHere, 160, 190, textColor, Viceroy::FontType::Tiny, TextAlign::Center);
 
     int columnsX[4] = {10, 86, 161, 237}; // X positions for the 4 options
     int rowsY[3] = {16, 75, 135}; // Y
@@ -835,6 +792,32 @@ void NewGameScreen::completeSetup() {
     _pendingGameScreen = std::make_unique<GameScreen>(std::move(gameState));
 }
 
+SDL_Rect NewGameScreen::getContinueButtonRect() const {
+    switch (_phase) {
+        case Phase::Customize:
+            return SDL_Rect{130, 186, 60, 12};
+        case Phase::SelectDifficulty:
+            return SDL_Rect{25, 76, 60, 13};
+        case Phase::SelectNation:
+            return SDL_Rect{25, 174, 60, 13};
+        case Phase::EnterName:
+            return SDL_Rect{130, 140, 60, 13};
+        case Phase::Done:
+            break;
+    }
+    return SDL_Rect{0, 0, 0, 0};
+}
+
+NewGameScreen::PageButton NewGameScreen::getPageButtonAt(int x, int y) const {
+    const SDL_Point point{x, y};
+    const SDL_Rect cross = scaleRect(getCloseButtonRect());
+    if (SDL_PointInRect(&point, &cross)) {
+        return PageButton::Close;
+    }
+    const SDL_Rect next = scaleRect(getContinueButtonRect());
+    return SDL_PointInRect(&point, &next) ? PageButton::Continue : PageButton::None;
+}
+
 ScreenResult NewGameScreen::handleEvent(const SDL_Event& event) {
     if (_errorDialog) {
         bool dismiss = false;
@@ -858,7 +841,23 @@ ScreenResult NewGameScreen::handleEvent(const SDL_Event& event) {
         return ScreenResult::PopScreen;
     }
     
-    SubScreenResult result = _currentSubScreen->handleSubScreenEvent(event);
+    SDL_Event pageEvent = event;
+    if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
+        _pressedButton = getPageButtonAt(event.button.x, event.button.y);
+        if (_pressedButton != PageButton::None) {
+            return ScreenResult::Continue;
+        }
+    } else if (event.type == SDL_MOUSEBUTTONUP && event.button.button == SDL_BUTTON_LEFT) {
+        const PageButton pressed = std::exchange(_pressedButton, PageButton::None);
+        if (pressed != PageButton::None && pressed == getPageButtonAt(event.button.x, event.button.y)) {
+            // The buttons do the same as Escape and Enter
+            pageEvent = SDL_Event{};
+            pageEvent.type = SDL_KEYDOWN;
+            pageEvent.key.keysym.sym = pressed == PageButton::Close ? SDLK_ESCAPE : SDLK_RETURN;
+        }
+    }
+
+    SubScreenResult result = _currentSubScreen->handleSubScreenEvent(pageEvent);
     
     switch (result) {
         case SubScreenResult::Complete:
@@ -899,6 +898,8 @@ void NewGameScreen::render(SDL_Renderer* renderer) {
     if (_currentSubScreen) {
         _currentSubScreen->setRenderer(renderer);
         _currentSubScreen->render(renderer);
+        drawPageButton("Continue", getContinueButtonRect());
+        drawCloseButton();
     }
 }
 

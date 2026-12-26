@@ -30,7 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Adviser reports, Continental Congress, Colonizopedia, terrain information, score, hall of fame and the trade route editor have the same closing cross and close on a click outside, in place of their **OK** and **Exit** buttons. Reports have a wooden title bar, a soft shadow behind their text, and a button that turns the page where there is more than one.
 - Digits in menus and windows are as tall as capitals (OpenType `lnum` in the outline font), so that a 0 no longer looks like the letter o; the dark green of the original texts is lighter in smooth letters.
 - The trade route editor has a wooden background; tables in the reports stand in the middle; the text of the side panel stands clear of its frame; Colonizopedia articles have arrows to the previous and the next article.
-- New game: the labels on the pictures of difficulty, nation and world stand on a dark strip.
+- New game: a **Continue** button and the closing cross on every page, the page for your name included, which had no way on for the mouse; the labels on the pictures of difficulty, nation and world stand on a dark strip.
 - Colony screen: amounts in stock are black and empty cells dark blue; the headings of the lower panels are darker.
 - **Exit to DOS** in the GAME menu (and `Esc`) is now **Exit to Menu** and returns to the title screen, whose menu has a new **Exit Game** entry.
 - `Windowed Adviser/Colony Screens` is now on by default. The first launch with an older `viceroy.cfg` turns it on, and moves an explicit `ui_scale` to `subscreen_scale` with the map back on `Auto`.
@@ -42,7 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Naval adviser: ships had the pictures of wagons.
 - Terrain information: the text of terrain with a short table was drawn over the map picture, and the frame of that picture was drawn at the wrong size.
 - Founding fathers: a congress of up to 25 fits on the score and congress pages (four columns).
-- Colonizopedia: the twelve Miscellaneous topics have fitting pictures instead of unrelated ones.
+- Colonizopedia: the twelve Miscellaneous topics have articles (`extensions/PEDIA.TXT.EXT`; the original file has none) and fitting pictures instead of unrelated ones.
 - **Cheat > Play Sequences** read the chosen entry after its dialog was freed, so that often nothing started. The king and the native chiefs no longer cover the first letters of their dialogs.
 
 ## [0.9.7] - 2026-12-24
