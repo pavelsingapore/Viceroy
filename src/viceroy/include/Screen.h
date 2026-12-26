@@ -540,6 +540,13 @@ public:
     void drawCloseButton();
 
     /**
+     * Draw the number below the picture in a cell of the goods row, centered.
+     * @param firstPart Optional start of the number in a color of its own (hundreds in a colony).
+     */
+    void drawGoodsNumber(int cell, const std::string& text, SDL_Color color,
+                         const std::string& firstPart = {}, SDL_Color firstColor = {});
+
+    /**
      * Tile a texture across a target rectangle in screen pixel coordinates.
      */
     void fillTiledTexture(SDL_Texture* texture, const SDL_Rect& rect, const SDL_Rect* srcTile = nullptr);

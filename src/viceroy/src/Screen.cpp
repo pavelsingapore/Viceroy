@@ -1,3 +1,4 @@
+#include "widgets/GoodsBar.h"
 #include "rendering/SmoothText.h"
 #include "Screen.h"
 #include "rendering/HdArt.h"
@@ -849,6 +850,32 @@ int Screen::drawTextVirtual(const std::string& text, int vx, int vy,
                             SDL_Color color, FontType fontType, TextAlign align) {
     assert(_renderer != nullptr && "Screen::drawTextVirtual called without an active renderer");
     return drawTextVirtual(_renderer, text, vx, vy, color, fontType, align);
+}
+
+void Screen::drawGoodsNumber(int cell, const std::string& text, SDL_Color color,
+                             const std::string& firstPart, SDL_Color firstColor) {
+    assert(_renderer != nullptr && "Screen::drawGoodsNumber called without an active renderer");
+    // Smooth numbers are a little smaller and higher, clear of the picture above and the frame below.
+    // The pixel font cannot be scaled in small steps and keeps its original place.
+    const bool smooth = SmoothText::isActive();
+    const float size = smooth ? 0.85f : 1.0f;
+    const float top = smooth ? 193.4f : 194.0f;
+    const float center = static_cast<float>(cell * GoodsBar::kCellWidth) + (smooth ? 10.5f : 10.0f);
+
+    const int firstWidth = firstPart.empty() ? 0 : measureText(firstPart, FontType::Tiny);
+    const float width = static_cast<float>(firstWidth + measureText(text, FontType::Tiny)) * size;
+    const float left = smooth ? center - width * 0.5f : std::ceil(center - width * 0.5f);
+    const int y = static_cast<int>(std::lround(top * getScaleY()));
+    const auto draw = [&](const std::string& part, float x, SDL_Color partColor) {
+        Viceroy::drawText(_renderer, _fontManager.get(), _textCache.get(), part,
+                          static_cast<int>(std::lround(x * getScaleX())), y, partColor, FontType::Tiny,
+                          TextAlign::Left, getScaleX() * size, getScaleY() * size,
+                          getColor(PaletteIndex::BrownHighlight), getColor(PaletteIndex::Black));
+    };
+    if (!firstPart.empty()) {
+        draw(firstPart, left, firstColor);
+    }
+    draw(text, left + static_cast<float>(firstWidth) * size, color);
 }
 
 int Screen::drawOption(SDL_Renderer* renderer, const std::string& text, int x, int y, int width,
