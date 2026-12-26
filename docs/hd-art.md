@@ -20,7 +20,7 @@ Without any `hd` folder, the layered map is still used, painted from the origina
 
 ## Text
 
-With the option on, text is drawn from the outline font `fonts/Caudex-Bold.ttf` (SIL Open Font License, see `fonts/Caudex-OFL.txt`) instead of the enlarged pixel fonts. The game looks for the `fonts` folder beside the program, one folder up, in `../share/Viceroy/fonts`, and in the current folder. Without the file, the pixel fonts are used.
+With the option on, text is drawn from the outline font `fonts/AlegreyaSans-Bold.ttf` (SIL Open Font License, see `fonts/AlegreyaSans-OFL.txt`) instead of the enlarged pixel fonts. The game looks for the `fonts` folder beside the program, one folder up, in `../share/Viceroy/fonts`, and in the current folder. Without the file, the pixel fonts are used.
 
 The original `.FF` fonts still decide the line height, the colors and the greatest width. The smooth letters are 12% smaller, stay on the middle of their line, and a string is never wider than in its pixel font, so it fits wherever the original did. Code that places text must measure it with `SmoothText::measure()` or with a helper built on it (`Screen::measureText`, `DialogRenderer::calculateTextWidth`). A long text can therefore wrap in fewer lines than with the pixel fonts.
 

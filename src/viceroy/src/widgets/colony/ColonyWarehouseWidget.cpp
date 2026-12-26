@@ -38,7 +38,6 @@ void ColonyWarehouseWidget::render(SDL_Renderer* renderer, const Colonize::Colon
     const SDL_Color greenBorder = _screen.getColor(PaletteIndex::SelectionGreen);
 
     int capacity = Colony::getWarehouseCapacity(colony);
-    auto iconsSS = _screen._iconsSheet ? _screen._iconsSheet : (_screen._assetManager ? _screen._assetManager->loadSpriteSheet("ICONS.SS") : nullptr);
 
     // 16 cargo bins
     for (int i = 0; i < 16; ++i) {
@@ -51,13 +50,7 @@ void ColonyWarehouseWidget::render(SDL_Renderer* renderer, const Colonize::Colon
         }
 
         // Cargo commodity icon: always use colored version, even if stock == 0
-        size_t spriteIdx = 22 + i;
-        int iconW = 10;
-        if (iconsSS && iconsSS->data && spriteIdx < iconsSS->data->getSpriteCount()) {
-            iconW = iconsSS->data->getSprite(spriteIdx).getWidth();
-        }
-        int iconX = binX + (20 - iconW) / 2;
-        _screen.drawSprite(renderer, "ICONS.SS", spriteIdx, iconX, 181, scaleX, scaleY);
+        _screen.drawGoodsIcon(i, static_cast<size_t>(22 + i));
 
         if (_screen._gameState && _screen._gameState->isColonyLabelsOnCargoAndTerrainEnabled() &&
             _screen.getGameData() && i < static_cast<int>(_screen.getGameData()->getCargos().size())) {

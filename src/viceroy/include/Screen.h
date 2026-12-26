@@ -539,6 +539,9 @@ public:
     /** Draw the closing cross, in the color of the mini-map frame. */
     void drawCloseButton();
 
+    /** Draw a picture of ICONS.SS in the middle of a cell of the goods row. */
+    void drawGoodsIcon(int cell, size_t spriteIdx);
+
     /**
      * Draw the number below the picture in a cell of the goods row, centered.
      * @param firstPart Optional start of the number in a color of its own (hundreds in a colony).

@@ -203,7 +203,7 @@ bool drawSprite(SDL_Renderer* renderer,
                 AssetManager* assetManager,
                 const std::string& sheetName,
                 size_t spriteIdx,
-                int vx, int vy,
+                float vx, float vy,
                 float scaleX,
                 float scaleY) {
     if (!renderer || !assetManager) return false;

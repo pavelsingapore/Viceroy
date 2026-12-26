@@ -15,6 +15,12 @@ constexpr SDL_Rect cellRect(int index) {
     return SDL_Rect{index * kCellWidth, kY, index < kCellCount - 1 ? kCellWidth + 1 : kCellWidth, kHeight};
 }
 
+/** Middle of a cell, halfway between its borders. */
+constexpr float cellCenter(int index) {
+    const SDL_Rect cell = cellRect(index);
+    return static_cast<float>(cell.x) + static_cast<float>(cell.w) * 0.5f;
+}
+
 /** Cell under a point in 320x200 space, or -1. */
 constexpr int cellAt(int vx, int vy) {
     return (vx >= 0 && vx < kCellCount * kCellWidth && vy >= kY && vy < kY + kHeight) ? vx / kCellWidth : -1;

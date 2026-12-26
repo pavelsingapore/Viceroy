@@ -1894,7 +1894,7 @@ void EuropeScreen::render(SDL_Renderer *renderer) {
   renderActionButtons(renderer, sx, sy);
 
   // 7. Render Bottom Warehouse Bins
-  renderWarehouseBins(renderer, sx, sy);
+  renderWarehouseBins();
 
   // 8. Render Dragged Item
   if (_isDragging) {
@@ -2290,19 +2290,14 @@ void EuropeScreen::renderActionButtons(SDL_Renderer * /*renderer*/,
   drawBtn(getExitButtonRect(), 'E', "XIT", EuropeActionButton::Exit);
 }
 
-void EuropeScreen::renderWarehouseBins(SDL_Renderer *renderer, float sx,
-                                       float sy) {
+void EuropeScreen::renderWarehouseBins() {
   if (!_gameState)
     return;
   const SDL_Color greenBorder =
       getColor(PaletteIndex::SelectionGreen);               // Index 10
   const SDL_Color blackCol = getColor(PaletteIndex::Black); // Index 0
 
-  auto icons =
-      _assetManager ? _assetManager->loadSpriteSheet("ICONS.SS") : nullptr;
-
   for (int i = 0; i < 16; ++i) {
-    int binX = i * GoodsBar::kCellWidth;
     auto cargo = static_cast<Colonize::CargoType>(i);
 
     // Highlight selected bin (MS-DOS VICEROY.EXE 0x310bf draws SelectionGreen when inactive)
@@ -2310,18 +2305,9 @@ void EuropeScreen::renderWarehouseBins(SDL_Renderer *renderer, float sx,
       drawStrokedRect(getCommodityBinRect(i), greenBorder, 1, true);
     }
 
-    // Dynamically center cargo icon based on its authentic sprite width in its cell
-    int sprW = 8;
-    if (icons && static_cast<size_t>(22 + i) < icons->getSpriteCount()) {
-      sprW = icons->sprites[22 + i].width;
-    }
-    int iconX = binX + (21 - sprW) / 2;
-
-    drawSprite(renderer, "ICONS.SS", 22 + i, iconX, 181, sx, sy);
+    drawGoodsIcon(i, static_cast<size_t>(22 + i));
     if (isBoycotted(cargo)) {
-      // BigRedX (sprite 55, width 8) overlayed on boycotted item
-      int redXX = binX + (21 - 8) / 2;
-      drawSprite(renderer, "ICONS.SS", 55, redXX, 181, sx, sy);
+      drawGoodsIcon(i, 55); // BigRedX over a boycotted item
     }
 
     // Price text below the icon: "Bid/Ask" in Black font (centered in its cell)

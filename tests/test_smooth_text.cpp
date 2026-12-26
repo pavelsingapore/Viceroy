@@ -50,7 +50,7 @@ int main() {
     assert(!SmoothText::isActive());
     assert(!SmoothText::render(intro, "Colony", colors, 3.0f, 3.0f));
 
-    assert(SmoothText::loadFont("fonts/Caudex-Bold.ttf"));
+    assert(SmoothText::loadFont("fonts/AlegreyaSans-Bold.ttf"));
     assert(SmoothText::isActive());
 
     // Text is never wider than in the pixel font, so buttons and lists still fit

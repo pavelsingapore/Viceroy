@@ -852,6 +852,16 @@ int Screen::drawTextVirtual(const std::string& text, int vx, int vy,
     return drawTextVirtual(_renderer, text, vx, vy, color, fontType, align);
 }
 
+void Screen::drawGoodsIcon(int cell, size_t spriteIdx) {
+    const auto sheet = _assetManager ? _assetManager->loadSpriteSheet("ICONS.SS") : nullptr;
+    if (!sheet || spriteIdx >= sheet->getSpriteCount()) {
+        return;
+    }
+    const float width = static_cast<float>(sheet->sprites[spriteIdx].width);
+    Viceroy::drawSprite(_renderer, _assetManager, "ICONS.SS", spriteIdx,
+                        GoodsBar::cellCenter(cell) - width * 0.5f, 181.0f, getScaleX(), getScaleY());
+}
+
 void Screen::drawGoodsNumber(int cell, const std::string& text, SDL_Color color,
                              const std::string& firstPart, SDL_Color firstColor) {
     assert(_renderer != nullptr && "Screen::drawGoodsNumber called without an active renderer");
@@ -860,11 +870,11 @@ void Screen::drawGoodsNumber(int cell, const std::string& text, SDL_Color color,
     const bool smooth = SmoothText::isActive();
     const float size = smooth ? 0.85f : 1.0f;
     const float top = smooth ? 193.4f : 194.0f;
-    const float center = static_cast<float>(cell * GoodsBar::kCellWidth) + (smooth ? 10.5f : 10.0f);
+    const float center = GoodsBar::cellCenter(cell);
 
     const int firstWidth = firstPart.empty() ? 0 : measureText(firstPart, FontType::Tiny);
     const float width = static_cast<float>(firstWidth + measureText(text, FontType::Tiny)) * size;
-    const float left = smooth ? center - width * 0.5f : std::ceil(center - width * 0.5f);
+    const float left = smooth ? center - width * 0.5f : std::floor(center - width * 0.5f + 0.5f);
     const int y = static_cast<int>(std::lround(top * getScaleY()));
     const auto draw = [&](const std::string& part, float x, SDL_Color partColor) {
         Viceroy::drawText(_renderer, _fontManager.get(), _textCache.get(), part,
@@ -935,7 +945,8 @@ void Screen::drawLineVirtual(int x1, int y1, int x2, int y2, SDL_Color color) {
 void Screen::drawSprite(SDL_Renderer* renderer, const std::string& sheetName, size_t spriteIdx,
                         int vx, int vy, float scaleX, float scaleY) {
     SDL_Renderer* targetRenderer = renderer ? renderer : _renderer;
-    Viceroy::drawSprite(targetRenderer, _assetManager, sheetName, spriteIdx, vx, vy, scaleX, scaleY);
+    Viceroy::drawSprite(targetRenderer, _assetManager, sheetName, spriteIdx, static_cast<float>(vx),
+                        static_cast<float>(vy), scaleX, scaleY);
 }
 
 void Screen::drawSprite(const std::string& sheetName, size_t spriteIdx, int vx, int vy) {

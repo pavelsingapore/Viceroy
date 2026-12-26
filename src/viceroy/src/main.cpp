@@ -150,7 +150,7 @@ int main(int argc, char** argv) {
         }
         candidates.push_back("fonts");
         for (const auto& candidate : candidates) {
-            if (Viceroy::SmoothText::loadFont((candidate / "Caudex-Bold.ttf").string())) {
+            if (Viceroy::SmoothText::loadFont((candidate / "AlegreyaSans-Bold.ttf").string())) {
                 break;
             }
         }

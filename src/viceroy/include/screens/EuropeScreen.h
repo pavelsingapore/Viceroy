@@ -187,7 +187,7 @@ private:
     void renderHarborBasin(SDL_Renderer* renderer, float sx, float sy);
     void renderDockColonists(SDL_Renderer* renderer, float sx, float sy);
     void renderActionButtons(SDL_Renderer* renderer, float sx, float sy);
-    void renderWarehouseBins(SDL_Renderer* renderer, float sx, float sy);
+    void renderWarehouseBins();
     void renderDraggedItem(SDL_Renderer* renderer, float sx, float sy);
 
     void handleDrop(int vx, int vy);
