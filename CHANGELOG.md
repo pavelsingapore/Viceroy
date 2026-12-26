@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- Added **Modern Map Controls** (`modern_map_controls`, on by default, **Viceroy Options -> Advanced -> Controls & Camera**): dragging with the left or middle button pans the map, units become active only when the player picks them (click, `Space` / `W` / `F`, or right-click on a colony to pick a unit inside it), a left click never moves a unit, and a right click sends the active unit to that tile. The side panel shows how many units still wait for orders. Turning the option off restores the classic behaviour.
+- Added **Window Scale** (`subscreen_scale`, default `3x`) so windowed Colony / Europe / adviser screens no longer share the map's `UI Scale`.
+- Added a one-click **EUROPE** entry at the end of the menu bar (`@EUROPE` in `extensions/MENU.TXT.EXT`; any section whose only item is `@id=menubar_button` acts as a button).
+
+### Changed
+- `Windowed Adviser/Colony Screens` is now on by default. The first launch with an older `viceroy.cfg` turns it on, and moves an explicit `ui_scale` to `subscreen_scale` with the map back on `Auto`.
+- **Viceroy Options** is now a short dialog with the everyday settings; the five settings categories moved under **Advanced...** (`@VICEROY_ADVANCED`).
+- The map pans in step with units instead of snapping to whole source pixels.
+
 ## [0.9.7] - 2026-12-24
 
 ### Added

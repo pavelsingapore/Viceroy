@@ -726,8 +726,41 @@ void test_builtin_extensions_viceroy_options() {
   assert(beginMenuDlg->getOptions()[5].text.find("Hall of Fame") !=
          std::string::npos);
 
-  // Verify @VICEROYOPTIONS grouped hub and 5 category sub-dialogs
-  auto hubDlg = dm.createDialog("VICEROYOPTIONS");
+  // Units-awaiting-orders side panel hint
+  assert(Viceroy::SidePanelWidget::getUnitsAwaitingOrdersLabel(3, &lm, &gd) ==
+         "Units to move: 3");
+  assert(Viceroy::SidePanelWidget::getNextUnitHintLabel(&lm, &gd) ==
+         "Space: next unit");
+
+  // EUROPE menu-bar button runs its action on click without opening a dropdown
+  {
+    const auto &europe = sections.back();
+    assert(europe.name == "EUROPE" && europe.isButton());
+    SDL_Event ev{};
+    ev.type = SDL_KEYDOWN;
+    ev.key.keysym.sym = SDLK_e;
+    ev.key.keysym.mod = KMOD_ALT;
+    const auto res = menu.handleEvent(ev);
+    assert(res.consumed && res.action.has_value());
+    assert(*res.action == Viceroy::ActionId::OpenEuropeScreen);
+    assert(!menu.isOpen());
+  }
+
+  // Verify the short @VICEROYOPTIONS dialog leads to the @VICEROY_ADVANCED hub
+  auto shortDlg = dm.createDialog("VICEROYOPTIONS");
+  assert(shortDlg != nullptr && shortDlg->isCheckbox());
+  assert(shortDlg->getOptions().size() == 6);
+  assert(shortDlg->findOptionIndexById("fullscreen") == 0);
+  assert(shortDlg->findOptionIndexById("subscreen_scale") == 1);
+  assert(shortDlg->findOptionIndexById("animation_speed") == 2);
+  assert(shortDlg->findOptionIndexById("music_volume") == 3);
+  assert(shortDlg->findOptionIndexById("sfx_volume") == 4);
+  assert(shortDlg->findOptionIndexById("menu_advanced") == 5);
+  assert(shortDlg->getOptions()[5].dialog == "VICEROY_ADVANCED");
+  assert(!shortDlg->getOptions()[5].isCheckboxControl(shortDlg->isCheckbox()));
+
+  // Verify @VICEROY_ADVANCED grouped hub and 5 category sub-dialogs
+  auto hubDlg = dm.createDialog("VICEROY_ADVANCED");
   assert(hubDlg != nullptr);
   assert(hubDlg->getOptions().size() == 5);
   assert(hubDlg->findOptionIndexById("menu_display") == 0);
@@ -751,6 +784,7 @@ void test_builtin_extensions_viceroy_options() {
   assert(displayDlg->findOptionIndexById("scaling_filter") == 4);
   assert(displayDlg->findOptionIndexById("vsync") == 5);
   assert(displayDlg->findOptionIndexById("windowed_subscreens") == 6);
+  assert(displayDlg->findOptionIndexById("subscreen_scale") == 7);
   assert(displayDlg->getOptions()[3].isDropdown());
   assert(displayDlg->getOptions()[3].choices.size() == 2);
 
@@ -762,6 +796,7 @@ void test_builtin_extensions_viceroy_options() {
   assert(controlsDlg->findOptionIndexById("animation_speed") == 2);
   assert(controlsDlg->findOptionIndexById("smooth_zoom") == 3);
   assert(controlsDlg->findOptionIndexById("skip_intro") == 4);
+  assert(controlsDlg->findOptionIndexById("modern_map_controls") == 5);
 
   auto audioDlg = dm.createDialog("VICEROY_AUDIO");
   assert(audioDlg != nullptr && audioDlg->isCheckbox() &&
@@ -855,7 +890,9 @@ void test_client_config_roundtrip() {
   assert(!cfg.getEffectiveSavesDir().empty());
   assert(cfg.getVsvAutosaveSlots() == 5);
   assert(!cfg.isSmoothMouseWheelZoomEnabled());
-  assert(!cfg.isWindowedSubScreensEnabled());
+  assert(cfg.isWindowedSubScreensEnabled());
+  assert(cfg.getSubScreenScale() == 3);
+  assert(cfg.isModernMapControlsEnabled());
   assert(!Viceroy::ClientConfig::defaultSavesDir().empty());
 
 #ifndef _WIN32
@@ -939,6 +976,8 @@ void test_client_config_roundtrip() {
   cfg.setVsvAutosaveSlots(8);
   cfg.setSmoothMouseWheelZoomEnabled(true);
   cfg.setWindowedSubScreensEnabled(true);
+  cfg.setSubScreenScale(2);
+  cfg.setModernMapControlsEnabled(false);
   cfg.setCustomBool("custom_flag", true);
   cfg.setCustomString("theme_mode", "classic");
   assert(cfg.save());
@@ -973,6 +1012,18 @@ void test_client_config_roundtrip() {
   assert(reloaded.getVsvAutosaveSlots() == 1);
   assert(reloaded.isSmoothMouseWheelZoomEnabled());
   assert(reloaded.isWindowedSubScreensEnabled());
+  assert(reloaded.getSubScreenScale() == 2);
+  assert(!reloaded.isModernMapControlsEnabled());
+
+  // A config from before subscreen_scale hands its explicit UI scale to the
+  // floating windows and returns the map to Auto
+  dir.writeFile("legacy.cfg",
+                "[display]\nui_scale = 4\nwindowed_subscreens = false\n");
+  Viceroy::ClientConfig legacy;
+  assert(legacy.load((dir.path / "legacy.cfg").string()));
+  assert(legacy.getUiScale() == 0);
+  assert(legacy.getSubScreenScale() == 4);
+  assert(legacy.isWindowedSubScreensEnabled());
   assert(reloaded.getCustomBool("custom_flag") == true);
   assert(reloaded.getCustomString("theme_mode") == "classic");
 
@@ -2169,6 +2220,15 @@ void test_ultrawide_display_metrics_and_overworld_layout() {
   cam.updateAutoScroll(0.5f, 2, 2560, 1080, 400, 400, 6.0f);
   assert(std::abs((cam.getScrollTileX() - startXZoom2) - 12.0f) < 0.001f);
 
+  // Dragging the map by whole tiles in screen pixels keeps the grabbed tile
+  // under the cursor (16 native px * 3x scale = 48 screen px per tile)
+  cam.centerOnTile(150, 150, 0, 400, 400);
+  const float panX = cam.getScrollTileX();
+  const float panY = cam.getScrollTileY();
+  cam.panByScreenPixels(96, -48, 0.0f, 400, 400);
+  assert(std::abs((cam.getScrollTileX() - panX) - 2.0f) < 0.001f);
+  assert(std::abs((cam.getScrollTileY() - panY) + 1.0f) < 0.001f);
+
   // Continuous smooth fractional zoom preserves the anchor world coordinate
   // under the cursor
   cam.centerOnTileFloat(150, 150, 0.0f, 400, 400);
@@ -2229,6 +2289,11 @@ void test_ultrawide_display_metrics_and_overworld_layout() {
     // On -> floating 640x400 (320*2 x 200*2) positioned below menu bar (y >=
     // 14)
     wCfg.setWindowedSubScreensEnabled(true);
+    wCfg.setSubScreenScale(3);
+    wSm.refreshDisplayMetrics();
+    assert(wSm.getViewportForScreen(*subPtr).w == 960);
+    assert(std::abs(wSm.getDisplayMetrics().uiScale - 2.0f) < 0.001f);
+    wCfg.setSubScreenScale(0); // same as map
     wSm.refreshDisplayMetrics();
     assert(wSm.isScreenWindowed(*subPtr));
     SDL_Rect winVp = wSm.getViewportForScreen(*subPtr);
@@ -2341,7 +2406,7 @@ void test_ultrawide_display_metrics_and_overworld_layout() {
 
     // Unique hotkeys across built-in Viceroy option dialogs + hotkey focusing
     // input suppresses trailing SDL_TEXTINPUT
-    auto hubCheck = dm2.createDialog("VICEROYOPTIONS");
+    auto hubCheck = dm2.createDialog("VICEROY_ADVANCED");
     assert(hubCheck->handleHotkey('p') &&
            hubCheck->getSelectedIndex() ==
                hubCheck->findOptionIndexById("menu_paths"));
@@ -2489,6 +2554,10 @@ void test_main_menu_viceroy_options_and_campaign_disable() {
   assert(sendKey(SDLK_o) == Viceroy::ScreenResult::Continue);
   assert(menuScreen->getActiveOptionsDialog() != nullptr);
   assert(menuScreen->getActiveOptionsDialog()->getName() == "VICEROYOPTIONS");
+
+  // Hotkey 'd' -> opens @VICEROY_ADVANCED
+  assert(sendKey(SDLK_d) == Viceroy::ScreenResult::Continue);
+  assert(menuScreen->getActiveOptionsDialog()->getName() == "VICEROY_ADVANCED");
   assert(menuScreen->getActiveOptionsDialog()
              ->findOptionById("menu_gameplay")
              ->enabled == false);
@@ -2515,7 +2584,10 @@ void test_main_menu_viceroy_options_and_campaign_disable() {
   assert(reloaded.load(cfgPath));
   assert(reloaded.isMusicEchoEnabled() == false);
 
-  // Escape from @VICEROY_AUDIO returns to @VICEROYOPTIONS
+  // Escape from @VICEROY_AUDIO unwinds via @VICEROY_ADVANCED
+  assert(sendKey(SDLK_ESCAPE) == Viceroy::ScreenResult::Continue);
+  assert(menuScreen->getActiveOptionsDialog() != nullptr);
+  assert(menuScreen->getActiveOptionsDialog()->getName() == "VICEROY_ADVANCED");
   assert(sendKey(SDLK_ESCAPE) == Viceroy::ScreenResult::Continue);
   assert(menuScreen->getActiveOptionsDialog() != nullptr);
   assert(menuScreen->getActiveOptionsDialog()->getName() == "VICEROYOPTIONS");

@@ -87,7 +87,8 @@ Add a persistent display option letting players choose between two presentation 
 2. **Windowed Mode (Floating Overlay Sized by `uiScale`):**
    - Keeps the underlying `GameScreen` (live world map, `SidePanelWidget`, and top `GameMenu`) visible in the background.
    - Renders the sub-screen inside a centered floating window sized explicitly from the **UI scaling multiplier**:
-     $$\text{windowW} = 320 \times \text{uiScale}, \quad \text{windowH} = 200 \times \text{uiScale}$$
+     $$\text{windowW} = 320 \times \text{subscreenScale}, \quad \text{windowH} = 200 \times \text{subscreenScale}$$
+     where `subscreenScale` is `subscreen_scale` in `viceroy.cfg` (default `3`, `0` = same as `uiScale`)
      (clamped dynamically to fit inside the available client area below the menu bar if `uiScale` exceeds physical window capacity).
    - Frames the floating window with a drop shadow and bevel/wood border rendered strictly using palette indices from `VICEROY.PAL` (`PaletteConstants.h`, e.g., `Black`, `WoodShadow`, `BrownHighlight`, matching `WindowFrameRenderer` conventions).
    - Modal dialogs spawned by a windowed sub-screen (e.g. Colony build queue, rush buy, Europe purchases, profession selection) render relative to or above that floating sub-screen using the same `uiScale`.

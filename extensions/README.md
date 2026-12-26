@@ -35,6 +35,7 @@ This directory is copied automatically into `build/extensions/` by CMake (`copy_
 - `@choices=<Item1|Item2|...>` — Pipe-delimited choice list for `@type=dropdown` options (can also be populated dynamically from `OptionRegistry`).
 - `@advisor=<naval|military|economic|exploration|religious|colony|none>` — Assigns an authentic `MSS0.SS`–`MSS5.SS` advisor portrait to a dialog.
 - `@portrait=<ASSET.SS|none>` — Sets a custom portrait sprite sheet (e.g. `MYR0.SS`) or clears the portrait (`none`).
+- `@id=menubar_button` — On the only item of a `MENU.TXT` section: the section runs that item on click instead of opening a dropdown, and sits at the right end of the menu bar.
 - `@width=<px>`, `@x=<px>`, `@y=<px>`, `@default=<n|text>`, `@smallfont[=true|false]`, `@checkbox[=true|false]`.
 
 Metadata tags `@id=...`, `@action=...`, `@dialog=...`, `@type=...`, `@choices=...` may appear either inline at the end of an option line or on preceding lines (use a preceding `@choices=...` line when choice labels contain spaces).
