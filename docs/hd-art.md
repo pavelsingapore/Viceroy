@@ -27,7 +27,7 @@ Without any `hd` folder, the layered map is still used, painted from the origina
 | `hd/sprites/ICONS/NNN_sea.png` | The same ship while it is at sea on the map, with a waterline and wake. Falls back to `NNN.png`. |
 | `hd/map/NAME_1.png` ... `NAME_3.png` | Repeating ground texture. Names: `tundra`, `desert`, `plains`, `prairie`, `grassland`, `savannah`, `marsh`, `swamp`, `scrub`, `arctic`, `ocean`, `sealane`, `unexplored`, and `beach` for the sand along the coast. |
 | `hd/map/forest_1..3.png`, `hill_1..3.png`, `mountain_1..3.png` | Transparent clumps placed on top of the ground. |
-| `hd/map/cactus_1..3.png` | A transparent cactus. With these files, scrub is drawn as plain `desert` with cactus standing on it. |
+| `hd/map/cactus_1..6.png` | A transparent cactus or desert bush, drawn for a tile of 256 pixels. With these files, scrub is drawn as plain `desert` with cactus standing on it. |
 | `hd/map/rock_1..3.png`, `boulder_1..3.png`, `tuft_1..3.png` | Small transparent pieces scattered along the coast. Left out when missing. |
 
 - A sprite must fill exactly the frame of the original sprite, transparent parts included. About 16 times the original size is enough.

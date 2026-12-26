@@ -42,6 +42,8 @@ constexpr float kFogSoftness = 0.18f;
 // River widths, in tiles.
 constexpr float kSmallRiverWidth = 0.085f;
 constexpr float kLargeRiverWidth = 0.15f;
+constexpr int kCactusVariants = 6;
+constexpr float kCactusTilePixels = 256.0f; // cactus pictures are drawn for this tile size
 constexpr float kRiverMouthGrowth = 0.09f; // added on both sides where a river meets the sea
 
 // Free-standing art is prepared in these sizes, in tiles. The largest leans over its neighbours.
@@ -1138,24 +1140,39 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
             }
             if (tile.ground == kScrub && tile.forest < 0 && tile.relief < 0 && !art.cactus.empty()) {
                 const auto paths = riverPaths(input, tx, ty, firstTileX, firstTileY);
-                for (int n = 0; n < 4; ++n) { // back row first
-                    const int wx = firstTileX + tx;
-                    const int wy = firstTileY + ty;
-                    if (n > 0 && (hash(wx, wy, 92 + n) & 3u) == 0) continue; // fewer here and there
-                    const auto& sprite = art.cactus[hash(wx, wy, 80 + n) % art.cactus.size()];
-                    const float x = static_cast<float>(tx) + (n % 2 == 0 ? 0.27f : 0.73f) + 0.21f * jitter(wx, wy, 84 + n);
-                    const float foot = static_cast<float>(ty) + (n < 2 ? 0.42f : 0.88f) + 0.10f * jitter(wx, wy, 88 + n);
-                    // Grows on dry ground, but may stand in front of a river
-                    bool dry = seaDistanceAt(input, x, foot, firstTileX, firstTileY) > 0.10f;
-                    for (const RiverPath& path : paths) {
-                        for (const SDL_FPoint& p : path.points) {
-                            dry = dry && std::hypot(p.x - x, p.y - foot) > 0.5f * riverWidth(tile) + 0.18f;
-                        }
-                    }
-                    if (!dry) continue;
+                const int wx = firstTileX + tx;
+                const int wy = firstTileY + ty;
+                // Grows on dry ground, but may stand in front of a river. Mouths stay open.
+                const auto isDry = [&](float x, float foot) {
+                    const float sea = seaDistanceAt(input, x, foot, firstTileX, firstTileY);
+                    const float bank = 0.5f * riverWidth(tile) + (sea < 0.5f ? 0.18f : 0.04f);
+                    return sea > 0.10f && std::none_of(paths.begin(), paths.end(), [&](const RiverPath& path) {
+                        return std::any_of(path.points.begin(), path.points.end(), [&](const SDL_FPoint& p) {
+                            return std::hypot(p.x - x, p.y - foot) <= bank;
+                        });
+                    });
+                };
+                struct Plant {
+                    float x;
+                    float foot;
+                    size_t variant;
+                };
+                std::vector<Plant> plants;
+                const size_t first = hash(wx, wy, 180) % art.cactus.size();
+                for (int attempt = 0; attempt < 40 && plants.size() < 5; ++attempt) {
+                    const float x = static_cast<float>(tx) + 0.5f + 0.37f * jitter(wx, wy, 200 + 2 * attempt);
+                    const float foot = static_cast<float>(ty) + 0.62f + 0.31f * jitter(wx, wy, 201 + 2 * attempt);
+                    const bool free = std::none_of(plants.begin(), plants.end(), [&](const Plant& other) {
+                        return std::hypot((other.x - x) / 0.34f, (other.foot - foot) / 0.27f) < 1.0f;
+                    });
+                    if (free && isDry(x, foot)) plants.push_back({x, foot, (first + plants.size()) % art.cactus.size()});
+                }
+                std::sort(plants.begin(), plants.end(), [](const Plant& a, const Plant& b) { return a.foot < b.foot; });
+                for (const Plant& plant : plants) {
+                    const auto& sprite = art.cactus[plant.variant];
                     placeSprite(canvas, sprite,
-                                static_cast<int>(std::lround(x * static_cast<float>(tp))) - sprite.width / 2,
-                                static_cast<int>(std::lround(foot * static_cast<float>(tp))) - sprite.height, &coast);
+                                static_cast<int>(std::lround(plant.x * static_cast<float>(tp))) - sprite.width / 2,
+                                static_cast<int>(std::lround(plant.foot * static_cast<float>(tp))) - sprite.height, &coast);
                 }
             }
             if (tile.relief >= 0) {
@@ -1438,10 +1455,10 @@ std::shared_ptr<const LayeredMap::Art> LayeredMap::getArt(AssetManager& assetMan
     art->tilePixels = tilePixels;
     art->textureSize = tilePixels * kTextureTiles;
 
-    for (int v = 1; v <= kVariants; ++v) {
+    for (int v = 1; v <= kCactusVariants; ++v) {
         const auto hd = HdArt::loadMapArt(root, "cactus", v);
         if (!hd) continue;
-        const float factor = 0.36f * static_cast<float>(tilePixels) / static_cast<float>(std::max(hd->width, hd->height));
+        const float factor = static_cast<float>(tilePixels) / kCactusTilePixels;
         art->cactus.push_back(
             SDLUtil::resizeImage(*hd, std::max(1, static_cast<int>(std::lround(static_cast<float>(hd->width) * factor))),
                                  std::max(1, static_cast<int>(std::lround(static_cast<float>(hd->height) * factor)))));
