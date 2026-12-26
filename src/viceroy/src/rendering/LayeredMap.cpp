@@ -821,7 +821,7 @@ void placeSprite(SDLUtil::RgbaImage& canvas, const SDLUtil::RgbaImage& sprite, i
 
 /** Scattered points with an even distance and no visible rows. Repeats every kTreePatternTiles tiles. */
 constexpr int kTreePatternTiles = 16;
-constexpr float kTreeDistance = 0.43f;
+constexpr float kTreeDistance = 0.29f; // crowded: the crowns overlap
 
 const std::vector<std::vector<SDL_FPoint>>& treePattern() {
     static const std::vector<std::vector<SDL_FPoint>> pattern = [] {
@@ -1192,7 +1192,7 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
                 }
             }
             return std::none_of(trees.begin(), trees.end(), [&](const Tree& other) {
-                return std::hypot(other.x - tree.x, other.y - tree.y) < 0.20f * (other.scale + tree.scale);
+                return std::hypot(other.x - tree.x, other.y - tree.y) < 0.13f * (other.scale + tree.scale);
             });
         };
         // The largest size up to `scale` that has room, near the wanted place
@@ -1215,12 +1215,11 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
         };
         const int type = tileAt(input, tx, ty).ground;
         const auto& kinds = art.treesFor(type);
-        // In the common mix, leafy trees and pines each gather in groves, with some of the other kind among them
-        const float grove = NoisePoint(0.31f * static_cast<float>(wx), 0.31f * static_cast<float>(wy)).sample(noise.broad);
+        // Leafy trees and pines stand mixed everywhere, as in the original forest sprites
         const auto pick = [&](int n) {
             const size_t first = hash(wx, wy, 330) % kinds.size() + static_cast<size_t>(n);
             if (&kinds != &art.commonTrees) return kinds[first % kinds.size()]; // all kinds in turn: an even mix
-            const bool pine = grove + 0.9f * jitter(wx, wy, 320 + n) > 0.0f;
+            const bool pine = (hash(wx, wy, 320 + n) & 1u) != 0;
             for (size_t k = 0; k < kinds.size(); ++k) {
                 const size_t index = kinds[(first + k) % kinds.size()];
                 if (art.trees[index].pine == pine) return index;
@@ -1237,8 +1236,8 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
             ++n;
         }
         // Every forest tile must look like one: fill up where water or chance left it bare
-        const size_t enough = rivers.empty() ? 3 : 5;
-        for (; trees.size() < enough && n < 12; ++n) {
+        const size_t enough = rivers.empty() ? 7 : 8;
+        for (; trees.size() < enough && n < 20; ++n) {
             Tree best{0.0f, 0.0f, 0.0f, 0};
             for (int k = 0; k < 24; ++k) {
                 const Tree tree = plant({static_cast<float>(tx) + 0.5f + 0.5f * jitter(wx, wy, 400 + 40 * n + k),
