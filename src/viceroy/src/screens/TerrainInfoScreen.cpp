@@ -149,6 +149,7 @@ std::vector<std::string> TerrainInfoScreen::wrapText(const std::string& text, in
 
 void TerrainInfoScreen::render(SDL_Renderer* renderer) {
     Screen::render(renderer);
+    drawCloseButton();
 
     const SDL_Color pediaGold = getColor(PaletteIndex::PediaGold);
     const SDL_Color textGreen = getColor(PaletteIndex::TextGreen);
@@ -247,8 +248,8 @@ void TerrainInfoScreen::render(SDL_Renderer* renderer) {
     // 2. Tile Graphic Box at (7, 21, 52, 52) with 48x48 viewport at (9, 23)
     SDL_Rect outerRect{ 7, 21, 52, 52 };
     SDL_Rect innerRect{ 8, 22, 50, 50 };
-    drawStrokedRect(outerRect, outerBorder, 1, false);
-    drawStrokedRect(innerRect, innerBorder, 1, false);
+    drawStrokedRect(outerRect, outerBorder, 1, true);
+    drawStrokedRect(innerRect, innerBorder, 1, true);
 
     // Set viewport clip rect for seamless 48x48 terrain window
     SDL_Rect prevClip;
@@ -584,7 +585,8 @@ void TerrainInfoScreen::render(SDL_Renderer* renderer) {
     const int maxWidth = 320 - leftMargin - rightMargin; // 300 pixels
 
     // Section title in GOLD (y=108 for 4 rows, y=124 for 5 rows)
-    int titleY = statsY + 17;
+    // Short tables must not pull it up into the map picture.
+    int titleY = std::max(statsY + 17, outerRect.y + outerRect.h + 6);
     drawTextVirtual(sectionTitle, leftMargin, titleY, pediaGold, FontType::Tiny, TextAlign::Left);
 
     // Description in GREEN (y=116 for 4 rows, y=132 for 5 rows) wrapped to maxWidth

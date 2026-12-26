@@ -122,8 +122,7 @@ ScreenResult ForeignAffairsScreen::handleEvent(const SDL_Event &event) {
         (sx > 0.0f) ? static_cast<int>(event.button.x / sx) : event.button.x;
     int vy =
         (sy > 0.0f) ? static_cast<int>(event.button.y / sy) : event.button.y;
-    // OK Button (280..318, 180..200)
-    if (vx >= 280 && vx <= 318 && vy >= 180 && vy <= 200) {
+    if (isOnCloseButton(vx, vy)) {
       return ScreenResult::PopScreen;
     }
   }
@@ -133,21 +132,21 @@ ScreenResult ForeignAffairsScreen::handleEvent(const SDL_Event &event) {
 void ForeignAffairsScreen::render(SDL_Renderer *renderer) {
   Screen::render(renderer);
 
-  const SDL_Color titleColor = getColor(PaletteIndex::LightBeige);
   const SDL_Color brightYellow = getColor(PaletteIndex::BrightYellow);
   const SDL_Color darkRed = getColor(PaletteIndex::DarkRed);
 
   // Title: FOREIGN AFFAIRS REPORT (LABELS.TXT 93)
-  drawTextVirtual(getLabel(93, "FOREIGN AFFAIRS REPORT"), 160, 5, titleColor,
-                  FontType::Tiny, TextAlign::Center);
+  drawTitleBar(getLabel(93, "FOREIGN AFFAIRS REPORT"));
 
   // 4 European Nations Blocks matching DOS Screenshot 8
-  int blockH = 39;
-  int topY = 16;
+  int blockH = 46;
+  int topY = 11;
 
   for (int n = 0; n < Colonize::NUM_NATIONS; ++n) {
     int y0 = topY + n * blockH;
-    drawLineVirtual(2, y0, 314, y0, darkRed);
+    if (n > 0) {
+      drawLineVirtual(4, y0, 316, y0, darkRed);
+    }
 
     std::string leaderName = _gameState.getPlayer(n).name;
     std::string countryName = _gameState.getPlayer(n).country;
@@ -162,7 +161,7 @@ void ForeignAffairsScreen::render(SDL_Renderer *renderer) {
 
     // Leader's Country header
     std::string header = leaderName + "'s " + countryName + ":";
-    drawTextVirtual(header, 4, y0 + 2, brightYellow, FontType::Tiny,
+    drawTextVirtual(header, 6, y0 + 4, brightYellow, FontType::Tiny,
                     TextAlign::Left);
 
     // Census
@@ -214,7 +213,7 @@ void ForeignAffairsScreen::render(SDL_Renderer *renderer) {
     std::snprintf(buf1, sizeof(buf1),
                   "Colonies: %-4d    Average Colony: %-4d    Population: %-4d",
                   colCount, avgPop, popTotal);
-    drawTextVirtual(buf1, 4, y0 + 10, brightYellow, FontType::Tiny,
+    drawTextVirtual(buf1, 6, y0 + 12, brightYellow, FontType::Tiny,
                     TextAlign::Left);
 
     // Row 2: Military Power, Naval Power, Merchant Marine
@@ -223,7 +222,7 @@ void ForeignAffairsScreen::render(SDL_Renderer *renderer) {
         buf2, sizeof(buf2),
         "Military Power: %-4d    Naval Power: %-4d    Merchant Marine: %-4d",
         milCount, navCount, merchCount);
-    drawTextVirtual(buf2, 4, y0 + 18, brightYellow, FontType::Tiny,
+    drawTextVirtual(buf2, 6, y0 + 20, brightYellow, FontType::Tiny,
                     TextAlign::Left);
 
     // Row 3: Relations with other countries
@@ -244,7 +243,7 @@ void ForeignAffairsScreen::render(SDL_Renderer *renderer) {
       break; // Show primary contact country matching Screenshot 8
     }
     if (!relationStr.empty()) {
-      drawTextVirtual(relationStr, 4, y0 + 26, brightYellow, FontType::Tiny,
+      drawTextVirtual(relationStr, 6, y0 + 28, brightYellow, FontType::Tiny,
                       TextAlign::Left);
     }
 
@@ -254,17 +253,11 @@ void ForeignAffairsScreen::render(SDL_Renderer *renderer) {
     const std::string toriesLbl = getLabel(87, "Tories");
     std::snprintf(buf4, sizeof(buf4), "%s: %-4d    %s: %-4d",
                   rebelsLbl.c_str(), rebels, toriesLbl.c_str(), tories);
-    drawTextVirtual(buf4, 4, y0 + 34, brightYellow, FontType::Tiny,
+    drawTextVirtual(buf4, 6, y0 + 36, brightYellow, FontType::Tiny,
                     TextAlign::Left);
   }
 
-  drawLineVirtual(2, topY + 4 * blockH, 314, topY + 4 * blockH, darkRed);
 
-  // Authentic OK Button at bottom right (Screenshot 8)
-  SDL_Rect okRect = {286, 184, 30, 14};
-  drawStrokedRect(okRect, darkRed, 1, true);
-  drawTextVirtual(getLabel(46, "OK"), 301, 188, brightYellow, FontType::Tiny,
-                  TextAlign::Center);
 }
 
 } // namespace Viceroy

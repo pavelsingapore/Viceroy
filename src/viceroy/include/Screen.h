@@ -163,6 +163,20 @@ public:
     }
 
     /**
+     * Button in the bottom right corner of a report with several pages, in 320x200 space.
+     */
+    static constexpr SDL_Rect getPageButtonRect() { return SDL_Rect{282, 184, 34, 13}; }
+    static constexpr bool isOnPageButton(int vx, int vy) {
+        const SDL_Rect r = getPageButtonRect();
+        return vx >= r.x && vx < r.x + r.w && vy >= r.y && vy < r.y + r.h;
+    }
+
+    /**
+     * Whether small text gets a soft shadow, for screens that write on top of a picture.
+     */
+    virtual bool shadesSmallText() const { return false; }
+
+    /**
      * Whether this screen currently has an active text input field that needs
      * SDL_TEXTINPUT events (managed automatically via SDL_StartTextInput/StopTextInput).
      */
@@ -538,6 +552,15 @@ public:
 
     /** Draw the closing cross, in the color of the mini-map frame. */
     void drawCloseButton();
+
+    /** Draw the wooden bar at the top of a window, with its title and the closing cross. */
+    void drawTitleBar(const std::string& title);
+
+    /** Draw the button that turns the page of a report. */
+    void drawPageButton(const std::string& label);
+
+    /** Draw a picture of ICONS.SS around a point, reduced to the given size if it is larger. */
+    void drawIconCentered(size_t spriteIdx, float centerX, float centerY, float maxSize);
 
     /** Draw a picture of ICONS.SS in the middle of a cell of the goods row. */
     void drawGoodsIcon(int cell, size_t spriteIdx);

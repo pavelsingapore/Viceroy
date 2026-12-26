@@ -44,6 +44,8 @@ public:
     ScreenResult handleEvent(const SDL_Event& event) override;
     void render(SDL_Renderer* renderer) override;
     bool supportsWindowedSubScreen() const override { return true; }
+    bool closesOnOutsideClick() const override { return true; }
+    bool shadesSmallText() const override { return true; }
 
     const std::vector<ShipRow>& getShips() const { return _ships; }
     int getCurrentPage() const { return _currentPage; }

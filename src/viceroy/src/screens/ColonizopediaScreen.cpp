@@ -1,10 +1,12 @@
 #include "screens/ColonizopediaScreen.h"
 #include "rendering/HdArt.h"
+#include "rendering/SmoothText.h"
 #include "managers/AssetManager.h"
 #include "rendering/EntityRenderer.h"
 #include "colonize/PhysSprites.h"
 #include "colonize/SpriteSheet.h"
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cctype>
 #include <cmath>
@@ -14,12 +16,10 @@ namespace Viceroy {
 
 namespace {
 
-constexpr size_t kLabelOk = 46;
 constexpr size_t kLabelVeteran = 65;
 constexpr size_t kLabelAnd = 106;
 constexpr size_t kLabelEncyclopediaTitle = 108;
 constexpr size_t kLabelMore = 109;
-constexpr size_t kLabelExit = 110;
 constexpr size_t kLabelFish = 177;
 constexpr size_t kLabelWith = 178;
 constexpr size_t kLabelCombat = 179;
@@ -28,12 +28,10 @@ constexpr size_t kLabelCargoHolds = 181;
 constexpr size_t kLabelMoves = 182;
 constexpr size_t kLabelDamaged = 201;
 
-constexpr SDL_Rect kMoreBtnRect{ 190, 174, 58, 15 };
-constexpr SDL_Rect kListExitBtnRect{ 260, 174, 46, 15 };
+constexpr SDL_Rect kMoreBtnRect{ 248, 174, 58, 15 };
 constexpr SDL_Rect kArticleBackBtnRect{ 16, 178, 44, 15 };
-constexpr SDL_Rect kArticleExitBtnRect{ 260, 178, 46, 15 };
-constexpr SDL_Rect kPrevArticleHitRect{ 96, 178, 40, 15 };
-constexpr SDL_Rect kNextArticleHitRect{ 184, 178, 40, 15 };
+constexpr SDL_Rect kPrevArticleHitRect{ 122, 178, 28, 15 };
+constexpr SDL_Rect kNextArticleHitRect{ 170, 178, 28, 15 };
 
 bool pointInRect(int x, int y, const SDL_Rect& r) {
     return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
@@ -406,7 +404,11 @@ void ColonizopediaScreen::appendTopicsForCategory(ColonizopediaCategory cat) {
                     t.title = std::move(title);
                     t.entryTag = "MISC" + std::to_string(topicIdx);
                     t.spriteSheet = "ICONS.SS";
-                    t.spriteIndex = 54 + static_cast<size_t>(topicIdx % 10);
+                    // Disband, Fortify, Plowing, Roads, Sentry, Trade Route, Veteran Units, Prices, Taxes,
+                    // Liberty Bells, Crosses, Hammers
+                    static constexpr std::array<size_t, 12> kConceptIcons = {100, 1, 101, 73, 102, 8, 104, 16, 124,
+                                                                             62, 56, 54};
+                    t.spriteIndex = kConceptIcons[static_cast<size_t>(topicIdx) % kConceptIcons.size()];
                     _topics.push_back(std::move(t));
                     ++topicIdx;
                 }
@@ -492,21 +494,9 @@ bool ColonizopediaScreen::getPressedButtonRect(SDL_Rect& outRect) const {
                 return true;
             }
             return false;
-        case PressedButton::ListExit:
-            if (_currentTopicIndex < 0) {
-                outRect = kListExitBtnRect;
-                return true;
-            }
-            return false;
         case PressedButton::ArticleBack:
             if (_currentTopicIndex >= 0) {
                 outRect = kArticleBackBtnRect;
-                return true;
-            }
-            return false;
-        case PressedButton::ArticleExit:
-            if (_currentTopicIndex >= 0) {
-                outRect = kArticleExitBtnRect;
                 return true;
             }
             return false;
@@ -618,11 +608,11 @@ ScreenResult ColonizopediaScreen::handleEvent(const SDL_Event& event) {
         int vx = 0, vy = 0;
         toVirtual(event.button.x, event.button.y, vx, vy);
 
+        if (isOnCloseButton(vx, vy)) {
+            return ScreenResult::PopScreen;
+        }
         if (_currentTopicIndex >= 0) {
-            if (pointInRect(vx, vy, kArticleExitBtnRect)) {
-                _pressedButton = PressedButton::ArticleExit;
-                _pressedInside = true;
-            } else if (pointInRect(vx, vy, kArticleBackBtnRect)) {
+            if (pointInRect(vx, vy, kArticleBackBtnRect)) {
                 _pressedButton = PressedButton::ArticleBack;
                 _pressedInside = true;
             } else if (pointInRect(vx, vy, kPrevArticleHitRect) && _currentTopicIndex > 0) {
@@ -634,10 +624,7 @@ ScreenResult ColonizopediaScreen::handleEvent(const SDL_Event& event) {
                 _pressedInside = true;
             }
         } else {
-            if (pointInRect(vx, vy, kListExitBtnRect)) {
-                _pressedButton = PressedButton::ListExit;
-                _pressedInside = true;
-            } else if (_topics.size() > kTopicsPerPage && pointInRect(vx, vy, kMoreBtnRect)) {
+            if (_topics.size() > kTopicsPerPage && pointInRect(vx, vy, kMoreBtnRect)) {
                 _pressedButton = PressedButton::More;
                 _pressedInside = true;
             } else {
@@ -677,9 +664,6 @@ ScreenResult ColonizopediaScreen::handleEvent(const SDL_Event& event) {
         }
 
         switch (btn) {
-            case PressedButton::ArticleExit:
-            case PressedButton::ListExit:
-                return ScreenResult::PopScreen;
             case PressedButton::ArticleBack:
                 _currentTopicIndex = -1;
                 return ScreenResult::Continue;
@@ -868,6 +852,7 @@ void ColonizopediaScreen::drawWoodenBevelBox(const SDL_Rect& rect, bool pressed)
 
 void ColonizopediaScreen::render(SDL_Renderer* renderer) {
     Screen::render(renderer);
+    drawCloseButton();
 
     if (_currentTopicIndex >= 0) {
         renderArticle(renderer);
@@ -915,7 +900,7 @@ void ColonizopediaScreen::renderTopicList(SDL_Renderer* renderer) {
         char pageBuf[32];
         const int totalPages = static_cast<int>((_topics.size() + kTopicsPerPage - 1) / kTopicsPerPage);
         std::snprintf(pageBuf, sizeof(pageBuf), "%d / %d", _topicPage + 1, totalPages);
-        drawTextVirtual(pageBuf, 18, getCenteredTinyTextY(kListExitBtnRect, false),
+        drawTextVirtual(pageBuf, 18, getCenteredTinyTextY(kMoreBtnRect, false),
                         textGreen, FontType::Tiny, TextAlign::Left);
 
         const bool morePressed = isButtonPressed(PressedButton::More);
@@ -926,15 +911,6 @@ void ColonizopediaScreen::renderTopicList(SDL_Renderer* renderer) {
                         getCenteredTinyTextY(kMoreBtnRect, morePressed),
                         pediaGold, FontType::Tiny, TextAlign::Center);
     }
-
-    // Exit Button
-    const bool exitPressed = isButtonPressed(PressedButton::ListExit);
-    const int exitOffset = exitPressed ? 1 : 0;
-    drawWoodenBevelBox(kListExitBtnRect, exitPressed);
-    const std::string exitStr = getLabel(kLabelExit);
-    drawTextVirtual(exitStr, kListExitBtnRect.x + kListExitBtnRect.w / 2 + exitOffset,
-                    getCenteredTinyTextY(kListExitBtnRect, exitPressed),
-                    pediaGold, FontType::Tiny, TextAlign::Center);
 }
 
 std::vector<ColonizopediaScreen::CargoProductionRow> ColonizopediaScreen::getCargoProductionRows(int cargoId) {
@@ -1209,7 +1185,8 @@ void ColonizopediaScreen::renderArticle(SDL_Renderer* renderer) {
         drawWoodenBevelBox(iconBox, false);
 
         const SDL_Rect iconInner{ 12, 28, 44, 44 };
-        const bool allowUpscale = (topic.spriteSheet == "TERRAIN.SS");
+        // The original art looks coarse when enlarged; replacement art does not.
+        const bool allowUpscale = SmoothText::isActive() || topic.spriteSheet == "TERRAIN.SS";
         drawSpriteFit(renderer, topic.spriteSheet, topic.spriteIndex, iconInner, allowUpscale, !topic.hasOverlay);
         if (topic.hasOverlay) {
             drawSpriteFit(renderer, topic.overlaySheet, topic.overlaySpriteIndex, iconInner, allowUpscale, false);
@@ -1305,26 +1282,37 @@ void ColonizopediaScreen::renderArticle(SDL_Renderer* renderer) {
     }
 
     // Navigation Buttons at bottom
-    const bool okPressed = isButtonPressed(PressedButton::ArticleBack);
-    const int okOffset = okPressed ? 1 : 0;
-    drawWoodenBevelBox(kArticleBackBtnRect, okPressed);
-    const std::string okStr = getLabel(kLabelOk);
-    drawTextVirtual(okStr, kArticleBackBtnRect.x + kArticleBackBtnRect.w / 2 + okOffset,
-                    getCenteredTinyTextY(kArticleBackBtnRect, okPressed),
+    const bool backPressed = isButtonPressed(PressedButton::ArticleBack);
+    const int backOffset = backPressed ? 1 : 0;
+    drawWoodenBevelBox(kArticleBackBtnRect, backPressed);
+    const std::string backStr = "Back";
+    drawTextVirtual(backStr, kArticleBackBtnRect.x + kArticleBackBtnRect.w / 2 + backOffset,
+                    getCenteredTinyTextY(kArticleBackBtnRect, backPressed),
                     textGreen, FontType::Tiny, TextAlign::Center);
 
     char navBuf[48];
-    std::snprintf(navBuf, sizeof(navBuf), "< %d / %d >", _currentTopicIndex + 1, static_cast<int>(_topics.size()));
+    std::snprintf(navBuf, sizeof(navBuf), "%d / %d", _currentTopicIndex + 1, static_cast<int>(_topics.size()));
     drawTextVirtual(navBuf, 160, getCenteredTinyTextY(kArticleBackBtnRect, false),
                     pediaGold, FontType::Tiny, TextAlign::Center);
 
-    const bool exitPressed = isButtonPressed(PressedButton::ArticleExit);
-    const int exitOffset = exitPressed ? 1 : 0;
-    drawWoodenBevelBox(kArticleExitBtnRect, exitPressed);
-    const std::string exitStr = getLabel(kLabelExit);
-    drawTextVirtual(exitStr, kArticleExitBtnRect.x + kArticleExitBtnRect.w / 2 + exitOffset,
-                    getCenteredTinyTextY(kArticleExitBtnRect, exitPressed),
-                    pediaGold, FontType::Tiny, TextAlign::Center);
+    // Arrows to the previous and the next article
+    const auto drawArrow = [&](PressedButton button, const SDL_Rect& hitRect, int direction) {
+        const float shift = isButtonPressed(button) ? 1.0f : 0.0f;
+        const float centerX = 160.0f + direction * (measureText(navBuf, FontType::Tiny) * 0.5f + 9.0f) + shift;
+        const float centerY = hitRect.y + hitRect.h * 0.5f + shift;
+        const auto corner = [&](float dx, float dy) {
+            return SDL_Vertex{SDL_FPoint{(centerX + dx * direction) * getScaleX(), (centerY + dy) * getScaleY()},
+                              pediaGold, SDL_FPoint{0.0f, 0.0f}};
+        };
+        const SDL_Vertex triangle[3] = {corner(2.5f, 0.0f), corner(-2.0f, -3.0f), corner(-2.0f, 3.0f)};
+        SDL_RenderGeometry(renderer, nullptr, triangle, 3, nullptr, 0);
+    };
+    if (_currentTopicIndex > 0) {
+        drawArrow(PressedButton::PrevArticle, kPrevArticleHitRect, -1);
+    }
+    if (_currentTopicIndex + 1 < static_cast<int>(_topics.size())) {
+        drawArrow(PressedButton::NextArticle, kNextArticleHitRect, 1);
+    }
 }
 
 } // namespace Viceroy

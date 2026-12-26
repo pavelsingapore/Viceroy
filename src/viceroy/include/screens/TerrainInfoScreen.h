@@ -26,6 +26,7 @@ public:
     ScreenResult handleEvent(const SDL_Event& event) override;
     void render(SDL_Renderer* renderer) override;
     bool supportsWindowedSubScreen() const override { return true; }
+    bool closesOnOutsideClick() const override { return true; }
 
     int getTileX() const { return _tileX; }
     int getTileY() const { return _tileY; }

@@ -4,6 +4,7 @@
 #include "models/Colony.h"
 #include "rendering/RenderUtils.h"
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -118,6 +119,12 @@ ScreenResult CongressScreen::handleEvent(const SDL_Event& event) {
             return ScreenResult::Continue;
         }
         if (event.type == SDL_MOUSEBUTTONDOWN) {
+            const float sx = getScaleX();
+            const float sy = getScaleY();
+            if (sx > 0.0f && sy > 0.0f && isOnCloseButton(static_cast<int>(event.button.x / sx),
+                                                          static_cast<int>(event.button.y / sy))) {
+                return ScreenResult::PopScreen;
+            }
             setMode(CongressScreenMode::CongressRoom);
             return ScreenResult::Continue;
         }
@@ -154,9 +161,8 @@ void CongressScreen::renderActivitiesReport(SDL_Renderer* renderer) {
     const auto* gd = getEffectiveGameData();
 
     // 2. Title: CONTINENTAL CONGRESS ACTIVITIES (LABELS.TXT @MISC index 37)
-    // In original DOS Colonization, the title is rendered in FontType::Tiny, LightBeige (VGA 144), centered at y=5
     std::string titleText = getLabel("MISC", 37, "CONTINENTAL CONGRESS ACTIVITIES");
-    drawTextVirtual(renderer, titleText, 160, 5, getColor(PaletteIndex::LightBeige), FontType::Tiny, TextAlign::Center);
+    drawTitleBar(titleText);
 
     // 3. Next Continental Congress Session: (Candidate Name) (LABELS.TXT @MISC index 112)
     std::string candName = getLabel("MISC", 3, "None");
@@ -306,6 +312,16 @@ void CongressScreen::renderActivitiesReport(SDL_Renderer* renderer) {
         }
     }
 
+    // A long list goes in four columns down to the end of the page.
+    constexpr size_t kMaxFathersInFlow = 12;
+    if (fatherNames.size() > kMaxFathersInFlow) {
+        for (size_t i = 0; i < fatherNames.size(); ++i) {
+            drawTextVirtual(renderer, fatherNames[i], 4 + static_cast<int>(i % 4) * 78, 134 + static_cast<int>(i / 4) * 8,
+                            getColor(PaletteIndex::LightBeige), FontType::Tiny);
+        }
+        fatherNames.clear();
+    }
+
     int curX = 4;
     int curY = 134;
     const int maxLineWidth = 200; // Leave room before advisor desk
@@ -320,10 +336,7 @@ void CongressScreen::renderActivitiesReport(SDL_Renderer* renderer) {
         curX += itemW + 28; // Authentic spacing between names matching DOS ground truth
     }
 
-    // 7. OK Button at bottom right (LABELS.TXT @MISC index 46)
-    SDL_Rect okRect = {286, 184, 30, 14};
-    drawStrokedRect(okRect, getColor(PaletteIndex::DarkRed), 1, true);
-    drawTextVirtual(renderer, getLabel("MISC", 46, "OK"), 301, 188, getColor(PaletteIndex::BrightYellow), FontType::Tiny, TextAlign::Center);
+    drawPageButton(getLabel("MISC", 109, "More"));
 }
 
 void CongressScreen::renderCongressRoom(SDL_Renderer* renderer) {
@@ -342,6 +355,12 @@ void CongressScreen::renderCongressRoom(SDL_Renderer* renderer) {
             drawSprite(renderer, sheetName, 0, p.x, p.y, getScaleX(), getScaleY());
         }
     }
+
+    std::string title = getLabel("MISC", 134, "Continental Congress");
+    std::transform(title.begin(), title.end(), title.begin(), [](unsigned char c) {
+        return static_cast<char>(std::toupper(c));
+    });
+    drawTitleBar(title);
 }
 
 } // namespace Viceroy

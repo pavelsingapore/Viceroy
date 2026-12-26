@@ -68,13 +68,20 @@ void testLaborCountsAndZoom() {
     f4Ev.key.keysym.sym = SDLK_F4;
     assert(screen.handleEvent(f4Ev) == ScreenResult::PopScreen);
 
-    // 2. Test OK Button click at (300, 190) from main screen
-    SDL_Event okClick{};
-    okClick.type = SDL_MOUSEBUTTONDOWN;
-    okClick.button.button = SDL_BUTTON_LEFT;
-    okClick.button.x = 300;
-    okClick.button.y = 190;
-    assert(screen.handleEvent(okClick) == ScreenResult::PopScreen);
+    // 2. The closing cross leaves the report; the page button does nothing on the main screen
+    SDL_Event crossClick{};
+    crossClick.type = SDL_MOUSEBUTTONDOWN;
+    crossClick.button.button = SDL_BUTTON_LEFT;
+    crossClick.button.x = 315;
+    crossClick.button.y = 3;
+    assert(screen.handleEvent(crossClick) == ScreenResult::PopScreen);
+    screen.setSelectedProfession(-1);
+
+    SDL_Event backClick = crossClick;
+    backClick.button.x = 300;
+    backClick.button.y = 190;
+    assert(screen.handleEvent(backClick) == ScreenResult::Continue);
+    assert(screen.closesOnOutsideClick());
 
     // 3. Test clicking on an empty profession (Expert Farmers at col 0, row 0: x=14, y=26)
     SDL_Event emptyClick{};
@@ -89,10 +96,10 @@ void testLaborCountsAndZoom() {
     assert(screen.handleEvent(escEv) == ScreenResult::Continue);
     assert(screen.getSelectedProfession() == -1); // Returned to main screen!
 
-    // In detail screen, OK click returns to main screen
+    // In detail screen, the Back button returns to main screen
     assert(screen.handleEvent(emptyClick) == ScreenResult::Continue);
     assert(screen.getSelectedProfession() == 0);
-    assert(screen.handleEvent(okClick) == ScreenResult::Continue);
+    assert(screen.handleEvent(backClick) == ScreenResult::Continue);
     assert(screen.getSelectedProfession() == -1); // Returned to main screen!
 
     // 4. Test clicking on Master Carpenters (col 1, row 5: x=119, y=26 + 5*18 = 116)

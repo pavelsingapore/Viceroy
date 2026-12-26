@@ -66,6 +66,8 @@ public:
     ScreenResult handleEvent(const SDL_Event& event) override;
     void render(SDL_Renderer* renderer) override;
     bool supportsWindowedSubScreen() const override { return true; }
+    bool closesOnOutsideClick() const override { return true; }
+    bool shadesSmallText() const override { return true; }
 
     int getSelectedProfession() const { return _selectedProfession; }
     void setSelectedProfession(int prof);

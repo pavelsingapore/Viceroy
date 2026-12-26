@@ -57,12 +57,12 @@ public:
     static constexpr int kMiniMapOffsetX = MiniMapWidget::kPanelOffsetX;
     static constexpr int kMiniMapOffsetY = MiniMapWidget::kPanelOffsetY;
     static constexpr int kHorizontalBarOffsetY = kMiniMapOffsetY + MiniMapWidget::kVirtualHeight;
-    static constexpr int kContentLeftPad = 2;
+    static constexpr int kContentLeftPad = 4;
     static constexpr int kSeasonOffsetY = 44;
     static constexpr int kGoldOffsetY = 51;
     static constexpr int kContextStartOffsetY = 61;
     static constexpr int kHeaderMaxTextWidth = kVirtualWidth - 5;
-    static constexpr int kActiveUnitTextOffsetX = 20;
+    static constexpr int kActiveUnitTextOffsetX = 22;
     static constexpr int kUnitListTextOffsetX = 20;
     static constexpr int kSettlementTextOffsetX = 24;
     static constexpr int kUnitListBottomMargin = 6;

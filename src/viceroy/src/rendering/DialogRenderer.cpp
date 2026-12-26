@@ -381,7 +381,8 @@ DialogRenderer::calculateDialogLayout(const Dialog &dialog,
       int portraitX = 10;
       int portraitY = std::max(6, (ORIGINAL_HEIGHT - ph) / 2);
       if (!dialog.getX().has_value()) {
-        dialogX = portraitX + pw - 9;
+        // Behind the arm, but far enough to the right that it hides no letters
+        dialogX = portraitX + pw - 4;
         if (dialogX + origWidth > ORIGINAL_WIDTH - 4) {
           dialogX = ORIGINAL_WIDTH - 4 - origWidth;
         }

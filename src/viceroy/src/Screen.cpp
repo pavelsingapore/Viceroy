@@ -828,6 +828,17 @@ int Screen::drawTextVirtual(SDL_Renderer* renderer, const std::string& text, int
                             SDL_Color color, FontType fontType, TextAlign align) {
     SDL_Renderer* r = renderer ? renderer : _renderer;
     assert(r != nullptr && "Screen::drawTextVirtual called with null renderer");
+    if (fontType == FontType::Tiny && SmoothText::isActive() && shadesSmallText()) {
+        constexpr SDL_Color kShade{34, 14, 4, 200};
+        const float sx = getScaleX();
+        const float sy = getScaleY();
+        const int offsetX = std::max(1, static_cast<int>(std::lround(sx * 0.4f)));
+        const int offsetY = std::max(1, static_cast<int>(std::lround(sy * 0.4f)));
+        Viceroy::drawText(r, _fontManager.get(), _textCache.get(), text,
+                          static_cast<int>(std::lround(vx * sx)) + offsetX,
+                          static_cast<int>(std::lround(vy * sy)) + offsetY,
+                          kShade, fontType, align, sx, sy, kShade, kShade);
+    }
     return Viceroy::drawTextVirtual(r, _fontManager.get(), _textCache.get(), text, vx, vy,
                                     color, fontType, align, getScaleX(), getScaleY(),
                                     getColor(PaletteIndex::BrownHighlight), getColor(PaletteIndex::Black));
@@ -837,6 +848,18 @@ int Screen::drawTextVirtual(const std::string& text, int vx, int vy,
                             SDL_Color color, FontType fontType, TextAlign align) {
     assert(_renderer != nullptr && "Screen::drawTextVirtual called without an active renderer");
     return drawTextVirtual(_renderer, text, vx, vy, color, fontType, align);
+}
+
+void Screen::drawIconCentered(size_t spriteIdx, float centerX, float centerY, float maxSize) {
+    const auto sheet = _assetManager ? _assetManager->loadSpriteSheet("ICONS.SS") : nullptr;
+    if (!sheet || spriteIdx >= sheet->getSpriteCount()) {
+        return;
+    }
+    const float width = static_cast<float>(sheet->sprites[spriteIdx].width);
+    const float height = static_cast<float>(sheet->sprites[spriteIdx].height);
+    const float zoom = std::min(1.0f, maxSize / std::max({1.0f, width, height}));
+    Viceroy::drawSprite(_renderer, _assetManager, "ICONS.SS", spriteIdx, centerX / zoom - width * 0.5f,
+                        centerY / zoom - height * 0.5f, getScaleX() * zoom, getScaleY() * zoom);
 }
 
 void Screen::drawGoodsIcon(int cell, size_t spriteIdx) {
@@ -1084,6 +1107,20 @@ void Screen::drawCloseButton() {
     // Centered in the 7-pixel title bar, as far from the top edge as from the right one.
     Viceroy::drawCross(_renderer, 316.5f * getScaleX(), 3.5f * getScaleY(), 2.2f * getScaleX(), 1.3f * getScaleX(),
                        getColor(PaletteIndex::MiniMapBorder));
+}
+
+void Screen::drawTitleBar(const std::string& title) {
+    fillTiledRect(SDL_Rect{0, 0, 320, 7}, "WOODTILE.SS", 0);
+    drawTextVirtual(title, 160, 1, getColor(PaletteIndex::LightBeige), FontType::Tiny, TextAlign::Center);
+    drawCloseButton();
+}
+
+void Screen::drawPageButton(const std::string& label) {
+    const SDL_Rect rect = getPageButtonRect();
+    fillTiledRect(rect, "WOODTILE.SS", 0);
+    drawStrokedRect(rect, getColor(PaletteIndex::DarkRed), 1, true);
+    drawTextVirtual(label, rect.x + rect.w / 2, rect.y + 4, getColor(PaletteIndex::BrightYellow),
+                    FontType::Tiny, TextAlign::Center);
 }
 
 int Screen::measureText(const std::string& text, FontType fontType) const {

@@ -68,6 +68,10 @@ public:
     }
 
     bool supportsWindowedSubScreen() const override { return true; }
+
+protected:
+    /** Draw a line of text on a dark strip, so that it stands out from the picture behind it. */
+    void drawPictureLabel(const std::string& text, int centerX, int y, SDL_Color color);
 };
 
 /**

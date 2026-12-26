@@ -195,13 +195,12 @@ void LaborAdviserScreen::onEnter() {
 }
 
 bool LaborAdviserScreen::handleMouseClick(int vx, int vy) {
-    // 1. Check OK Button at bottom right (286, 184, 30, 14)
-    if (vx >= 286 && vx <= 316 && vy >= 184 && vy <= 198) {
-        if (_selectedProfession >= 0) {
-            setSelectedProfession(-1); // Return to main report
-        } else {
-            _selectedProfession = -2; // Exit screen
-        }
+    if (isOnCloseButton(vx, vy)) {
+        _selectedProfession = -2; // Exit screen
+        return true;
+    }
+    if (_selectedProfession >= 0 && isOnPageButton(vx, vy)) {
+        setSelectedProfession(-1); // Return to main report
         return true;
     }
 
@@ -296,13 +295,13 @@ void LaborAdviserScreen::renderMain(SDL_Renderer* renderer) {
     float sy = getScaleY();
     const auto* gd = getEffectiveGameData();
 
-    // 1. Title: "LABOR ADVISER REPORT" (LABELS.TXT @MISC index 49) centered at (160, 5)
+    // 1. Title: "LABOR ADVISER REPORT" (LABELS.TXT @MISC index 49)
     std::string title = getLabel("MISC", 49, "LABOR ADVISER REPORT");
-    drawTextVirtual(renderer, title, 160, 5, getColor(PaletteIndex::LightBeige), FontType::Tiny, TextAlign::Center);
+    drawTitleBar(title);
 
-    // 2. Subtitle: "(Click on item to zoom)" (LABELS.TXT @MISC index 56) centered at (160, 12)
+    // 2. Subtitle: "(Click on item to zoom)" (LABELS.TXT @MISC index 56) centered at (160, 11)
     std::string subtitle = getLabel("MISC", 56, "(Click on item to zoom)");
-    drawTextVirtual(renderer, subtitle, 160, 12, getColor(PaletteIndex::BrightYellow), FontType::Tiny, TextAlign::Center);
+    drawTextVirtual(renderer, subtitle, 160, 11, getColor(PaletteIndex::BrightYellow), FontType::Tiny, TextAlign::Center);
 
     // 3. Render 3 Columns of Professions
     static const int kTextStartX[3] = { 14, 119, 224 };
@@ -332,15 +331,10 @@ void LaborAdviserScreen::renderMain(SDL_Renderer* renderer) {
         // Count number centered below the title text
         int textW = measureText(name, FontType::Tiny);
         int numX = xText + textW / 2;
-        int numY = yRow + 7;
+        int numY = yRow + 8;
         int count = (prof < 32) ? _countsByProfession[prof] : 0;
         drawTextVirtual(renderer, std::to_string(count), numX, numY, getColor(PaletteIndex::LightBeige), FontType::Tiny, TextAlign::Center);
     }
-
-    // 4. OK Button at bottom right (LABELS.TXT @MISC index 46)
-    SDL_Rect okRect = {286, 184, 30, 14};
-    drawStrokedRect(okRect, getColor(PaletteIndex::DarkRed), 1, true);
-    drawTextVirtual(renderer, getLabel("MISC", 46, "OK"), 301, 188, getColor(PaletteIndex::BrightYellow), FontType::Tiny, TextAlign::Center);
 }
 
 void LaborAdviserScreen::renderDetail(SDL_Renderer* renderer) {
@@ -357,13 +351,13 @@ void LaborAdviserScreen::renderDetail(SDL_Renderer* renderer) {
         profTitle = "Profession " + std::to_string(prof);
     }
 
-    // 1. Title: "LABOR ADVISER REPORT" (LABELS.TXT @MISC index 49) centered at (160, 5)
+    // 1. Title: "LABOR ADVISER REPORT" (LABELS.TXT @MISC index 49)
     std::string title = getLabel("MISC", 49, "LABOR ADVISER REPORT");
-    drawTextVirtual(renderer, title, 160, 5, getColor(PaletteIndex::LightBeige), FontType::Tiny, TextAlign::Center);
+    drawTitleBar(title);
 
-    // 2. Subtitle: "({PROFESSION})" centered at (160, 12)
+    // 2. Subtitle: "({PROFESSION})" centered at (160, 11)
     std::string subtitle = "(" + profTitle + ")";
-    drawTextVirtual(renderer, subtitle, 160, 12, getColor(PaletteIndex::BrightYellow), FontType::Tiny, TextAlign::Center);
+    drawTextVirtual(renderer, subtitle, 160, 11, getColor(PaletteIndex::BrightYellow), FontType::Tiny, TextAlign::Center);
 
     // 3. Left Section: Citizen icon and "{PROFESSION}: {TOTAL}"
     int spriteIdx = EntityRenderer::getCitizenSpriteIndex(prof);
@@ -414,10 +408,7 @@ void LaborAdviserScreen::renderDetail(SDL_Renderer* renderer) {
         }
     }
 
-    // 6. OK Button at bottom right (LABELS.TXT @MISC index 46)
-    SDL_Rect okRect = {286, 184, 30, 14};
-    drawStrokedRect(okRect, getColor(PaletteIndex::DarkRed), 1, true);
-    drawTextVirtual(renderer, getLabel("MISC", 46, "OK"), 301, 188, getColor(PaletteIndex::BrightYellow), FontType::Tiny, TextAlign::Center);
+    drawPageButton("Back");
 }
 
 } // namespace Viceroy

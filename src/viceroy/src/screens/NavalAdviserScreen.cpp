@@ -1,4 +1,5 @@
 #include "screens/NavalAdviserScreen.h"
+#include "rendering/EntityRenderer.h"
 #include "game/MovementSystem.h"
 #include "game/TradeRouteSystem.h"
 #include "game/UnitActionSystem.h"
@@ -62,13 +63,13 @@ void NavalAdviserScreen::onEnter() {
     ShipRow row;
     row.unitIndex = static_cast<int>(uIdx);
     row.shipType = "Ship";
-    row.iconIndex = 6;
+    row.iconIndex =
+        static_cast<size_t>(EntityRenderer::getUnitSpriteIndex(u));
     row.isInEurope = false;
 
     if (_gameData) {
       if (const auto *ut = _gameData->getUnitByIndex(u.type)) {
         row.shipType = ut->name;
-        row.iconIndex = static_cast<size_t>(ut->iconIndex);
       }
     }
 
@@ -192,9 +193,16 @@ ScreenResult NavalAdviserScreen::handleEvent(const SDL_Event &event) {
         (sx > 0.0f) ? static_cast<int>(event.button.x / sx) : event.button.x;
     int vy =
         (sy > 0.0f) ? static_cast<int>(event.button.y / sy) : event.button.y;
-    // OK Button (280..318, 180..200)
-    if (vx >= 280 && vx <= 318 && vy >= 180 && vy <= 200) {
+    if (isOnCloseButton(vx, vy)) {
       return ScreenResult::PopScreen;
+    }
+    if (static_cast<int>(_ships.size()) > kRowsPerPage &&
+        isOnPageButton(vx, vy)) {
+      _currentPage =
+          (_currentPage + 1) * kRowsPerPage < static_cast<int>(_ships.size())
+              ? _currentPage + 1
+              : 0;
+      return ScreenResult::Continue;
     }
     // Click on ship row to zoom
     int startIdx = _currentPage * kRowsPerPage;
@@ -219,23 +227,21 @@ ScreenResult NavalAdviserScreen::handleEvent(const SDL_Event &event) {
 void NavalAdviserScreen::render(SDL_Renderer *renderer) {
   Screen::render(renderer);
 
-  const SDL_Color titleColor = getColor(PaletteIndex::LightBeige);
   const SDL_Color brightYellow = getColor(PaletteIndex::BrightYellow);
   const SDL_Color darkRed = getColor(PaletteIndex::DarkRed);
 
   // Title: NAVAL ADVISER REPORT (LABELS.TXT 52)
-  drawTextVirtual(getLabel(52, "NAVAL ADVISER REPORT"), 160, 5, titleColor,
-                  FontType::Tiny, TextAlign::Center);
+  drawTitleBar(getLabel(52, "NAVAL ADVISER REPORT"));
 
   // Red Grid Lines matching DOS Screenshot 7
-  int tableTop = 24;
+  int tableTop = 20;
   int headerH = 14;
   int rowH = 20;
 
-  drawLineVirtual(2, tableTop, 314, tableTop, darkRed);
-  drawLineVirtual(2, tableTop + headerH, 314, tableTop + headerH, darkRed);
+  drawLineVirtual(2, tableTop, 318, tableTop, darkRed);
+  drawLineVirtual(2, tableTop + headerH, 318, tableTop + headerH, darkRed);
   for (int r = 1; r <= 7; ++r) {
-    drawLineVirtual(2, tableTop + headerH + r * rowH, 314,
+    drawLineVirtual(2, tableTop + headerH + r * rowH, 318,
                     tableTop + headerH + r * rowH, darkRed);
   }
 
@@ -244,7 +250,7 @@ void NavalAdviserScreen::render(SDL_Renderer *renderer) {
   drawLineVirtual(80, tableTop, 80, tableTop + headerH + 7 * rowH, darkRed);
   drawLineVirtual(160, tableTop, 160, tableTop + headerH + 7 * rowH, darkRed);
   drawLineVirtual(240, tableTop, 240, tableTop + headerH + 7 * rowH, darkRed);
-  drawLineVirtual(314, tableTop, 314, tableTop + headerH + 7 * rowH, darkRed);
+  drawLineVirtual(318, tableTop, 318, tableTop + headerH + 7 * rowH, darkRed);
 
   // Header labels
   drawTextVirtual(getLabel(61, "Ship"), 41, tableTop + 3, brightYellow, FontType::Tiny,
@@ -253,7 +259,7 @@ void NavalAdviserScreen::render(SDL_Renderer *renderer) {
                   TextAlign::Center);
   drawTextVirtual(getLabel(63, "Location"), 200, tableTop + 3, brightYellow, FontType::Tiny,
                   TextAlign::Center);
-  drawTextVirtual(getLabel(64, "Destination"), 277, tableTop + 3, brightYellow,
+  drawTextVirtual(getLabel(64, "Destination"), 279, tableTop + 3, brightYellow,
                   FontType::Tiny, TextAlign::Center);
 
   const int humanIdx = std::clamp(_gameState.getHumanPlayerIndex(), 0, 3);
@@ -287,15 +293,13 @@ void NavalAdviserScreen::render(SDL_Renderer *renderer) {
                     TextAlign::Center);
 
     // 4. Destination Column
-    drawTextVirtual(ship.destination, 277, rowY + 6, brightYellow,
+    drawTextVirtual(ship.destination, 279, rowY + 6, brightYellow,
                     FontType::Tiny, TextAlign::Center);
   }
 
-  // Authentic OK Button at bottom right
-  SDL_Rect okRect = {286, 184, 30, 14};
-  drawStrokedRect(okRect, darkRed, 1, true);
-  drawTextVirtual(getLabel(46, "OK"), 301, 188, brightYellow, FontType::Tiny,
-                  TextAlign::Center);
+  if (static_cast<int>(_ships.size()) > kRowsPerPage) {
+    drawPageButton(getLabel(109, "More"));
+  }
 }
 
 } // namespace Viceroy

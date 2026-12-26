@@ -67,6 +67,7 @@ public:
     ScreenResult handleEvent(const SDL_Event& event) override;
     void render(SDL_Renderer* renderer) override;
     bool supportsWindowedSubScreen() const override { return true; }
+    bool closesOnOutsideClick() const override { return true; }
 
     void selectCategory(ColonizopediaCategory category);
     void selectTopic(int topicIndex);
@@ -85,9 +86,7 @@ private:
         None = 0,
         TopicCard,
         More,
-        ListExit,
         ArticleBack,
-        ArticleExit,
         PrevArticle,
         NextArticle
     };

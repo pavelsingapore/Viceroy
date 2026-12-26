@@ -130,13 +130,12 @@ ScreenResult EconomicAdviserScreen::handleEvent(const SDL_Event &event) {
         (sx > 0.0f) ? static_cast<int>(event.button.x / sx) : event.button.x;
     int vy =
         (sy > 0.0f) ? static_cast<int>(event.button.y / sy) : event.button.y;
-    // OK Button (280..318, 180..200)
-    if (vx >= 280 && vx <= 318 && vy >= 180 && vy <= 200) {
-      if (_currentPage == 0) {
-        _currentPage = 1;
-        return ScreenResult::Continue;
-      }
+    if (isOnCloseButton(vx, vy)) {
       return ScreenResult::PopScreen;
+    }
+    if (isOnPageButton(vx, vy)) {
+      _currentPage = (_currentPage == 0) ? 1 : 0;
+      return ScreenResult::Continue;
     }
   }
   return ScreenResult::Continue;
@@ -147,37 +146,35 @@ void EconomicAdviserScreen::render(SDL_Renderer *renderer) {
 
   const SDL_Color brightYellow = getColor(PaletteIndex::BrightYellow);
   const SDL_Color lightBeige = getColor(PaletteIndex::LightBeige);
-  const SDL_Color textGreen = getColor(PaletteIndex::TextGreen);
   const SDL_Color textRed = getColor(PaletteIndex::DeficitRed);
   const SDL_Color darkRed = getColor(PaletteIndex::DarkRed);
 
   const auto humanNation = _gameState.getHumanNation();
 
   // Common Title: ECONOMIC ADVISER REPORT (LABELS.TXT 50)
-  drawTextVirtual(getLabel(50, "ECONOMIC ADVISER REPORT"), 160, 5, lightBeige,
-                  FontType::Tiny, TextAlign::Center);
+  drawTitleBar(getLabel(50, "ECONOMIC ADVISER REPORT"));
 
   if (_currentPage == 0) {
     // ====================================================================
     // Page 1: European Trade (matching DOS Screenshot 3)
     // ====================================================================
-    drawTextVirtual(getLabel(206, "European Trade"), 160, 17, brightYellow, FontType::Tiny,
+    drawTextVirtual(getLabel(206, "European Trade"), 160, 13, brightYellow, FontType::Tiny,
                     TextAlign::Center);
 
     // Dark red grid lines
     SDL_SetRenderDrawColor(renderer, darkRed.r, darkRed.g, darkRed.b, 255);
 
     // Header & table rows
-    int tableTop = 26;
+    int tableTop = 23;
     int rowH = 9;
-    int colX[5] = {66, 110, 168, 226, 298};
+    int colX[5] = {76, 120, 178, 236, 308};
 
     // Horizontal grid lines
-    drawLineVirtual(2, tableTop, 298, tableTop, darkRed);
-    drawLineVirtual(2, tableTop + 10, 298, tableTop + 10, darkRed);
+    drawLineVirtual(12, tableTop, 308, tableTop, darkRed);
+    drawLineVirtual(12, tableTop + 10, 308, tableTop + 10, darkRed);
     for (int i = 0; i < 16; ++i) {
       int ly = tableTop + 10 + (i + 1) * rowH;
-      drawLineVirtual(2, ly, 298, ly, darkRed);
+      drawLineVirtual(12, ly, 308, ly, darkRed);
     }
 
     // Vertical grid lines
@@ -187,13 +184,13 @@ void EconomicAdviserScreen::render(SDL_Renderer *renderer) {
     }
 
     // Column headers
-    drawTextVirtual(getLabel(58, "Tons"), 88, tableTop + 2, brightYellow, FontType::Tiny,
+    drawTextVirtual(getLabel(58, "Tons"), 98, tableTop + 2, brightYellow, FontType::Tiny,
                     TextAlign::Center);
-    drawTextVirtual(getLabel(59, "Gold"), 139, tableTop + 2, brightYellow, FontType::Tiny,
+    drawTextVirtual(getLabel(59, "Gold"), 149, tableTop + 2, brightYellow, FontType::Tiny,
                     TextAlign::Center);
-    drawTextVirtual(getLabel(203, "Bid Price"), 197, tableTop + 2, brightYellow,
+    drawTextVirtual(getLabel(203, "Bid Price"), 207, tableTop + 2, brightYellow,
                     FontType::Tiny, TextAlign::Center);
-    drawTextVirtual(getLabel(204, "Ask Price"), 262, tableTop + 2, brightYellow,
+    drawTextVirtual(getLabel(204, "Ask Price"), 272, tableTop + 2, brightYellow,
                     FontType::Tiny, TextAlign::Center);
 
     static const char *kDefaultCargoNames[16] = {
@@ -208,60 +205,62 @@ void EconomicAdviserScreen::render(SDL_Renderer *renderer) {
         if (const auto *c = _gameData->getCargoByIndex(i))
           name = c->name;
       }
-      drawTextVirtual(name, 4, ry + 1, brightYellow, FontType::Tiny,
+      drawTextVirtual(name, 14, ry + 1, brightYellow, FontType::Tiny,
                       TextAlign::Left);
 
       auto cargo = static_cast<Colonize::CargoType>(i);
       const bool boycotted = _gameState.isCargoBoycotted(humanNation, cargo);
-      const uint32_t tradedTons = _gameState.getTradeTons(humanNation, cargo);
+      const int32_t tradedTons = _gameState.getTradeTons(humanNation, cargo);
       const int bidPrice = _gameState.getEuroPrice(humanNation, cargo);
       const int askPrice = bidPrice + 1;
 
       // Tons & Gold
       if (boycotted) {
-        drawTextVirtual("50", 88, ry + 1, textRed, FontType::Tiny,
+        drawTextVirtual("50", 98, ry + 1, textRed, FontType::Tiny,
                         TextAlign::Center);
-        drawTextVirtual("1000", 139, ry + 1, textRed, FontType::Tiny,
+        drawTextVirtual("1000", 149, ry + 1, textRed, FontType::Tiny,
                         TextAlign::Center);
-      } else if (tradedTons > 0) {
-        drawTextVirtual(std::to_string(tradedTons), 88, ry + 1, textGreen,
+      } else if (tradedTons != 0) {
+        const SDL_Color tradeCol = (tradedTons > 0) ? lightBeige : textRed;
+        drawTextVirtual(std::to_string(tradedTons), 98, ry + 1, tradeCol,
                         FontType::Tiny, TextAlign::Center);
-        drawTextVirtual(std::to_string(tradedTons * bidPrice) + "g", 139,
-                        ry + 1, textGreen, FontType::Tiny, TextAlign::Center);
+        drawTextVirtual(std::to_string(tradedTons * bidPrice) + "g", 149,
+                        ry + 1, tradeCol, FontType::Tiny, TextAlign::Center);
       } else {
-        drawTextVirtual("0", 88, ry + 1, textGreen, FontType::Tiny,
+        drawTextVirtual("0", 98, ry + 1, lightBeige, FontType::Tiny,
                         TextAlign::Center);
-        drawTextVirtual("0g", 139, ry + 1, textGreen, FontType::Tiny,
+        drawTextVirtual("0g", 149, ry + 1, lightBeige, FontType::Tiny,
                         TextAlign::Center);
       }
 
       // Bid & Ask Prices
-      drawTextVirtual(std::to_string(std::max(1, bidPrice)) + "g", 197, ry + 1,
+      drawTextVirtual(std::to_string(std::max(1, bidPrice)) + "g", 207, ry + 1,
                       lightBeige, FontType::Tiny, TextAlign::Center);
-      drawTextVirtual(std::to_string(std::max(2, askPrice)) + "g", 262, ry + 1,
+      drawTextVirtual(std::to_string(std::max(2, askPrice)) + "g", 272, ry + 1,
                       lightBeige, FontType::Tiny, TextAlign::Center);
     }
   } else {
     // ====================================================================
     // Page 2: Cargo in Port (matching DOS Screenshot 4)
     // ====================================================================
-    drawTextVirtual(getLabel(207, "Cargo in Port"), 160, 17, brightYellow, FontType::Tiny,
+    drawTextVirtual(getLabel(207, "Cargo in Port"), 160, 13, brightYellow, FontType::Tiny,
                     TextAlign::Center);
 
-    int tableTop = 26;
+    int tableTop = 23;
     int headerH = 14;
     int rowH = 10;
-    int colX0 = 84;
-    float colW = 13.2f;
+    int colX0 = 76;
+    float colW = 14.5f;
 
     // Draw horizontal grid lines
-    drawLineVirtual(2, tableTop, 298, tableTop, darkRed);
-    drawLineVirtual(2, tableTop + headerH, 298, tableTop + headerH, darkRed);
+    drawLineVirtual(12, tableTop, 308, tableTop, darkRed);
+    drawLineVirtual(12, tableTop + headerH, 308, tableTop + headerH, darkRed);
 
     // Header commodity icons (ICONS.SS sprites 22..37)
     for (int c = 0; c < 16; ++c) {
       int cx = static_cast<int>(colX0 + c * colW);
-      drawSprite("ICONS.SS", 22 + c, cx - 1, tableTop + 1);
+      drawIconCentered(static_cast<size_t>(22 + c), colX0 + (c + 0.5f) * colW,
+                       tableTop + headerH * 0.5f, 12.0f);
       drawLineVirtual(cx, tableTop, cx, tableTop + headerH + 10 * rowH,
                       darkRed);
     }
@@ -277,10 +276,10 @@ void EconomicAdviserScreen::render(SDL_Renderer *renderer) {
         continue;
 
       int ry = tableTop + headerH + r * rowH;
-      drawLineVirtual(2, ry + rowH, 298, ry + rowH, darkRed);
+      drawLineVirtual(12, ry + rowH, 308, ry + rowH, darkRed);
 
       // Colony name
-      drawTextVirtual(col.name, 4, ry + 1, brightYellow, FontType::Tiny,
+      drawTextVirtual(col.name, 14, ry + 1, brightYellow, FontType::Tiny,
                       TextAlign::Left);
 
       // Cargo quantities
@@ -298,15 +297,11 @@ void EconomicAdviserScreen::render(SDL_Renderer *renderer) {
     // Draw remaining empty grid rows if few colonies
     for (; r < 10; ++r) {
       int ry = tableTop + headerH + r * rowH;
-      drawLineVirtual(2, ry + rowH, 298, ry + rowH, darkRed);
+      drawLineVirtual(12, ry + rowH, 308, ry + rowH, darkRed);
     }
   }
 
-  // Authentic OK Button at bottom right (Screenshot 3 & 4)
-  SDL_Rect okRect = {286, 184, 30, 14};
-  drawStrokedRect(okRect, darkRed, 1, true);
-  drawTextVirtual(getLabel(46, "OK"), 301, 188, brightYellow, FontType::Tiny,
-                  TextAlign::Center);
+  drawPageButton(_currentPage == 0 ? getLabel(109, "More") : "Back");
 }
 
 } // namespace Viceroy

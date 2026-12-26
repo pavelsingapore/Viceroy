@@ -28,6 +28,7 @@ public:
     ScreenResult handleEvent(const SDL_Event& event) override;
     void render(SDL_Renderer* renderer) override;
     bool supportsWindowedSubScreen() const override { return true; }
+    bool closesOnOutsideClick() const override { return !_onDismiss; }
 
 private:
     int _ratingPercent = 0;

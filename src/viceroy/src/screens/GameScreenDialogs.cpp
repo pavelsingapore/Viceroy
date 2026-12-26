@@ -1304,7 +1304,8 @@ void GameScreen::openDialogByName(const std::string& dialogName) {
         loadPersistentDialogState(*_activeDialog);
         if (dialogName == "VICEROY_SEQUENCES") {
             _activeDialog->setOptionActivatedCallback([this](Dialog& dlg, int optIdx) {
-                const std::string_view optId = dlg.getOptionId(optIdx);
+                // Copied: closing the dialog frees the text the id points to.
+                const std::string optId(dlg.getOptionId(optIdx));
                 closeActiveDialog();
                 if (optId == "seq_king_audience") {
                     const auto nation = gameState().getHumanNation();

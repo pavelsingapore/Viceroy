@@ -319,7 +319,7 @@ void ColonyMiddleSectionWidget::renderHarborPier(
     SDL_Renderer *renderer, const Colonize::ColonyData &colony, float scaleX,
     float scaleY) {
   const SDL_Color whiteCol = _screen.getColor(PaletteIndex::White);
-  const SDL_Color lightBlueCol = _screen.getColor(PaletteIndex::LightBlue);
+  const SDL_Color titleCol = _screen.getColor(PaletteIndex::StockBlue);
   const SDL_Color greenBorder = _screen.getColor(PaletteIndex::SelectionGreen);
   const SDL_Color blackCol = _screen.getColor(PaletteIndex::Black);
 
@@ -333,7 +333,7 @@ void ColonyMiddleSectionWidget::renderHarborPier(
   auto dockUnits = _screen.getColonyDockUnitIndices(colony);
   if (dockUnits.empty()) {
     std::string noShipsText = _screen.getLabel("MISC", 11, "No Ships In Port");
-    _screen.drawTextVirtual(noShipsText, 163, 132, lightBlueCol, FontType::Tiny,
+    _screen.drawTextVirtual(noShipsText, 163, 132, titleCol, FontType::Tiny,
                             TextAlign::Center);
     // All 6 cargo bays on the pier are unavailable (wooden crates with diagonal
     // X, Sprite 122)
@@ -353,7 +353,7 @@ void ColonyMiddleSectionWidget::renderHarborPier(
     std::string loadingPrefix = _screen.getLabel("MISC", 23, "Loading");
     std::string loadingText =
         loadingPrefix + ": " + _screen.getShipOrWagonName(activeUnit.type);
-    _screen.drawTextVirtual(loadingText, 163, 132, lightBlueCol, FontType::Tiny,
+    _screen.drawTextVirtual(loadingText, 163, 132, titleCol, FontType::Tiny,
                             TextAlign::Center);
 
     // Flashing selection rectangle (White <-> SelectionGreen every second)
@@ -889,7 +889,7 @@ void ColonyMiddleSectionWidget::renderResourceOutputTab(
 void ColonyMiddleSectionWidget::renderUnitsPresentTab(
     SDL_Renderer *renderer, const Colonize::ColonyData &colony, float scaleX,
     float scaleY) {
-  const SDL_Color lightBlueCol = _screen.getColor(PaletteIndex::LightBlue);
+  const SDL_Color titleCol = _screen.getColor(PaletteIndex::StockBlue);
   const SDL_Color greenBorder = _screen.getColor(PaletteIndex::SelectionGreen);
   const SDL_Color blackCol = _screen.getColor(PaletteIndex::Black);
 
@@ -901,7 +901,7 @@ void ColonyMiddleSectionWidget::renderUnitsPresentTab(
 
   // Tab 1 (Middle button): Military units list ("Units Present")
   std::string unitsPresentText = _screen.getLabel("CMISC", 1, "Units Present");
-  _screen.drawTextVirtual(unitsPresentText, 255, 132, lightBlueCol,
+  _screen.drawTextVirtual(unitsPresentText, 255, 132, titleCol,
                           FontType::Tiny, TextAlign::Center);
 
   auto milUnits = _screen.getColonyMilitaryUnitIndices(colony);
@@ -1032,7 +1032,7 @@ void ColonyMiddleSectionWidget::renderBuildingTab(
     SDL_Renderer *renderer, const Colonize::ColonyData &colony, float scaleX,
     float scaleY) {
   const SDL_Color whiteCol = _screen.getColor(PaletteIndex::White);
-  const SDL_Color lightBlueCol = _screen.getColor(PaletteIndex::LightBlue);
+  const SDL_Color titleCol = _screen.getColor(PaletteIndex::StockBlue);
 
   auto iconsSS = _screen._iconsSheet
                      ? _screen._iconsSheet
@@ -1048,7 +1048,7 @@ void ColonyMiddleSectionWidget::renderBuildingTab(
     projName = Colony::getProjectName(colony.buildingInProduction,
                                       _screen._gameData.get());
   }
-  _screen.drawTextVirtual(projName, 256, 132, lightBlueCol, FontType::Tiny,
+  _screen.drawTextVirtual(projName, 256, 132, titleCol, FontType::Tiny,
                           TextAlign::Center);
 
   std::string buyText = _screen.getLabel("CTITLE", 2, "BUY");
@@ -1057,8 +1057,8 @@ void ColonyMiddleSectionWidget::renderBuildingTab(
   // Inset 3D BUY button at (216, 138, 17, 9) - hidden when no project is selected
   if (colony.buildingInProduction != 255) {
     int buyX = 216, buyY = 138, buyW = 17, buyH = 9;
-    _screen.drawFilledRect(SDL_Rect{buyX, buyY, buyW, 1}, lightBlueCol);
-    _screen.drawFilledRect(SDL_Rect{buyX, buyY, 1, buyH}, lightBlueCol);
+    _screen.drawFilledRect(SDL_Rect{buyX, buyY, buyW, 1}, titleCol);
+    _screen.drawFilledRect(SDL_Rect{buyX, buyY, 1, buyH}, titleCol);
     _screen.drawFilledRect(SDL_Rect{buyX + 1, buyY + buyH - 1, buyW - 1, 1},
                            whiteCol);
     _screen.drawFilledRect(SDL_Rect{buyX + buyW - 1, buyY + 1, 1, buyH - 1},
@@ -1070,9 +1070,9 @@ void ColonyMiddleSectionWidget::renderBuildingTab(
   // Inset 3D CHANGE button at (270, 138, 29, 9) - flashes inverted when completion flag is set
   int changeX = 270, changeY = 138, changeW = 29, changeH = 9;
   const bool invertChange = _screen.isChangeButtonFlashInverted();
-  const SDL_Color topLeftEdge = invertChange ? whiteCol : lightBlueCol;
-  const SDL_Color bottomRightEdge = invertChange ? lightBlueCol : whiteCol;
-  const SDL_Color changeTextCol = invertChange ? lightBlueCol : whiteCol;
+  const SDL_Color topLeftEdge = invertChange ? whiteCol : titleCol;
+  const SDL_Color bottomRightEdge = invertChange ? titleCol : whiteCol;
+  const SDL_Color changeTextCol = invertChange ? titleCol : whiteCol;
 
   if (invertChange) {
     _screen.drawFilledRect(

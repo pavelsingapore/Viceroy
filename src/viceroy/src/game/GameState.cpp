@@ -588,7 +588,7 @@ void GameState::setTradeGold(Colonize::Nation nation, Colonize::CargoType cargo,
 int32_t GameState::getTradeTons(Colonize::Nation nation, Colonize::CargoType cargo) const {
     const int n = static_cast<int>(nation);
     const auto cargoIndex = static_cast<uint8_t>(cargo);
-    if (n < 0 || n >= Colonize::NUM_CARGO_TYPES || n < 0 || n >= Colonize::NUM_NATIONS) {
+    if (n < 0 || n >= Colonize::NUM_NATIONS || cargoIndex >= Colonize::NUM_CARGO_TYPES) {
         return 0;
     }
     return _nations[n].trade.tons[cargoIndex];

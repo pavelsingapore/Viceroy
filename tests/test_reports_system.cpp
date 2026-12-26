@@ -787,13 +787,13 @@ void testColonizopediaScreen() {
   SDL_Event moreDown{};
   moreDown.type = SDL_MOUSEBUTTONDOWN;
   moreDown.button.button = SDL_BUTTON_LEFT;
-  moreDown.button.x = 210;
+  moreDown.button.x = 270;
   moreDown.button.y = 180;
 
   SDL_Event moreUp{};
   moreUp.type = SDL_MOUSEBUTTONUP;
   moreUp.button.button = SDL_BUTTON_LEFT;
-  moreUp.button.x = 210;
+  moreUp.button.x = 270;
   moreUp.button.y = 180;
 
   assert(screen.handleEvent(moreDown) == ScreenResult::Continue);
@@ -828,7 +828,7 @@ void testColonizopediaScreen() {
   assert(screen.getTopicPage() == 0);
 
   // Clicking a topic card (slot 0 on Cargo page 0) via press + release opens topic,
-  // and OK button returns to topic list
+  // and the Back button returns to topic list
   SDL_Event cardDown{};
   cardDown.type = SDL_MOUSEBUTTONDOWN;
   cardDown.button.button = SDL_BUTTON_LEFT;
@@ -843,30 +843,26 @@ void testColonizopediaScreen() {
   assert(!screen.hasPressedButton());
   assert(screen.getCurrentTopicIndex() == 0);
 
-  SDL_Event okDown{};
-  okDown.type = SDL_MOUSEBUTTONDOWN;
-  okDown.button.button = SDL_BUTTON_LEFT;
-  okDown.button.x = 30;
-  okDown.button.y = 185;
-  SDL_Event okUp = okDown;
-  okUp.type = SDL_MOUSEBUTTONUP;
-  assert(screen.handleEvent(okDown) == ScreenResult::Continue);
+  SDL_Event backDown{};
+  backDown.type = SDL_MOUSEBUTTONDOWN;
+  backDown.button.button = SDL_BUTTON_LEFT;
+  backDown.button.x = 30;
+  backDown.button.y = 185;
+  SDL_Event backUp = backDown;
+  backUp.type = SDL_MOUSEBUTTONUP;
+  assert(screen.handleEvent(backDown) == ScreenResult::Continue);
   assert(screen.hasPressedButton());
-  assert(screen.handleEvent(okUp) == ScreenResult::Continue);
+  assert(screen.handleEvent(backUp) == ScreenResult::Continue);
   assert(!screen.hasPressedButton());
   assert(screen.getCurrentTopicIndex() == -1);
 
-  // Clicking Exit directly pops the screen from a category page on release
-  SDL_Event exitDown{};
-  exitDown.type = SDL_MOUSEBUTTONDOWN;
-  exitDown.button.button = SDL_BUTTON_LEFT;
-  exitDown.button.x = 280;
-  exitDown.button.y = 180;
-  SDL_Event exitUp = exitDown;
-  exitUp.type = SDL_MOUSEBUTTONUP;
-  assert(screen.handleEvent(exitDown) == ScreenResult::Continue);
-  assert(screen.hasPressedButton());
-  assert(screen.handleEvent(exitUp) == ScreenResult::PopScreen);
+  // The closing cross pops the screen from any page
+  SDL_Event crossDown{};
+  crossDown.type = SDL_MOUSEBUTTONDOWN;
+  crossDown.button.button = SDL_BUTTON_LEFT;
+  crossDown.button.x = 315;
+  crossDown.button.y = 3;
+  assert(screen.handleEvent(crossDown) == ScreenResult::PopScreen);
 
   // Deep Linking Constructor Test (TERRAIN3)
   {

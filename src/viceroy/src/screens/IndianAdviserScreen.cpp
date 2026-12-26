@@ -117,8 +117,7 @@ ScreenResult IndianAdviserScreen::handleEvent(const SDL_Event &event) {
         (sx > 0.0f) ? static_cast<int>(event.button.x / sx) : event.button.x;
     int vy =
         (sy > 0.0f) ? static_cast<int>(event.button.y / sy) : event.button.y;
-    // OK Button (280..318, 180..200)
-    if (vx >= 280 && vx <= 318 && vy >= 180 && vy <= 200) {
+    if (isOnCloseButton(vx, vy)) {
       return ScreenResult::PopScreen;
     }
   }
@@ -128,15 +127,12 @@ ScreenResult IndianAdviserScreen::handleEvent(const SDL_Event &event) {
 void IndianAdviserScreen::render(SDL_Renderer *renderer) {
   Screen::render(renderer);
 
-  const SDL_Color titleColor = getColor(PaletteIndex::LightBeige);
   const SDL_Color brightYellow = getColor(PaletteIndex::BrightYellow);
   const SDL_Color textWhite = getColor(PaletteIndex::White);
   const SDL_Color textRed = getColor(PaletteIndex::DeficitRed);
-  const SDL_Color darkRed = getColor(PaletteIndex::DarkRed);
 
   // Title: INDIAN ADVISER REPORT (LABELS.TXT 29) matching DOS Screenshot 9
-  drawTextVirtual(getLabel(29, "INDIAN ADVISER REPORT"), 160, 5, titleColor,
-                  FontType::Tiny, TextAlign::Center);
+  drawTitleBar(getLabel(29, "INDIAN ADVISER REPORT"));
 
   for (size_t i = 0; i < _tribes.size() && i < 6; ++i) {
     const auto &tribe = _tribes[i];
@@ -183,11 +179,6 @@ void IndianAdviserScreen::render(SDL_Renderer *renderer) {
                     FontType::Tiny, TextAlign::Right);
   }
 
-  // Authentic OK Button at bottom right (Screenshot 9)
-  SDL_Rect okRect = {286, 184, 30, 14};
-  drawStrokedRect(okRect, darkRed, 1, true);
-  drawTextVirtual(getLabel(46, "OK"), 301, 188, brightYellow, FontType::Tiny,
-                  TextAlign::Center);
 }
 
 } // namespace Viceroy

@@ -81,6 +81,7 @@ ScreenResult HallOfFameScreen::handleEvent(const SDL_Event& event) {
 
 void HallOfFameScreen::render(SDL_Renderer* renderer) {
     Screen::render(renderer);
+    drawCloseButton();
 
     const SDL_Color brightYellow = getColor(PaletteIndex::BrightYellow);
     const SDL_Color textGreen = getColor(PaletteIndex::TextGreen);

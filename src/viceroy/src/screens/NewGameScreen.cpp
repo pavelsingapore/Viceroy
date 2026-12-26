@@ -170,6 +170,13 @@ SubScreenResult DifficultySubScreen::handleSubScreenEvent(const SDL_Event& event
     return SubScreenResult::Continue;
 }
 
+void SetupSubScreen::drawPictureLabel(const std::string& text, int centerX, int y, SDL_Color color) {
+    const int width = measureText(text, FontType::Tiny) + 6;
+    SDL_SetRenderDrawBlendMode(_renderer, SDL_BLENDMODE_BLEND);
+    drawFilledRect(SDL_Rect{centerX - width / 2, y - 1, width, 8}, SDL_Color{0, 0, 0, 160}, true);
+    drawTextVirtual(text, centerX, y, color, FontType::Tiny, TextAlign::Center);
+}
+
 void DifficultySubScreen::render(SDL_Renderer* renderer) {
     assert(renderer != nullptr && "DifficultySubScreen::render called with null renderer");
     setRenderer(renderer);
@@ -179,9 +186,9 @@ void DifficultySubScreen::render(SDL_Renderer* renderer) {
     // Draw title text
     const SDL_Color textColor = getColor(PaletteIndex::TextGreen);
     const std::string &choose = getLabelManager()->getLabel("MISC", 162);
-    drawTextVirtual(choose, 42, 16, textColor, Viceroy::FontType::Normal, TextAlign::Left);
+    drawTextVirtual(choose, 55, 16, textColor, Viceroy::FontType::Normal, TextAlign::Center);
     const std::string &difficultyLevel = getLabelManager()->getLabel("MISC", 163);
-    drawTextVirtual(difficultyLevel, 25, 32, textColor, Viceroy::FontType::Normal, TextAlign::Left);
+    drawTextVirtual(difficultyLevel, 55, 32, textColor, Viceroy::FontType::Normal, TextAlign::Center);
 
     const std::string &clickHere = "(" + getLabelManager()->getLabel("MISC", 161) + ")";
     drawTextVirtual(clickHere, 14, 81, textColor, Viceroy::FontType::Tiny, TextAlign::Left);
@@ -199,14 +206,8 @@ void DifficultySubScreen::render(SDL_Renderer* renderer) {
         const std::string& description = getLabelManager()->getLabel("MISC", 165 + selectedIndex);
         
         drawStrokedRect(orig, color, 1, true);
-        drawTextVirtual(difficultyName, orig.x + 33, orig.y + 40,
-            getColor(PaletteIndex::Black), Viceroy::FontType::Tiny, TextAlign::Center);
-        drawTextVirtual(difficultyName, orig.x + 32, orig.y + 40,
-            color, Viceroy::FontType::Tiny, TextAlign::Center);
-        drawTextVirtual(description, orig.x + 33, orig.y + 48,
-            getColor(PaletteIndex::Black), Viceroy::FontType::Tiny, TextAlign::Center);
-        drawTextVirtual(description, orig.x + 32, orig.y + 48,
-            color, Viceroy::FontType::Tiny, TextAlign::Center);
+        drawPictureLabel(difficultyName, orig.x + 32, orig.y + 73, color);
+        drawPictureLabel(description, orig.x + 32, orig.y + 81, color);
     }
 }
 
@@ -334,15 +335,9 @@ void NationSubScreen::render(SDL_Renderer* renderer) {
 
         std::string nationName = options[selectedIndex].text + ":";
         const std::string &power = getLabelManager()->getLabel("MISC", 173 + selectedIndex);
-        drawTextVirtual(nationName, orig.x + 45, orig.y + 2,
-            getColor(PaletteIndex::Black), Viceroy::FontType::Tiny, TextAlign::Center);
-        drawTextVirtual(nationName, orig.x + 44, orig.y + 2,
-            color, Viceroy::FontType::Tiny, TextAlign::Center);
+        drawPictureLabel(nationName, orig.x + 44, orig.y + 2, getColor(PaletteIndex::White));
     
-        drawTextVirtual(power, orig.x + 44, orig.y + 75,
-            getColor(PaletteIndex::Black), Viceroy::FontType::Tiny, TextAlign::Center);
-        drawTextVirtual(power, orig.x + 44, orig.y + 75,
-            color, Viceroy::FontType::Tiny, TextAlign::Center);         
+        drawPictureLabel(power, orig.x + 44, orig.y + 74, getColor(PaletteIndex::White));
     }
 
     const SDL_Color textColor = getColor(PaletteIndex::TextGreen);
@@ -610,14 +605,8 @@ void CustomizeSubScreen::render(SDL_Renderer* renderer) {
             auto optionName = getLabelManager()->getLabel("MISC", 144 + i) + ":"; // Get label for each option name
             auto optionValueName = getLabelManager()->getLabel("MISC", 148 + i * 3 + j); // Get label for each option value
 
-            drawTextVirtual(optionName, columnsX[i] + 37, rowsY[j] + 18,
-                getColor(PaletteIndex::Black), Viceroy::FontType::Tiny, TextAlign::Center);
-            drawTextVirtual(optionName, columnsX[i] + 36, rowsY[j] + 18,
-                color, Viceroy::FontType::Tiny, TextAlign::Center);
-            drawTextVirtual(optionValueName, columnsX[i] + 37, rowsY[j] + 26,
-                getColor(PaletteIndex::Black), Viceroy::FontType::Tiny, TextAlign::Center);
-            drawTextVirtual(optionValueName, columnsX[i] + 36, rowsY[j] + 26,
-                color, Viceroy::FontType::Tiny, TextAlign::Center);
+            drawPictureLabel(optionName, columnsX[i] + 36, rowsY[j] + 18, color);
+            drawPictureLabel(optionValueName, columnsX[i] + 36, rowsY[j] + 26, color);
         }
     }
 }

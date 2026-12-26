@@ -67,6 +67,7 @@ ScreenResult ScoreScreen::handleEvent(const SDL_Event& event) {
 
 void ScoreScreen::render(SDL_Renderer* renderer) {
     Screen::render(renderer);
+    drawCloseButton();
 
     const SDL_Color brightYellow = getColor(PaletteIndex::BrightYellow);
     const SDL_Color textGreen = getColor(PaletteIndex::TextGreen);
@@ -186,6 +187,9 @@ void ScoreScreen::render(SDL_Renderer* renderer) {
     int nextSectionY = citizenSprites.empty() ? 60 : (curY + 18);
     if (nextSectionY < 76) nextSectionY = 76;
 
+    const bool wonIndep = _gameState.isRevolutionVictory();
+    const int bottomTextY = wonIndep ? 142 : 148;
+
     // 4. Continental Congress
     int fatherCount = 0;
     std::vector<std::string> fatherNames;
@@ -202,13 +206,15 @@ void ScoreScreen::render(SDL_Renderer* renderer) {
     std::string congressLabel = nationality + " " + getLabel(134, "Continental Congress") + ": +" + std::to_string(congressScore);
     drawTextVirtual(congressLabel, 14, nextSectionY, textGreen, FontType::Normal, TextAlign::Left);
 
-    // 4-column Founding Fathers layout (Normal font matching DOS Screenshot #1)
-    int fRowY = nextSectionY + 11;
-    const int colWidth = 80;
+    // 4 columns of Founding Fathers. All 25 need seven rows, which must end above the treasury.
+    const int fRowY = nextSectionY + 11;
+    const int colWidth = 74;
+    const int fatherRows = (static_cast<int>(fatherNames.size()) + 3) / 4;
+    const int fatherRowStep = std::clamp((bottomTextY - fRowY) / std::max(1, fatherRows), 6, 10);
     for (size_t fIdx = 0; fIdx < fatherNames.size(); ++fIdx) {
         int col = static_cast<int>(fIdx % 4);
         int row = static_cast<int>(fIdx / 4);
-        drawTextVirtual(fatherNames[fIdx], 10 + col * colWidth, fRowY + row * 10, textGreen, FontType::Normal, TextAlign::Left);
+        drawTextVirtual(fatherNames[fIdx], 14 + col * colWidth, fRowY + row * fatherRowStep, textGreen, FontType::Tiny, TextAlign::Left);
     }
 
     // 5. Treasury, Rebel Sentiment, Burned Villages, Independence Bonus, Total Score
@@ -217,13 +223,11 @@ void ScoreScreen::render(SDL_Renderer* renderer) {
     int rebelSentiment = _gameState.calculateRebelSentiment(humanNation);
     int burned = _gameState.getVillagesBurned(humanNation);
     int burnedPenalty = (diff + 1) * burned;
-    bool wonIndep = _gameState.isRevolutionVictory();
     int indepOrder = _gameState.getIndependenceOrder(humanNation);
     int earlyBonus = (wonIndep && year < 1780) ? ((1780 - year) * 2) : 0;
     int finalScore = _gameData ? _gameState.calculateFinalScore(humanNation, *_gameData)
                                : std::max(0, popScore + congressScore + treasuryScore + rebelSentiment - burnedPenalty);
 
-    int bottomTextY = wonIndep ? 142 : 148;
     std::string goldLabel = getLabel(59, "Gold") + ": (" + std::to_string(treasury) + "$) +" + std::to_string(treasuryScore);
     std::string rebelLabel = getLabel(69, "Rebel") + " " + getLabel(71, "Sentiment") + ": +" + std::to_string(rebelSentiment);
     std::string totalScoreLabel = getLabel(121, "Total Score") + ": " + std::to_string(finalScore);

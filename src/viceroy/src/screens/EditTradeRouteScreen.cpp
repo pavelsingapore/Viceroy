@@ -294,7 +294,7 @@ ScreenResult EditTradeRouteScreen::handleEvent(const SDL_Event& event) {
         const int vx = (sx > 0.0f) ? static_cast<int>(event.button.x / sx) : event.button.x;
         const int vy = (sy > 0.0f) ? static_cast<int>(event.button.y / sy) : event.button.y;
 
-        if (pointInRect(vx, vy, getOkButtonRect())) {
+        if (isOnCloseButton(vx, vy)) {
             return ScreenResult::PopScreen;
         }
         if (pointInRect(vx, vy, getRouteNameRect())) {
@@ -347,7 +347,6 @@ ScreenResult EditTradeRouteScreen::handleEvent(const SDL_Event& event) {
 void EditTradeRouteScreen::render(SDL_Renderer* renderer) {
     Screen::render(renderer);
 
-    const SDL_Color bgCol = getColor(PaletteIndex::TradeRouteBg);
     const SDL_Color blackCol = getColor(PaletteIndex::Black);
     const SDL_Color borderCol = getColor(PaletteIndex::BrownBorder);
     const SDL_Color bevelCol = getColor(PaletteIndex::BrownBevelLight);
@@ -358,7 +357,7 @@ void EditTradeRouteScreen::render(SDL_Renderer* renderer) {
     const SDL_Color whiteCol = getColor(PaletteIndex::White);
     const SDL_Color mutedCol = getColor(PaletteIndex::LightGray);
 
-    drawFilledRect({0, 0, 320, 200}, bgCol);
+    fillTiledRect(SDL_Rect{0, 0, 320, 200}, "WOODTILE.SS", 0);
 
     const auto* route = _state.getTradeRoute(_routeIndex);
     if (!route) {
@@ -367,7 +366,7 @@ void EditTradeRouteScreen::render(SDL_Renderer* renderer) {
     }
 
     // Header title & Route metadata
-    drawTextVirtual(getSectionLabel("ROUTE", 0, "EDIT TRADE ROUTE"), 160, 4, beigeCol, FontType::Normal, TextAlign::Center);
+    drawTitleBar(getSectionLabel("ROUTE", 0, "EDIT TRADE ROUTE"));
 
     const std::string nameLabel = getSectionLabel("ROUTE", 1, "Route Name:");
     drawTextVirtual(nameLabel + " ", 8, 17, beigeCol, FontType::Tiny, TextAlign::Left);
@@ -423,12 +422,6 @@ void EditTradeRouteScreen::render(SDL_Renderer* renderer) {
             drawTextVirtual("+", destRect.x + destRect.w / 2, destRect.y + 11, mutedCol, FontType::Tiny, TextAlign::Center);
         }
     }
-
-    // Bottom OK Button
-    const SDL_Rect okRect = getOkButtonRect();
-    drawFilledRect(okRect, cellFillCol);
-    drawStrokedRect(okRect, bevelCol, 1);
-    drawTextVirtual(getSectionLabel("MISC", 46, "OK"), okRect.x + okRect.w / 2, okRect.y + 4, yellowCol, FontType::Tiny, TextAlign::Center);
 
     renderModalDialog(renderer, _activeDialog.get());
 }

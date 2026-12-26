@@ -23,6 +23,10 @@ constexpr float kLetterSize = 0.88f;
 constexpr float kMaxWiden = 1.06f;
 constexpr float kMaxNarrow = 0.78f;
 
+// The green of most texts is hard to read at small sizes on dark wood, so smooth letters are lighter.
+constexpr SDL_Color kPixelFontGreen{85, 149, 52, 255};
+constexpr SDL_Color kSmoothGreen{128, 192, 84, 255};
+
 std::unique_ptr<SDLUtil::OutlineFont> g_font;
 std::unique_ptr<SDLUtil::OutlineFont> g_bookFont;
 std::vector<const Colonize::Font*> g_bookFaceUsers;
@@ -167,6 +171,10 @@ bool sameColor(SDL_Color a, SDL_Color b) {
     return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
 }
 
+SDL_Color readable(SDL_Color color) {
+    return sameColor(color, kPixelFontGreen) ? kSmoothGreen : color;
+}
+
 } // namespace
 
 bool loadFont(const std::string& path) {
@@ -234,7 +242,7 @@ std::optional<Rendered> render(const Colonize::Font& font, const std::string& te
         const SDL_Color body = style.bodyPixel == kPixelHighlight ? own.highlight
                              : style.bodyPixel == kPixelShadow    ? own.shadow
                                                                   : own.text;
-        items.push_back(Item{shownCharacter(style, c), body.a ? body : own.text, own.highlight, own.shadow});
+        items.push_back(Item{shownCharacter(style, c), readable(body.a ? body : own.text), own.highlight, own.shadow});
     }
     if (items.empty()) {
         return std::nullopt;

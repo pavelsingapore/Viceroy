@@ -28,11 +28,11 @@ public:
     ScreenResult handleEvent(const SDL_Event& event) override;
     void render(SDL_Renderer* renderer) override;
     bool supportsWindowedSubScreen() const override { return true; }
+    bool closesOnOutsideClick() const override { return !_activeDialog; }
     bool wantsTextInput() const override { return _activeDialog && _activeDialog->hasFocusedTextInput(); }
 
     // Layout geometry accessors (320x200 virtual coordinates)
     static SDL_Rect getRouteNameRect() { return {8, 14, 194, 13}; }
-    static SDL_Rect getOkButtonRect() { return {132, 180, 56, 15}; }
     static SDL_Rect getStopDestRect(int stop) { return {8, 45 + stop * 33, 100, 28}; }
     static SDL_Rect getStopUnloadRect(int stop) { return {112, 45 + stop * 33, 98, 28}; }
     static SDL_Rect getStopLoadRect(int stop) { return {214, 45 + stop * 33, 98, 28}; }

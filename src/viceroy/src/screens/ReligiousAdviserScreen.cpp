@@ -81,8 +81,7 @@ ScreenResult ReligiousAdviserScreen::handleEvent(const SDL_Event &event) {
         (sx > 0.0f) ? static_cast<int>(event.button.x / sx) : event.button.x;
     int vy =
         (sy > 0.0f) ? static_cast<int>(event.button.y / sy) : event.button.y;
-    // OK Button (286..316, 184..198)
-    if (vx >= 280 && vx <= 318 && vy >= 180 && vy <= 200) {
+    if (isOnCloseButton(vx, vy)) {
       return ScreenResult::PopScreen;
     }
     // Click on colony entry to zoom
@@ -104,13 +103,9 @@ ScreenResult ReligiousAdviserScreen::handleEvent(const SDL_Event &event) {
 void ReligiousAdviserScreen::render(SDL_Renderer *renderer) {
   Screen::render(renderer);
 
-  const SDL_Color titleColor = getColor(PaletteIndex::LightBeige);
-  const SDL_Color brightYellow = getColor(PaletteIndex::BrightYellow);
-  const SDL_Color darkRed = getColor(PaletteIndex::DarkRed);
-
-  // Title: RELIGIOUS ADVISER REPORT (LABELS.TXT 30) in Tiny font and LightBeige (index 144)
+  // Title: RELIGIOUS ADVISER REPORT (LABELS.TXT 30)
   std::string title = getLabel(30, "RELIGIOUS ADVISER REPORT");
-  drawTextVirtual(title, 160, 5, titleColor, FontType::Tiny, TextAlign::Center);
+  drawTitleBar(title);
 
   // Calculate total crosses generated across all colonies
   int totalCrosses = 0;
@@ -125,16 +120,11 @@ void ReligiousAdviserScreen::render(SDL_Renderer *renderer) {
 
     // Authentic horizontal row of Cross icons (ICONS.SS sprite 56) matching DOS Screenshot 2
     int numCrosses = std::clamp(totalCrosses, 1, 18);
-    int startX = 10;
+    int startX = 20;
     for (int i = 0; i < numCrosses; ++i) {
         drawSprite("ICONS.SS", 56, startX + i * 15, 28);
     }
 
-  // Authentic OK Button at bottom right (Screenshot 2: [ OK ] in red border)
-  SDL_Rect okRect = {286, 184, 30, 14};
-  drawStrokedRect(okRect, darkRed, 1, true);
-  drawTextVirtual(getLabel(46, "OK"), 301, 188, brightYellow, FontType::Tiny,
-                  TextAlign::Center);
 }
 
 } // namespace Viceroy

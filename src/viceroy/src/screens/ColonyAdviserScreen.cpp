@@ -1,4 +1,5 @@
 #include "screens/ColonyAdviserScreen.h"
+#include "rendering/EntityRenderer.h"
 #include "managers/AssetManager.h"
 #include "models/Colony.h"
 #include <algorithm>
@@ -217,13 +218,18 @@ ScreenResult ColonyAdviserScreen::handleEvent(const SDL_Event &event) {
         (sx > 0.0f) ? static_cast<int>(event.button.x / sx) : event.button.x;
     int vy =
         (sy > 0.0f) ? static_cast<int>(event.button.y / sy) : event.button.y;
-    // OK Button (280..318, 180..200)
-    if (vx >= 280 && vx <= 318 && vy >= 180 && vy <= 200) {
-      if (_adviserMode == 0) {
-        _adviserMode = 1;
-        return ScreenResult::Continue;
-      }
+    if (isOnCloseButton(vx, vy)) {
       return ScreenResult::PopScreen;
+    }
+    if (isOnPageButton(vx, vy)) {
+      // All colonies with their garrisons first, then all of them with their rebels.
+      if ((_currentPage + 1) * kRowsPerPage < static_cast<int>(_rows.size())) {
+        _currentPage++;
+      } else {
+        _currentPage = 0;
+        _adviserMode = (_adviserMode == 0) ? 1 : 0;
+      }
+      return ScreenResult::Continue;
     }
     // Click on colony row to zoom
     int startIdx = _currentPage * kRowsPerPage;
@@ -246,14 +252,11 @@ ScreenResult ColonyAdviserScreen::handleEvent(const SDL_Event &event) {
 void ColonyAdviserScreen::render(SDL_Renderer *renderer) {
   Screen::render(renderer);
 
-  const SDL_Color titleColor = getColor(PaletteIndex::LightBeige);
   const SDL_Color brightYellow = getColor(PaletteIndex::BrightYellow);
   const SDL_Color textWhite = getColor(PaletteIndex::White);
-  const SDL_Color darkRed = getColor(PaletteIndex::DarkRed);
 
   // Title: COLONY ADVISER REPORT (LABELS.TXT 51)
-  drawTextVirtual(getLabel(51, "COLONY ADVISER REPORT"), 160, 5, titleColor,
-                  FontType::Tiny, TextAlign::Center);
+  drawTitleBar(getLabel(51, "COLONY ADVISER REPORT"));
 
   int startIdx = _currentPage * kRowsPerPage;
   int endIdx =
@@ -266,7 +269,7 @@ void ColonyAdviserScreen::render(SDL_Renderer *renderer) {
     // ====================================================================
     // Page 1: Military Garrisons (matching DOS Screenshot 5)
     // ====================================================================
-    drawTextVirtual(getLabel(208, "Military Garrisons"), 160, 17, brightYellow, FontType::Tiny,
+    drawTextVirtual(getLabel(208, "Military Garrisons"), 160, 13, brightYellow, FontType::Tiny,
                     TextAlign::Center);
 
     for (int i = startIdx; i < endIdx; ++i) {
@@ -289,19 +292,24 @@ void ColonyAdviserScreen::render(SDL_Renderer *renderer) {
       int gx = 110;
       for (const auto &g : row.garrisons) {
         drawSprite("ICONS.SS", g.spriteIndex, gx, rowY);
-        drawSprite("ICONS.SS", flagSprite, gx + 2, rowY - 6);
         if (g.fortified) {
-          drawTextVirtual("F", gx + 6, rowY - 5, getColor(PaletteIndex::Black),
-                          FontType::Tiny, TextAlign::Center);
+          // The same badge as on the map
+          const auto &unit = _gameState.getUnits()[static_cast<size_t>(g.unitIndex)];
+          const SDL_Rect badge{gx - 5, rowY + 1, 6, 8};
+          drawFilledRect(badge, getColor(PaletteIndex::Black), true);
+          drawFilledRect(SDL_Rect{badge.x + 1, badge.y + 1, badge.w - 2, badge.h - 2},
+                         EntityRenderer::getUnitNationColor(unit), true);
+          drawTextVirtual("F", badge.x + 3, badge.y + 1, getColor(PaletteIndex::Black),
+                          FontType::BookTiny, TextAlign::Center);
         }
-        gx += 16;
+        gx += 22;
       }
     }
   } else {
     // ====================================================================
     // Page 2: Sons of Liberty (matching DOS Screenshot 6)
     // ====================================================================
-    drawTextVirtual(getLabel(209, "Sons of Liberty"), 160, 17, brightYellow, FontType::Tiny,
+    drawTextVirtual(getLabel(209, "Sons of Liberty"), 160, 13, brightYellow, FontType::Tiny,
                     TextAlign::Center);
 
     for (int i = startIdx; i < endIdx; ++i) {
@@ -352,11 +360,7 @@ void ColonyAdviserScreen::render(SDL_Renderer *renderer) {
     }
   }
 
-  // Authentic OK Button at bottom right (Screenshot 5 & 6)
-  SDL_Rect okRect = {286, 184, 30, 14};
-  drawStrokedRect(okRect, darkRed, 1, true);
-  drawTextVirtual(getLabel(46, "OK"), 301, 188, brightYellow, FontType::Tiny,
-                  TextAlign::Center);
+  drawPageButton(_adviserMode == 0 ? getLabel(109, "More") : "Back");
 }
 
 } // namespace Viceroy

@@ -33,6 +33,7 @@ void ColonyWarehouseWidget::render(SDL_Renderer* renderer, const Colonize::Colon
 
     const SDL_Color whiteCol = _screen.getColor(PaletteIndex::White);
     const SDL_Color goldCol = _screen.getColor(PaletteIndex::StockYellow);
+    const SDL_Color blackCol = _screen.getColor(PaletteIndex::Black);
     const SDL_Color blueCol = _screen.getColor(PaletteIndex::StockBlue);
     const SDL_Color darkRedCol = _screen.getColor(PaletteIndex::DarkRed);
     const SDL_Color greenBorder = _screen.getColor(PaletteIndex::SelectionGreen);
@@ -74,11 +75,11 @@ void ColonyWarehouseWidget::render(SDL_Renderer* renderer, const Colonize::Colon
             // Custom House auto-export enabled for this commodity: green number
             _screen.drawGoodsNumber(i, s, greenBorder);
         } else if (stockQty >= 100) {
-            // Multiple of 100: first digit is yellow, remainder is dark blue
-            _screen.drawGoodsNumber(i, s.substr(1), blueCol, s.substr(0, 1), goldCol);
+            // Multiple of 100: first digit is yellow, remainder is black
+            _screen.drawGoodsNumber(i, s.substr(1), blackCol, s.substr(0, 1), goldCol);
         } else {
-            // Stock < 100 (including 0): dark blue
-            _screen.drawGoodsNumber(i, s, blueCol);
+            // Black where there is stock, so that empty cells step back in dark blue
+            _screen.drawGoodsNumber(i, s, stockQty > 0 ? blackCol : blueCol);
         }
     }
 }
