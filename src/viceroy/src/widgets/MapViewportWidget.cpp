@@ -878,11 +878,11 @@ void MapViewportWidget::renderColonyLabels(SDL_Renderer* renderer, FontManager* 
         return;
     }
 
-    const Colonize::Font* regularFont = fontManager->getFont(FontType::Normal);
+    const Colonize::Font* regularFont = fontManager->getFont(FontType::Book);
     if (!regularFont) {
         regularFont = fontManager->getNormalFont();
     }
-    const Colonize::Font* tinyFont = fontManager->getFont(FontType::Tiny);
+    const Colonize::Font* tinyFont = fontManager->getFont(FontType::BookTiny);
     if (!tinyFont) {
         tinyFont = regularFont;
     }
@@ -1103,7 +1103,7 @@ void MapViewportWidget::renderUnits(SDL_Renderer* renderer, AssetManager& assetM
 
     const Colonize::Font* tinyFont = nullptr;
     if (fontManager && fontManager->isReady()) {
-        tinyFont = fontManager->getFont(FontType::Tiny);
+        tinyFont = fontManager->getFont(FontType::BookTiny);
         if (!tinyFont) {
             tinyFont = fontManager->getNormalFont();
         }

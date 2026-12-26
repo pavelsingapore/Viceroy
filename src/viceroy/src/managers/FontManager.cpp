@@ -1,4 +1,5 @@
 #include "FontManager.h"
+#include "rendering/SmoothText.h"
 #include <fstream>
 
 namespace Viceroy {
@@ -22,6 +23,8 @@ std::string FontManager::getFontFilename(FontType type) {
         case FontType::Tiny:      return "FONTTINY.FF";
         case FontType::King:      return "FONTKING.FF";
         case FontType::NoPalette: return "FONT-NP.FF";
+        case FontType::BookTiny: return "FONTTINY.FF";
+        case FontType::Book:   return "FONTINTR.FF";
         default:                  return "";
     }
 }
@@ -61,10 +64,14 @@ bool FontManager::loadFont(const std::string& filename) {
         
         // Store in the appropriate slot based on filename
         if (filename == getFontFilename(FontType::Normal)) {
+            _bookFont = std::make_unique<Colonize::Font>(*font);
+            SmoothText::useBookFace(*_bookFont);
             _normalFont = std::move(font);
         } else if (filename == getFontFilename(FontType::Small)) {
             _smallFont = std::move(font);
         } else if (filename == getFontFilename(FontType::Tiny)) {
+            _bookTinyFont = std::make_unique<Colonize::Font>(*font);
+            SmoothText::useBookFace(*_bookTinyFont);
             _tinyFont = std::move(font);
         } else if (filename == getFontFilename(FontType::King)) {
             _kingFont = std::move(font);
@@ -88,6 +95,8 @@ const Colonize::Font* FontManager::getFont(FontType type) const {
         case FontType::Tiny:      return _tinyFont.get();
         case FontType::King:      return _kingFont.get();
         case FontType::NoPalette: return _noPaletteFont.get();
+        case FontType::BookTiny: return _bookTinyFont.get();
+        case FontType::Book:   return _bookFont.get();
         default:                  return nullptr;
     }
 }

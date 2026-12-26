@@ -17,7 +17,9 @@ enum class FontType {
     Small,      // FONTSMAL.FF - Small text, UI elements
     Tiny,       // FONTTINY.FF - Very small text
     King,       // FONTKING.FF - King's audience text
-    NoPalette   // FONT-NP.FF - Font without embedded palette (woodcuts)
+    NoPalette,  // FONT-NP.FF - Font without embedded palette (woodcuts)
+    Book,       // FONTINTR.FF in the book face of SmoothText: colony names on the map, tutorial
+    BookTiny    // FONTTINY.FF in the book face of SmoothText: numbers and order letters on the map
 };
 
 /**
@@ -117,6 +119,8 @@ private:
     std::unique_ptr<Colonize::Font> _tinyFont;
     std::unique_ptr<Colonize::Font> _kingFont;
     std::unique_ptr<Colonize::Font> _noPaletteFont;
+    std::unique_ptr<Colonize::Font> _bookTinyFont;
+    std::unique_ptr<Colonize::Font> _bookFont;
     
     // Additional fonts loaded by filename
     std::unordered_map<std::string, std::unique_ptr<Colonize::Font>> _customFonts;

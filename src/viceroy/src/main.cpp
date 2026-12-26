@@ -134,7 +134,7 @@ int main(int argc, char** argv) {
             }
         }
     }
-    // Outline font for smooth text; without it the original pixel fonts are drawn
+    // Outline fonts for smooth text, one of them for the map and the tutorial; without the main one the original pixel fonts are drawn
     {
         namespace fs = std::filesystem;
         std::vector<fs::path> candidates;
@@ -151,6 +151,7 @@ int main(int argc, char** argv) {
         candidates.push_back("fonts");
         for (const auto& candidate : candidates) {
             if (Viceroy::SmoothText::loadFont((candidate / "AlegreyaSans-Bold.ttf").string())) {
+                Viceroy::SmoothText::loadBookFont((candidate / "Caudex-Bold.ttf").string());
                 break;
             }
         }

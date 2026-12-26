@@ -218,6 +218,9 @@ public:
     std::optional<int> getY() const { return _y; }
     void setY(std::optional<int> y) { _y = y; }
     bool useSmallFont() const { return _smallFont; }
+    /** Write the dialog in the old-style book face, like the names on the map. */
+    void useBookFont(bool value) { _bookFont = value; }
+    bool useBookFont() const { return _bookFont; }
     void useSmallFont(bool value);
     bool isCheckbox() const { return _isCheckbox; }
     bool isCompactInputLayout() const { return _compactInputLayout; }
@@ -349,6 +352,7 @@ private:
     std::optional<int> _x;
     std::optional<int> _y;
     bool _smallFont = false;
+    bool _bookFont = false;
     bool _isCheckbox = false;
     bool _compactInputLayout = false;
     bool _compactOptionSpacing = false;

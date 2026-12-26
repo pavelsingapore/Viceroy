@@ -23,6 +23,12 @@ namespace SmoothText {
 /** Load the outline font. Without one, the game keeps the pixel fonts. */
 bool loadFont(const std::string& path);
 
+/** Load a second, old-style face for the map and the tutorial. Without one, they use the main font. */
+bool loadBookFont(const std::string& path);
+
+/** Draw everything written in this pixel font with the book face. The font must stay in place. */
+void useBookFace(const Colonize::Font& font);
+
 /** Follows the High-Resolution Art option. */
 void setEnabled(bool enabled);
 

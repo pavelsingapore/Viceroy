@@ -1730,6 +1730,7 @@ std::unique_ptr<Dialog> Screen::createTutorialDialog(
     if (!dlg) {
         return nullptr;
     }
+    dlg->useBookFont(true);
     state.setTutorialShown(tutorialId, true);
 
     std::vector<std::pair<std::string, std::string>> sorted(
