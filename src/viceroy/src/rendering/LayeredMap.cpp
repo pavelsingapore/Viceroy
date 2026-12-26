@@ -1248,7 +1248,7 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
                     const uint8_t* texel = art.road.at(floorMod(firstTileX * tp + x, art.textureSize),
                                                        floorMod(firstTileY * tp + y, art.textureSize));
                     road = scale({static_cast<float>(texel[0]), static_cast<float>(texel[1]), static_cast<float>(texel[2])},
-                                 1.0f - 0.28f * smoothStep(distance, -0.030f, 0.0f));
+                                 1.0f - 0.12f * smoothStep(distance, -0.035f, -0.010f) - 0.38f * smoothStep(distance, -0.014f, -0.004f));
                 }
                 out[0] = toByte(static_cast<float>(out[0]) * (1.0f - alpha) + road.r * alpha);
                 out[1] = toByte(static_cast<float>(out[1]) * (1.0f - alpha) + road.g * alpha);
