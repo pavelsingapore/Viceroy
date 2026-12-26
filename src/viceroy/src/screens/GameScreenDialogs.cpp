@@ -3,6 +3,7 @@
 #include "screens/DeclarationSignatureScreen.h"
 #include "screens/EditTradeRouteScreen.h"
 #include "screens/KingAudienceScreen.h"
+#include "screens/MainMenuScreen.h"
 #include "screens/OpeningCinematicScreen.h"
 #include "managers/SoundManager.h"
 #include "UnitActionSystem.h"
@@ -2123,7 +2124,11 @@ void GameScreen::onExitToDosDialogActivated(Dialog& dialog, int optionIndex) {
     logDialogActivation(dialog.getName().c_str(), optionIndex);
     closeActiveDialog();
     if (optionIndex == 0) {
-        _shouldExitApp = true;
+        if (getScreenManager()) {
+            getScreenManager()->setRootScreen(std::make_unique<MainMenuScreen>());
+        } else {
+            _shouldExitApp = true;
+        }
     }
 }
 

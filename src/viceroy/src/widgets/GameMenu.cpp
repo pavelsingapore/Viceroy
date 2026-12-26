@@ -204,9 +204,10 @@ void GameMenu::initialize(const Colonize::TextFile& menuText) {
         _sections.push_back(std::move(section));
     }
 
-    // PEDIA sits above the side panel, so sections added by overlays go before it.
-    std::stable_partition(_sections.begin(), _sections.end(),
-                          [](const MenuSection& section) { return section.name != "PEDIA"; });
+    // PEDIA sits above the side panel, so menu-bar buttons added by overlays go just before it.
+    const auto pedia = std::find_if(_sections.begin(), _sections.end(),
+                                    [](const MenuSection& section) { return section.name == "PEDIA"; });
+    std::stable_partition(pedia, _sections.end(), [](const MenuSection& section) { return section.isButton(); });
 }
 
 bool GameMenu::setItemEnabled(std::string_view itemId, bool enabled) {

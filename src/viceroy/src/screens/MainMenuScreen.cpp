@@ -349,6 +349,9 @@ ScreenResult MainMenuScreen::handleMainMenuSelection(int option) {
         const auto& options = _mainDialog->getOptions();
         if (option >= 0 && option < static_cast<int>(options.size())) {
             const auto& opt = options[static_cast<size_t>(option)];
+            if (opt.id == "exit_game") {
+                return ScreenResult::Exit;
+            }
             if (!opt.dialog.empty()) {
                 openOptionsDialog(opt.dialog);
                 return ScreenResult::Continue;

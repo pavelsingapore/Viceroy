@@ -11,6 +11,14 @@
 @options
 @before=View Hall of Fame
 Viceroy ~Options @id=viceroy_options @dialog=VICEROYOPTIONS
+@append
+~Exit Game @id=exit_game
+
+@DOS
+@INHERIT
+@lines
+@replace=0
+Exit to the main menu? Anything since your last save will be lost.
 
 @VICEROYOPTIONS
 @width=260

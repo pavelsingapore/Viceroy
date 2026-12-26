@@ -7,6 +7,8 @@
 @INHERIT
 @after=Sound Options
   ~Viceroy Options @id=viceroy_options @dialog=VICEROYOPTIONS
+@replace=Exit to DOS
+  Exit to Menu
 
 @EUROPE
 ~EUROPE

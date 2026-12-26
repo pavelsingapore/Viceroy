@@ -710,7 +710,7 @@ void test_builtin_extensions_viceroy_options() {
   assert(gameItems[3].id == "viceroy_options");
   assert(gameItems[3].dialogName == "VICEROYOPTIONS");
   assert(gameItems[3].enabled);
-  assert(gameItems[9].label == "Exit to DOS");
+  assert(gameItems[9].label == "Exit to Menu");
   assert(gameItems[9].action == Viceroy::ActionId::OpenExitToDosDialog);
 
   // Verify @BEGINMENU overlay inserts Viceroy Options directly above View Hall
@@ -719,7 +719,8 @@ void test_builtin_extensions_viceroy_options() {
   dm.loadFromTextFile(gd.getGameText());
   auto beginMenuDlg = dm.createDialog("BEGINMENU");
   assert(beginMenuDlg != nullptr);
-  assert(beginMenuDlg->getOptions().size() == 6);
+  assert(beginMenuDlg->getOptions().size() == 7);
+  assert(beginMenuDlg->getOptions()[6].id == "exit_game");
   assert(beginMenuDlg->getOptions()[4].id == "viceroy_options");
   assert(beginMenuDlg->getOptions()[4].dialog == "VICEROYOPTIONS");
   assert(beginMenuDlg->findOptionIndexById("viceroy_options") == 4);

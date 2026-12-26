@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Added a one-click **EUROPE** entry in the menu bar, just before Colonizopedia (`@EUROPE` in `extensions/MENU.TXT.EXT`; any section whose only item is `@id=menubar_button` acts as a button).
 
 ### Changed
+- **Exit to DOS** in the GAME menu (and `Esc`) is now **Exit to Menu** and returns to the title screen, whose menu has a new **Exit Game** entry.
 - `Windowed Adviser/Colony Screens` is now on by default. The first launch with an older `viceroy.cfg` turns it on, and moves an explicit `ui_scale` to `subscreen_scale` with the map back on `Auto`.
 - **Viceroy Options** is now a short dialog with the everyday settings; the five settings categories moved under **Advanced...** (`@VICEROY_ADVANCED`).
 - The map pans in step with units instead of snapping to whole source pixels.
