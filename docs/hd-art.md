@@ -6,7 +6,7 @@ Never commit original game art, or art redrawn from it, to this repository.
 
 ## Turning it on
 
-The option is **High-Resolution Art & Map** (`hd_art`, on by default) under **Viceroy Options -> Advanced -> Display & Scaling**. When it is off, the game draws the original map and art.
+The option is **High-Resolution Art & Map** (`hd_art`, on by default) under **Viceroy Options -> Advanced -> Display & Scaling**. When it is off, the game draws the original map, art and pixel fonts.
 
 The game uses the first `hd` folder that exists:
 
@@ -17,6 +17,12 @@ The game uses the first `hd` folder that exists:
 5. `./hd`
 
 Without any `hd` folder, the layered map is still used, painted from the original terrain sprites.
+
+## Text
+
+With the option on, text is drawn from the outline font `fonts/Caudex-Bold.ttf` (SIL Open Font License, see `fonts/Caudex-OFL.txt`) instead of the enlarged pixel fonts. The game looks for the `fonts` folder beside the program, one folder up, in `../share/Viceroy/fonts`, and in the current folder. Without the file, the pixel fonts are used.
+
+The original `.FF` fonts still decide the layout. `SmoothText` fits each string to the width it has in the pixel font, on the same baseline, so menus, buttons and line breaks stay the same.
 
 ## Files
 

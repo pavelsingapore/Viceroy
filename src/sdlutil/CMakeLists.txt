@@ -13,6 +13,7 @@ find_package(SDL2 REQUIRED)
 add_library(sdlutil STATIC
     src/RenderedTextTexture.cpp
     src/ImageUtils.cpp
+    src/OutlineFont.cpp
     src/TextureUtils.cpp
 )
 

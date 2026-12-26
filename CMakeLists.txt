@@ -56,6 +56,14 @@ add_custom_target(copy_extensions ALL
     COMMENT "Copying built-in extensions files"
 )
 
+# Copy the bundled outline font alongside the build output
+add_custom_target(copy_fonts ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${PROJECT_SOURCE_DIR}/fonts
+        ${PROJECT_BINARY_DIR}/fonts
+    COMMENT "Copying bundled fonts"
+)
+
 # Define output directories for all targets
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
@@ -92,11 +100,13 @@ if(APPLE AND VICEROY_MACOS_BUNDLE AND BUILD_VICEROY)
         DESTINATION Viceroy.app/Contents/Resources/extensions
         FILES_MATCHING PATTERN "*.EXT"
     )
+    install(DIRECTORY fonts/ DESTINATION Viceroy.app/Contents/Resources/fonts)
 else()
     install(DIRECTORY extensions/
         DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/extensions
         FILES_MATCHING PATTERN "*.EXT"
     )
+    install(DIRECTORY fonts/ DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/fonts)
 endif()
 if(APPLE AND VICEROY_MACOS_BUNDLE AND BUILD_VICEROY)
     set(VICEROY_INSTALL_DOC_DIR "Viceroy.app/Contents/Resources")

@@ -1,5 +1,6 @@
 #include "DialogRenderer.h"
 #include "rendering/HdArt.h"
+#include "rendering/SmoothText.h"
 #include "AssetManager.h"
 #include "EntityRenderer.h"
 #include "RenderedTextTexture.h"
@@ -46,6 +47,7 @@ void DialogRenderer::clearCharCache() {
     }
   }
   _charCache.clear();
+  _smoothTextCache.clear();
 }
 
 void DialogRenderer::setPalette(std::shared_ptr<Colonize::Palette> palette) {
@@ -1096,6 +1098,10 @@ void DialogRenderer::renderText(const std::string &text, int x, int y,
     startX = x - scaledTextWidth;
   }
 
+  if (renderSmoothText(text, startX, y, font, color, hotkeyColor)) {
+    return;
+  }
+
   int currentX = startX;
   int fontHeight = font.getMaxHeight();
   int scaledFontHeight = scaleY(fontHeight);
@@ -1139,6 +1145,72 @@ void DialogRenderer::renderText(const std::string &text, int x, int y,
 
     highlightNext = false;
   }
+}
+
+bool DialogRenderer::renderSmoothText(const std::string &text, int x, int y,
+                                      const Colonize::Font &font,
+                                      SDL_Color color,
+                                      const SDL_Color *hotkeyColor) {
+  if (!SmoothText::isActive()) {
+    return false;
+  }
+
+  std::string key;
+  const auto addToKey = [&key](const auto &value) {
+    key.append(reinterpret_cast<const char *>(&value), sizeof(value));
+  };
+  const Colonize::Font *fontPtr = &font;
+  const SDL_Color highlight = getFontHighlightColor(color);
+  const SDL_Color shadow = getFontShadowColor(color);
+  const SDL_Color hotkey = hotkeyColor ? *hotkeyColor : SDL_Color{0, 0, 0, 0};
+  addToKey(fontPtr);
+  addToKey(_scaleX);
+  addToKey(_scaleY);
+  for (const SDL_Color &c : {color, highlight, shadow, hotkey, _colors.hotkeyHighlight}) {
+    addToKey(c);
+  }
+  key += text;
+
+  auto it = _smoothTextCache.find(key);
+  if (it == _smoothTextCache.end()) {
+    std::string plain;
+    std::vector<bool> hotkeys;
+    bool highlightNext = false;
+    for (size_t i = 0; i < text.size(); ++i) {
+      if (text[i] == '~' && i + 1 < text.size()) {
+        highlightNext = true;
+        continue;
+      }
+      plain += text[i];
+      hotkeys.push_back(highlightNext && hotkeyColor);
+      highlightNext = false;
+    }
+    const auto rendered = SmoothText::render(
+        font, plain, SmoothText::Colors{color, highlight, shadow}, _scaleX,
+        _scaleY, hotkeys,
+        SmoothText::Colors{hotkey, _colors.hotkeyHighlight, shadow});
+    CachedTextEntry entry;
+    if (rendered) {
+      entry.texture = HdArt::createTexture(_renderer, rendered->image);
+      entry.width = rendered->width;
+      entry.height = rendered->height;
+      entry.drawRect = SDL_Rect{rendered->offsetX, rendered->offsetY,
+                                rendered->image.width, rendered->image.height};
+    }
+    if (_smoothTextCache.size() >= 512) {
+      _smoothTextCache.clear();
+    }
+    it = _smoothTextCache.emplace(std::move(key), std::move(entry)).first;
+  }
+
+  const CachedTextEntry &entry = it->second;
+  if (!entry.texture) {
+    return false;
+  }
+  const SDL_Rect target{x + entry.drawRect.x, y + entry.drawRect.y,
+                        entry.drawRect.w, entry.drawRect.h};
+  HdArt::renderCopy(_renderer, entry.texture, nullptr, &target);
+  return true;
 }
 
 SDL_Color DialogRenderer::getFontHighlightColor(SDL_Color color) const {

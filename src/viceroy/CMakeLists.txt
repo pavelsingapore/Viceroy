@@ -45,6 +45,7 @@ add_library(viceroy_lib STATIC
     src/managers/FontManager.cpp
     src/widgets/GameMenu.cpp
     src/widgets/GoodsBar.cpp
+    src/rendering/SmoothText.cpp
     src/widgets/MapViewportWidget.cpp
     src/widgets/MapCameraController.cpp
     src/widgets/RoadRenderer.cpp
@@ -181,7 +182,7 @@ add_executable(viceroy
     src/AssetSetupPrompt.cpp
 )
 
-add_dependencies(viceroy viceroy_version copy_extensions)
+add_dependencies(viceroy viceroy_version copy_extensions copy_fonts)
 
 target_link_libraries(viceroy PRIVATE
     viceroy_lib

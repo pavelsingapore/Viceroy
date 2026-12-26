@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include <SDL2/SDL.h>
+#include "rendering/SmoothText.h"
 #include "AssetSetupPrompt.h"
 #include "Screen.h"
 #include "screens/MainMenuScreen.h"
@@ -132,6 +133,28 @@ int main(int argc, char** argv) {
                 break;
             }
         }
+    }
+    // Outline font for smooth text; without it the original pixel fonts are drawn
+    {
+        namespace fs = std::filesystem;
+        std::vector<fs::path> candidates;
+        if (argc > 0 && argv && argv[0]) {
+            std::error_code ec;
+            const fs::path exeDir = fs::weakly_canonical(fs::path(argv[0]), ec).parent_path();
+            if (!exeDir.empty()) {
+                candidates.push_back(exeDir / "fonts");
+                candidates.push_back(exeDir / ".." / "fonts");
+                candidates.push_back(exeDir / ".." / "Resources" / "fonts");
+                candidates.push_back(exeDir / ".." / "share" / "Viceroy" / "fonts");
+            }
+        }
+        candidates.push_back("fonts");
+        for (const auto& candidate : candidates) {
+            if (Viceroy::SmoothText::loadFont((candidate / "Caudex-Bold.ttf").string())) {
+                break;
+            }
+        }
+        Viceroy::SmoothText::setEnabled(clientConfig.isHdArtEnabled());
     }
     extOptions.userOverlayDirs = std::move(userExtDirs);
 

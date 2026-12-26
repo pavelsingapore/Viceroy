@@ -14,8 +14,9 @@ namespace Viceroy {
  */
 struct CachedTextEntry {
     SDL_Texture* texture = nullptr;
-    int width = 0;
+    int width = 0;  // Size of the text for layout
     int height = 0;
+    SDL_Rect drawRect{0, 0, 0, 0}; // Where the texture goes, relative to the text (smooth text reaches past its size)
     
     ~CachedTextEntry() {
         if (texture) {
@@ -28,7 +29,7 @@ struct CachedTextEntry {
     CachedTextEntry(const CachedTextEntry&) = delete;
     CachedTextEntry& operator=(const CachedTextEntry&) = delete;
     CachedTextEntry(CachedTextEntry&& other) noexcept
-        : texture(other.texture), width(other.width), height(other.height) {
+        : texture(other.texture), width(other.width), height(other.height), drawRect(other.drawRect) {
         other.texture = nullptr;
     }
     CachedTextEntry& operator=(CachedTextEntry&& other) noexcept {
@@ -37,6 +38,7 @@ struct CachedTextEntry {
             texture = other.texture;
             width = other.width;
             height = other.height;
+            drawRect = other.drawRect;
             other.texture = nullptr;
         }
         return *this;

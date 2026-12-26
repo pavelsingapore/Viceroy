@@ -1,5 +1,6 @@
 #include "SidePanelWidget.h"
 #include "rendering/HdArt.h"
+#include "rendering/SmoothText.h"
 #include "Screen.h"
 #include "MapViewportWidget.h"
 #include "RenderedTextTexture.h"
@@ -1204,48 +1205,45 @@ void SidePanelWidget::drawPanelText(SDL_Renderer* renderer, const Colonize::Font
 
     const std::string cacheKey = text + "_" + std::to_string(color.r) + "_" + std::to_string(color.g) + "_" +
                                  std::to_string(color.b) + "_" + std::to_string(layout.scaleX) + "_" +
-                                 std::to_string(layout.scaleY) + (flatColor ? "_flat" : "_shad");
+                                 std::to_string(layout.scaleY) + (flatColor ? "_flat" : "_shad") +
+                                 (SmoothText::isActive() ? "_smooth" : "");
 
-    SDL_Texture* texture = nullptr;
     auto it = _textTextureCache.find(cacheKey);
-    int texW = 0;
-    int texH = 0;
+    if (it == _textTextureCache.end()) {
+        const SDL_Color highlight = flatColor ? color : _screen.getColor(PaletteIndex::BrownHighlight);
+        const SDL_Color shadow = flatColor ? color : _screen.getColor(PaletteIndex::Black);
 
-    if (it != _textTextureCache.end()) {
-        texture = it->second.texture;
-        texW = it->second.width;
-        texH = it->second.height;
-    } else {
-        Colonize::TextRenderOptions opts;
-        opts.textColor = SDLUtil::toRGBA(color);
-        if (flatColor) {
-            opts.highlightColor = opts.textColor;
-            opts.shadowColor = opts.textColor;
+        CachedPanelText entry;
+        if (const auto smooth = SmoothText::render(
+                *font, text, SmoothText::Colors{color, highlight, shadow}, layout.scaleX, layout.scaleY)) {
+            entry.texture = HdArt::createTexture(renderer, smooth->image);
+            entry.drawRect = SDL_Rect{smooth->offsetX, smooth->offsetY, smooth->image.width, smooth->image.height};
         } else {
-            const SDL_Color brown = _screen.getColor(PaletteIndex::BrownHighlight);
-            const SDL_Color black = _screen.getColor(PaletteIndex::Black);
-            opts.highlightColor = SDLUtil::toRGBA(brown);
-            opts.shadowColor = SDLUtil::toRGBA(black);
+            Colonize::TextRenderOptions opts;
+            opts.textColor = SDLUtil::toRGBA(color);
+            opts.highlightColor = SDLUtil::toRGBA(highlight);
+            opts.shadowColor = SDLUtil::toRGBA(shadow);
+
+            Colonize::RenderedText rt = font->renderText(text, opts);
+            entry.drawRect = SDL_Rect{0, 0,
+                                      static_cast<int>(std::lround(rt.width * layout.scaleX)),
+                                      static_cast<int>(std::lround(rt.height * layout.scaleY))};
+            if (entry.drawRect.w <= 0 || entry.drawRect.h <= 0) return;
+            entry.texture = SDLUtil::createTextureFromRenderedText(renderer, rt);
+            if (entry.texture) SDL_SetTextureBlendMode(entry.texture, SDL_BLENDMODE_BLEND);
         }
-
-        Colonize::RenderedText rt = font->renderText(text, opts);
-        texW = static_cast<int>(std::lround(rt.width * layout.scaleX));
-        texH = static_cast<int>(std::lround(rt.height * layout.scaleY));
-        if (texW <= 0 || texH <= 0) return;
-
-        texture = SDLUtil::createTextureFromRenderedText(renderer, rt);
-        if (!texture) return;
-        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-        _textTextureCache[cacheKey] = {texture, texW, texH};
+        if (!entry.texture) return;
+        it = _textTextureCache.emplace(cacheKey, entry).first;
     }
 
+    const CachedPanelText& cached = it->second;
     const SDL_Rect dstRect{
-        layout.toScreenX(localX),
-        layout.toScreenY(localY),
-        texW,
-        texH
+        layout.toScreenX(localX) + cached.drawRect.x,
+        layout.toScreenY(localY) + cached.drawRect.y,
+        cached.drawRect.w,
+        cached.drawRect.h
     };
-    HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
+    HdArt::renderCopy(renderer, cached.texture, nullptr, &dstRect);
 }
 
 void SidePanelWidget::renderUnitCompositeIcon(SDL_Renderer* renderer, const CachedSpriteSheet& icons,

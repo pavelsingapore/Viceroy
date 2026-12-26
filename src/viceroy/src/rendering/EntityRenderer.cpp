@@ -1,5 +1,6 @@
 #include "EntityRenderer.h"
 #include "rendering/HdArt.h"
+#include "rendering/SmoothText.h"
 #include "FontManager.h"
 #include "colonize/GameData.h"
 #include "game/MovementSystem.h"
@@ -435,7 +436,11 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
     }
     const SDL_Color orderTextColor = getUnitOrderTextColor(unit, palette, gameData, humanNation);
     if (tinyFont && innerW >= 2 && innerH >= 3) {
-        const uint32_t glyphKey = (static_cast<uint8_t>(orderChar) << 24) |
+        // Smooth letters are kept at 4 pixels per original pixel and marked by the top bit.
+        const bool smoothGlyph = SmoothText::isActive();
+        const float glyphResolution = smoothGlyph ? 4.0f : 1.0f;
+        const uint32_t glyphKey = (smoothGlyph ? 0x80000000u : 0u) |
+                                  (static_cast<uint32_t>(orderChar & 0x7F) << 24) |
                                   (static_cast<uint32_t>(orderTextColor.r) << 16) |
                                   (static_cast<uint32_t>(orderTextColor.g) << 8) |
                                   static_cast<uint32_t>(orderTextColor.b);
@@ -448,7 +453,17 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
             opts.textColor = Colonize::RGBA{orderTextColor.r, orderTextColor.g, orderTextColor.b, 255};
             opts.highlightColor = Colonize::RGBA{0, 0, 0, 0};
             opts.shadowColor = Colonize::RGBA{0, 0, 0, 0};
-            Colonize::RenderedText rt = tinyFont->renderText(std::string(1, orderChar), opts);
+            Colonize::RenderedText rt;
+            if (const auto smooth = SmoothText::render(
+                    *tinyFont, std::string(1, orderChar), SmoothText::Colors{orderTextColor, {}, {}},
+                    glyphResolution, glyphResolution)) {
+                rt.width = smooth->image.width;
+                rt.height = smooth->image.height;
+                rt.pixels.resize(static_cast<size_t>(rt.width) * rt.height);
+                std::memcpy(rt.pixels.data(), smooth->image.pixels.data(), smooth->image.pixels.size());
+            } else {
+                rt = tinyFont->renderText(std::string(1, orderChar), opts);
+            }
             if (rt.width > 0 && rt.height > 0 && !rt.pixels.empty()) {
                 int minX = rt.width, maxX = -1, minY = rt.height, maxY = -1;
                 for (int y = 0; y < rt.height; ++y) {
@@ -477,6 +492,9 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
                         SDL_FreeSurface(glyphSurf);
                         if (glyphTex) {
                             SDL_SetTextureBlendMode(glyphTex, SDL_BLENDMODE_BLEND);
+#if SDL_VERSION_ATLEAST(2, 0, 12)
+                            if (smoothGlyph) SDL_SetTextureScaleMode(glyphTex, SDL_ScaleModeLinear);
+#endif
                             glyphCache[glyphKey] = glyphTex;
                         }
                     }
@@ -487,8 +505,8 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
         if (glyphTex) {
             int gw = 0, gh = 0;
             SDL_QueryTexture(glyphTex, nullptr, nullptr, &gw, &gh);
-            const int drawGW = std::max(1, static_cast<int>(std::lround(gw * zoomFactor * scaleX)));
-            const int drawGH = std::max(1, static_cast<int>(std::lround(gh * zoomFactor * scaleY)));
+            const int drawGW = std::max(1, static_cast<int>(std::lround(gw * zoomFactor * scaleX / glyphResolution)));
+            const int drawGH = std::max(1, static_cast<int>(std::lround(gh * zoomFactor * scaleY / glyphResolution)));
             const int glyphDstX = badgeScreenX + (badgeScreenW - drawGW) / 2;
             const int glyphDstY = badgeScreenY + (badgeScreenH - drawGH) / 2;
             SDL_Rect glyphDstRect{glyphDstX, glyphDstY, drawGW, drawGH};

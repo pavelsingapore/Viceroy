@@ -8,6 +8,7 @@
 #include "FontManager.h"
 #include "PaletteConstants.h"
 #include "RenderUtils.h"
+#include "rendering/TextCache.h"
 #include "rendering/UnitRenderer.h"
 #include "rendering/WindowFrameRenderer.h"
 #include "colonize/Font.h"
@@ -283,6 +284,11 @@ private:
     
     // Character texture cache: key is (char, fontPtr, colorRGBA)
     std::unordered_map<uint64_t, CharacterTexture> _charCache;
+
+    // Whole strings drawn with the outline font: key is (font, scale, colors, text)
+    std::unordered_map<std::string, CachedTextEntry> _smoothTextCache;
+    bool renderSmoothText(const std::string& text, int x, int y, const Colonize::Font& font,
+                          SDL_Color color, const SDL_Color* hotkeyColor);
 
     // Fallback wall-clock tracking for animated KING.SS/KING2.SS portraits
     // when rendered outside a screen calling Dialog::updatePortraitAnimation().

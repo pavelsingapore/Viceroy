@@ -1,0 +1,265 @@
+#include "rendering/SmoothText.h"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cmath>
+#include <memory>
+
+#include "OutlineFont.h"
+
+namespace Viceroy::SmoothText {
+
+namespace {
+
+constexpr uint8_t kPixelText = 0x0F;
+constexpr uint8_t kPixelHighlight = 0x07;
+constexpr uint8_t kPixelShadow = 0x08;
+
+// How far a string may be widened or narrowed before the space between letters changes instead.
+constexpr float kMaxWiden = 1.06f;
+constexpr float kMaxNarrow = 0.78f;
+
+std::unique_ptr<SDLUtil::OutlineFont> g_font;
+bool g_enabled = true;
+
+/** What the glyphs of a pixel font tell about its size and coloring. */
+struct PixelFontStyle {
+    int capTop = 0;
+    int baseline = 0;
+    bool capitalsOnly = false; // Lowercase letters look like capitals
+    uint8_t bodyPixel = kPixelText;
+    bool hasHighlight = false;
+    bool hasShadow = false;
+};
+
+PixelFontStyle inspect(const Colonize::Font& font) {
+    PixelFontStyle style;
+    std::array<int, 256> count{};
+    for (int c = '!'; c <= '~'; ++c) {
+        for (const uint8_t pixel : font.getCharacterPixels(static_cast<char>(c))) {
+            ++count[pixel];
+        }
+    }
+    for (const uint8_t pixel : {kPixelHighlight, kPixelShadow}) {
+        if (count[pixel] > count[style.bodyPixel]) {
+            style.bodyPixel = pixel;
+        }
+    }
+    style.hasHighlight = style.bodyPixel == kPixelText && count[kPixelHighlight] > 0;
+    style.hasShadow = style.bodyPixel != kPixelShadow && count[kPixelShadow] > 0;
+
+    // Capital height from an H. Its highlights and shadows may reach one row further down.
+    const auto& pixels = font.getCharacterPixels('H');
+    const int width = font.getCharPixelWidth('H');
+    int top = -1;
+    int bottom = -1;
+    for (size_t i = 0; width > 0 && i < pixels.size(); ++i) {
+        if (pixels[i] == style.bodyPixel) {
+            const int row = static_cast<int>(i) / width;
+            top = (top < 0) ? row : top;
+            bottom = row + 1;
+        }
+    }
+    style.capTop = std::max(0, top);
+    style.baseline = (bottom > style.capTop) ? bottom : std::max(1, static_cast<int>(font.getMaxHeight()) - 1);
+    style.capitalsOnly = font.getCharacterPixels('a') == font.getCharacterPixels('A') &&
+                         font.getCharacterPixels('g') == font.getCharacterPixels('G');
+    return style;
+}
+
+/** The pixel fonts hold a coin in place of the dollar sign: a ring with a dot. */
+SDLUtil::OutlineFont::Glyph makeCoin(float centerX, float capHeight) {
+    const float radius = std::max(1.5f, capHeight * 0.36f);
+    const float stroke = std::max(1.0f, capHeight * 0.13f);
+    const float centerY = -capHeight * 0.5f;
+    SDLUtil::OutlineFont::Glyph glyph;
+    glyph.left = static_cast<int>(std::floor(centerX - radius - 1.0f));
+    glyph.top = static_cast<int>(std::floor(centerY - radius - 1.0f));
+    glyph.width = static_cast<int>(std::ceil(centerX + radius + 1.0f)) - glyph.left;
+    glyph.height = static_cast<int>(std::ceil(centerY + radius + 1.0f)) - glyph.top;
+    glyph.coverage.resize(static_cast<size_t>(glyph.width) * static_cast<size_t>(glyph.height));
+    for (int y = 0; y < glyph.height; ++y) {
+        for (int x = 0; x < glyph.width; ++x) {
+            const float distance = std::hypot(glyph.left + x + 0.5f - centerX, glyph.top + y + 0.5f - centerY);
+            const float ring = std::abs(distance - (radius - stroke * 0.5f)) - stroke * 0.5f;
+            const float dot = distance - stroke * 0.6f;
+            glyph.coverage[static_cast<size_t>(y) * glyph.width + x] = static_cast<uint8_t>(
+                std::lround(255.0f * std::clamp(0.5f - std::min(ring, dot), 0.0f, 1.0f)));
+        }
+    }
+    return glyph;
+}
+
+void blend(uint8_t* pixel, SDL_Color color, uint8_t coverage) {
+    const float alpha = (coverage / 255.0f) * (color.a / 255.0f);
+    if (alpha <= 0.0f) {
+        return;
+    }
+    const float under = (pixel[3] / 255.0f) * (1.0f - alpha);
+    const float total = alpha + under;
+    const auto mix = [&](uint8_t below, uint8_t above) {
+        return static_cast<uint8_t>(std::lround((above * alpha + below * under) / total));
+    };
+    pixel[0] = mix(pixel[0], color.r);
+    pixel[1] = mix(pixel[1], color.g);
+    pixel[2] = mix(pixel[2], color.b);
+    pixel[3] = static_cast<uint8_t>(std::lround(255.0f * std::min(1.0f, total)));
+}
+
+SDL_Color mixColors(SDL_Color from, SDL_Color to, float share) {
+    const auto mix = [&](uint8_t a, uint8_t b) { return static_cast<uint8_t>(std::lround(a + (b - a) * share)); };
+    return SDL_Color{mix(from.r, to.r), mix(from.g, to.g), mix(from.b, to.b), from.a};
+}
+
+bool sameColor(SDL_Color a, SDL_Color b) {
+    return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+}
+
+} // namespace
+
+bool loadFont(const std::string& path) {
+    g_font = SDLUtil::OutlineFont::load(path);
+    return g_font != nullptr;
+}
+
+void setEnabled(bool enabled) {
+    g_enabled = enabled;
+}
+
+bool isActive() {
+    return g_enabled && g_font != nullptr;
+}
+
+std::optional<Rendered> render(const Colonize::Font& font, const std::string& text, const Colors& colors,
+                               float scaleX, float scaleY,
+                               const std::vector<bool>& hotkeys, const Colors& hotkeyColors) {
+    if (!isActive() || text.empty() || scaleX <= 0.0f || scaleY <= 0.0f ||
+        text.find('\n') != std::string::npos) {
+        return std::nullopt;
+    }
+
+    const PixelFontStyle style = inspect(font);
+    const int baseline = static_cast<int>(std::lround(style.baseline * scaleY));
+    const int capTop = std::min(baseline - 1, static_cast<int>(std::lround(style.capTop * scaleY)));
+    const float capHeight = static_cast<float>(baseline - capTop);
+    const float unitY = capHeight / static_cast<float>(g_font->capHeight());
+    float unitX = unitY * scaleX / scaleY;
+    const float coinAdvance = capHeight * 0.9f * scaleX / scaleY;
+
+    // Characters the pixel font does not have take no space and are not drawn.
+    struct Item {
+        int character;
+        SDL_Color body;
+        SDL_Color highlight;
+        SDL_Color shadow;
+    };
+    std::vector<Item> items;
+    int pixelWidth = 0;
+    for (size_t i = 0; i < text.size(); ++i) {
+        const char c = static_cast<char>(text[i] & 0x7F);
+        const int width = (c == ' ') ? font.measureTextWidth(" ") : font.getCharWidth(c);
+        if (width <= 0) {
+            continue;
+        }
+        pixelWidth += width;
+        const Colors& own = (i < hotkeys.size() && hotkeys[i]) ? hotkeyColors : colors;
+        const SDL_Color body = style.bodyPixel == kPixelHighlight ? own.highlight
+                             : style.bodyPixel == kPixelShadow    ? own.shadow
+                                                                  : own.text;
+        const int character = style.capitalsOnly ? std::toupper(static_cast<unsigned char>(c)) : c;
+        items.push_back(Item{character, body.a ? body : own.text, own.highlight, own.shadow});
+    }
+    if (items.empty() || pixelWidth <= 0) {
+        return std::nullopt;
+    }
+
+    const auto advanceOf = [&](size_t i) {
+        if (items[i].character == '$') {
+            return coinAdvance;
+        }
+        const int next = (i + 1 < items.size() && items[i + 1].character != '$') ? items[i + 1].character : 0;
+        return static_cast<float>(g_font->advance(items[i].character, next)) * unitX;
+    };
+    float natural = 0.0f;
+    for (size_t i = 0; i < items.size(); ++i) {
+        natural += advanceOf(i);
+    }
+    const float target = static_cast<float>(pixelWidth) * scaleX;
+    const float stretch = natural > 0.0f ? std::clamp(target / natural, kMaxNarrow, kMaxWiden) : 1.0f;
+    const float tracking = (target - natural * stretch) / static_cast<float>(items.size());
+
+    const bool drawShadow = style.hasShadow;
+    const int shadowX = std::max(1, static_cast<int>(std::lround(scaleX * 0.5f)));
+    const int shadowY = std::max(1, static_cast<int>(std::lround(scaleY * 0.5f)));
+    const int padX = static_cast<int>(std::ceil(capHeight * 0.4f)) + shadowX;
+    const int padY = static_cast<int>(std::ceil(capHeight * 0.6f)) + shadowY;
+
+    Rendered out;
+    out.offsetX = -padX;
+    out.offsetY = capTop - padY;
+    out.width = static_cast<int>(target);
+    out.height = static_cast<int>(font.getMaxHeight() * scaleY);
+    out.capCenterY = static_cast<float>(capTop + baseline) * 0.5f;
+    out.image.width = static_cast<int>(std::ceil(target)) + padX * 2;
+    out.image.height = baseline - capTop + padY * 2;
+    out.image.pixels.assign(static_cast<size_t>(out.image.width) * static_cast<size_t>(out.image.height) * 4, 0);
+
+    struct Placed {
+        SDLUtil::OutlineFont::Glyph glyph;
+        int penX;
+        const Item* item;
+    };
+    std::vector<Placed> placed;
+    float pen = static_cast<float>(padX) + tracking * 0.5f;
+    for (size_t i = 0; i < items.size(); ++i) {
+        const float width = advanceOf(i) * stretch;
+        const int whole = static_cast<int>(std::floor(pen));
+        const float rest = pen - static_cast<float>(whole);
+        if (items[i].character == '$') {
+            placed.push_back(Placed{makeCoin(rest + width * 0.5f, capHeight), whole, &items[i]});
+        } else if (items[i].character != ' ') {
+            placed.push_back(Placed{g_font->rasterize(items[i].character, unitX * stretch, unitY, rest), whole, &items[i]});
+        }
+        pen += width + tracking;
+    }
+
+    const int baselineInImage = baseline - out.offsetY;
+    const auto paint = [&](const Placed& p, int dx, int dy, auto&& colorAt) {
+        for (int y = 0; y < p.glyph.height; ++y) {
+            const int row = baselineInImage + p.glyph.top + y + dy;
+            if (row < 0 || row >= out.image.height) {
+                continue;
+            }
+            for (int x = 0; x < p.glyph.width; ++x) {
+                const int column = p.penX + p.glyph.left + x + dx;
+                const uint8_t coverage = p.glyph.coverage[static_cast<size_t>(y) * p.glyph.width + x];
+                if (coverage && column >= 0 && column < out.image.width) {
+                    blend(out.image.at(column, row), colorAt(row), coverage);
+                }
+            }
+        }
+    };
+
+    if (drawShadow) {
+        for (const Placed& p : placed) {
+            if (!sameColor(p.item->shadow, p.item->body)) {
+                paint(p, shadowX, shadowY, [&](int) { return p.item->shadow; });
+            }
+        }
+    }
+    for (const Placed& p : placed) {
+        const bool shaded = style.hasHighlight && p.item->highlight.a > 0;
+        paint(p, 0, 0, [&](int row) {
+            if (!shaded) {
+                return p.item->body;
+            }
+            // The pixel fonts end their strokes in the highlight color; here it fades in towards the baseline.
+            const float depth = static_cast<float>(row - (capTop - out.offsetY)) / capHeight;
+            return mixColors(p.item->body, p.item->highlight, std::clamp((depth - 0.55f) / 0.45f, 0.0f, 1.0f) * 0.6f);
+        });
+    }
+    return out;
+}
+
+} // namespace Viceroy::SmoothText

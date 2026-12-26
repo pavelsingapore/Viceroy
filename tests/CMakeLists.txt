@@ -97,6 +97,31 @@ target_include_directories(colony_founding_tests
 add_test(NAME colony_founding_test COMMAND colony_founding_tests)
 set_tests_properties(colony_founding_test PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
 
+add_executable(smooth_text_tests
+    test_smooth_text.cpp
+)
+
+target_link_libraries(smooth_text_tests
+    PRIVATE
+        viceroy_lib
+)
+
+target_include_directories(smooth_text_tests
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/colonize/include
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/screens
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/widgets
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/rendering
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/managers
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/game
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/models
+        ${PROJECT_SOURCE_DIR}/src/sdlutil/include
+)
+
+add_test(NAME smooth_text_test COMMAND smooth_text_tests)
+set_tests_properties(smooth_text_test PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+
 add_executable(congress_tests
     test_congress_system.cpp
 )

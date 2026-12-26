@@ -1,5 +1,6 @@
 #include "MapViewportWidget.h"
 #include "rendering/HdArt.h"
+#include "rendering/SmoothText.h"
 #include "rendering/LayeredMap.h"
 #include "Screen.h"
 
@@ -907,6 +908,25 @@ void MapViewportWidget::renderColonyLabels(SDL_Renderer* renderer, FontManager* 
     const int endTileX = std::min<int>(gameState().getMapWidth(), static_cast<int>(std::ceil(scrollX + visibleTilesW)) + 1);
     const int endTileY = std::min<int>(gameState().getMapHeight(), static_cast<int>(std::ceil(scrollY + visibleTilesH)) + 1);
 
+    // Draw a label with the outline font; `place` turns its size into its top left corner.
+    const auto drawSmoothLabel = [&](const Colonize::Font& font, const std::string& text,
+                                     const SmoothText::Colors& colors, auto&& place) {
+        const auto rendered = SmoothText::render(font, text, colors, zScaleX, zScaleY);
+        if (!rendered) {
+            return false;
+        }
+        SDL_Texture* texture = HdArt::createTexture(renderer, rendered->image);
+        if (!texture) {
+            return false;
+        }
+        const SDL_Point corner = place(*rendered);
+        const SDL_Rect target{corner.x + rendered->offsetX, corner.y + rendered->offsetY,
+                              rendered->image.width, rendered->image.height};
+        SDL_RenderCopy(renderer, texture, nullptr, &target);
+        SDL_DestroyTexture(texture);
+        return true;
+    };
+
     for (const auto& col : gameState().getColonies()) {
         if (col.x < startTileX || col.x >= endTileX || col.y < startTileY || col.y >= endTileY) {
             continue;
@@ -941,7 +961,14 @@ void MapViewportWidget::renderColonyLabels(SDL_Renderer* renderer, FontManager* 
             popOptions.textColor = numColor;
             popOptions.highlightColor = Colonize::RGBA{0, 0, 0, 0}; // No highlights
             popOptions.shadowColor = Colonize::RGBA{0, 0, 0, 0};    // No shadows
-            Colonize::RenderedText renderedPop = tinyFont->renderText(popStr, popOptions);
+            const bool smoothPop = drawSmoothLabel(
+                *tinyFont, popStr, SmoothText::Colors{SDL_Color{numColor.r, numColor.g, numColor.b, 255}, {}, {}},
+                [&](const SmoothText::Rendered& r) {
+                    return SDL_Point{screenCenterX - r.width / 2,
+                                     screenCenterY - static_cast<int>(std::lround(r.capCenterY))};
+                });
+            Colonize::RenderedText renderedPop;
+            if (!smoothPop) renderedPop = tinyFont->renderText(popStr, popOptions);
             if (renderedPop.width > 0 && renderedPop.height > 0 && !renderedPop.pixels.empty()) {
                 int minX = renderedPop.width, maxX = -1;
                 int minY = renderedPop.height, maxY = -1;
@@ -995,7 +1022,16 @@ void MapViewportWidget::renderColonyLabels(SDL_Renderer* renderer, FontManager* 
                 }
                 nameOptions.highlightColor = Colonize::RGBA{0, 0, 0, 0}; // No highlights
                 nameOptions.shadowColor = Colonize::RGBA{0, 0, 0, 0};    // No internal glyph shadows
-                Colonize::RenderedText renderedName = regularFont->renderText(nameStr, nameOptions);
+                const auto& nameColor = nameOptions.textColor;
+                const bool smoothName = drawSmoothLabel(
+                    *regularFont, nameStr,
+                    SmoothText::Colors{SDL_Color{nameColor.r, nameColor.g, nameColor.b, 255}, {}, SDL_Color{0, 0, 0, 255}},
+                    [&](const SmoothText::Rendered&) {
+                        const int tileLeft = viewportRect.x + static_cast<int>(std::lround((col.x * 16 - srcX) * zScaleX));
+                        return SDL_Point{tileLeft + static_cast<int>(std::lround(2.0f * zScaleX)), screenBottomY};
+                    });
+                Colonize::RenderedText renderedName;
+                if (!smoothName) renderedName = regularFont->renderText(nameStr, nameOptions);
                 if (renderedName.width > 0 && renderedName.height > 0 && !renderedName.pixels.empty()) {
                     int minX = renderedName.width, maxX = -1;
                     for (int y = 0; y < renderedName.height; ++y) {

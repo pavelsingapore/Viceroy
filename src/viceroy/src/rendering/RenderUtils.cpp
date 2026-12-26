@@ -1,5 +1,6 @@
 #include "RenderUtils.h"
 #include "rendering/HdArt.h"
+#include "rendering/SmoothText.h"
 
 #include <algorithm>
 #include <cassert>
@@ -371,52 +372,55 @@ int drawText(SDL_Renderer* renderer,
             startX = x - cached->width;
         }
 
-        SDL_Rect dstRect = {startX, y, cached->width, cached->height};
+        SDL_Rect dstRect = {startX + cached->drawRect.x, y + cached->drawRect.y, cached->drawRect.w, cached->drawRect.h};
         HdArt::renderCopy(renderer, cached->texture, nullptr, &dstRect);
         return cached->height;
     }
 
-    Colonize::TextRenderOptions renderOptions;
-    renderOptions.textColor = SDLUtil::toRGBA(color);
-    renderOptions.highlightColor = SDLUtil::toRGBA(highlightColor);
-    renderOptions.shadowColor = SDLUtil::toRGBA(shadowColor);
+    CachedTextEntry entry;
+    if (const auto smooth = SmoothText::render(
+            *font, text, SmoothText::Colors{color, highlightColor, shadowColor}, scaleX, scaleY)) {
+        entry.texture = HdArt::createTexture(renderer, smooth->image);
+        entry.width = smooth->width;
+        entry.height = smooth->height;
+        entry.drawRect = SDL_Rect{smooth->offsetX, smooth->offsetY, smooth->image.width, smooth->image.height};
+    } else {
+        Colonize::TextRenderOptions renderOptions;
+        renderOptions.textColor = SDLUtil::toRGBA(color);
+        renderOptions.highlightColor = SDLUtil::toRGBA(highlightColor);
+        renderOptions.shadowColor = SDLUtil::toRGBA(shadowColor);
 
-    Colonize::RenderedText renderedText = font->renderText(text, renderOptions);
-    int scaledTextWidth = static_cast<int>(renderedText.width * scaleX);
-    int scaledTextHeight = static_cast<int>(renderedText.height * scaleY);
-
-    if (scaledTextWidth <= 0 || scaledTextHeight <= 0) {
+        Colonize::RenderedText renderedText = font->renderText(text, renderOptions);
+        entry.width = static_cast<int>(renderedText.width * scaleX);
+        entry.height = static_cast<int>(renderedText.height * scaleY);
+        entry.drawRect = SDL_Rect{0, 0, entry.width, entry.height};
+        if (entry.width <= 0 || entry.height <= 0) {
+            return 0;
+        }
+        entry.texture = SDLUtil::createTextureFromRenderedText(renderer, renderedText);
+        if (entry.texture) {
+            SDL_SetTextureBlendMode(entry.texture, SDL_BLENDMODE_BLEND);
+        }
+    }
+    if (!entry.texture) {
         return 0;
     }
-
-    SDL_Texture* texture = SDLUtil::createTextureFromRenderedText(renderer, renderedText);
-    if (!texture) {
-        return 0;
-    }
-
-    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
 
     int startX = x;
     if (align == TextAlign::Center) {
-        startX = x - scaledTextWidth / 2;
+        startX = x - entry.width / 2;
     } else if (align == TextAlign::Right) {
-        startX = x - scaledTextWidth;
+        startX = x - entry.width;
     }
 
-    SDL_Rect dstRect = {startX, y, scaledTextWidth, scaledTextHeight};
-    HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
+    SDL_Rect dstRect = {startX + entry.drawRect.x, y + entry.drawRect.y, entry.drawRect.w, entry.drawRect.h};
+    HdArt::renderCopy(renderer, entry.texture, nullptr, &dstRect);
 
+    const int height = entry.height;
     if (textCache) {
-        CachedTextEntry entry;
-        entry.texture = texture;
-        entry.width = scaledTextWidth;
-        entry.height = scaledTextHeight;
         textCache->store(text, color, fontType, scaleX, scaleY, std::move(entry), highlightColor, shadowColor);
-    } else {
-        SDL_DestroyTexture(texture);
     }
-
-    return scaledTextHeight;
+    return height;
 }
 
 int drawTextVirtual(SDL_Renderer* renderer,

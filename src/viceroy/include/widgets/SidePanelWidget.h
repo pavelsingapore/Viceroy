@@ -24,8 +24,7 @@ namespace Viceroy {
 
 struct CachedPanelText {
     SDL_Texture* texture = nullptr;
-    int width = 0;
-    int height = 0;
+    SDL_Rect drawRect{0, 0, 0, 0}; // Relative to the text position
 };
 
 class Screen;

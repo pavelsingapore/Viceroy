@@ -1,3 +1,4 @@
+#include "rendering/SmoothText.h"
 #include "Screen.h"
 #include "rendering/HdArt.h"
 #include "AssetManager.h"
@@ -1388,6 +1389,7 @@ void ScreenManager::applyDisplayConfig() {
         const bool linearFilter =
             _clientConfig->getScalingFilterMode() == ScalingFilterMode::Linear;
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, linearFilter ? "linear" : "nearest");
+        SmoothText::setEnabled(_clientConfig->isHdArtEnabled());
         if (_assetManager) {
             _assetManager->setHdArtEnabled(_clientConfig->isHdArtEnabled());
             _assetManager->setTextureScaleMode(linearFilter);
