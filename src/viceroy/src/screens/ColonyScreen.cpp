@@ -3052,12 +3052,12 @@ void ColonyScreen::render(SDL_Renderer *renderer) {
   Colony colonyModel(const_cast<Colonize::ColonyData &>(colony), *_gameState,
                      _gameData.get());
 
-  _topBarWidget.render(renderer, colony, scaleX, scaleY);
   _lotWidget.render(renderer, colony, colonyModel, scaleX, scaleY);
   _surroundingsWidget.render(renderer, colony, colonyModel, scaleX, scaleY);
   _middleSectionWidget.render(renderer, colony, colonyModel, scaleX, scaleY);
   _warehouseWidget.render(renderer, colony, scaleX, scaleY);
   renderDividers(renderer, scaleX, scaleY);
+  _topBarWidget.render(renderer, colony, scaleX, scaleY); // last: letters like g reach below the bar
 
   if (!_isDragging && !_activeDialog) {
     renderHoverHint(renderer, colony, scaleX, scaleY);
