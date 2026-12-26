@@ -72,7 +72,7 @@ struct DialogOption {
         if (controlType == Colonize::OptionControlType::Checkbox) {
             return true;
         }
-        return dialogDefaultCheckbox && !isInputField && !unitIcon.has_value();
+        return dialogDefaultCheckbox && !isInputField && !unitIcon.has_value() && dialog.empty();
     }
 
     std::string getSelectedChoice() const {

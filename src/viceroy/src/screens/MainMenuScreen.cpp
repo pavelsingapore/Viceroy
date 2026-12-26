@@ -427,7 +427,7 @@ void MainMenuScreen::openOptionsDialog(const std::string& dialogName,
     if (!dlg) {
         return;
     }
-    if (dialogName == "VICEROYOPTIONS") {
+    if (dialogName == "VICEROY_ADVANCED") {
         if (auto* gameplayOpt = dlg->findOptionById("menu_gameplay")) {
             gameplayOpt->enabled = false;
         }

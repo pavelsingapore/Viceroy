@@ -255,13 +255,22 @@ std::vector<GameMenu::SectionLayout> GameMenu::calculateLayouts() const {
     const int contentPadY = static_cast<int>(kDropContentPadY * scaleY);
     const int outerPadY = static_cast<int>(kDropOuterPadY * scaleY);
 
+    // One section sits above the side panel: a trailing menu-bar button if there is one, else PEDIA.
+    int rightAnchoredIndex = -1;
+    for (size_t i = 0; i < _sections.size(); ++i) {
+        if (_sections[i].isButton() ||
+            (_sections[i].name == "PEDIA" && rightAnchoredIndex < 0)) {
+            rightAnchoredIndex = static_cast<int>(i);
+        }
+    }
+
     int currentX = leftIndent;
     for (size_t i = 0; i < _sections.size(); ++i) {
         const auto& section = _sections[i];
         const int labelWidth = static_cast<int>(_screen.measureText(section.label, kMenuFont) * scaleX);
 
         SectionLayout layout;
-        if (section.name == "PEDIA") {
+        if (static_cast<int>(i) == rightAnchoredIndex) {
             const int anchoredX = sidePanelX + static_cast<int>(std::lround(pediaOffsetInPanel * scaleX));
             layout.labelX = std::min(std::max(currentX, anchoredX), std::max(currentX, screenW - labelWidth));
         } else {
@@ -308,7 +317,7 @@ std::vector<GameMenu::SectionLayout> GameMenu::calculateLayouts() const {
             };
         }
 
-        if (section.name != "PEDIA") {
+        if (static_cast<int>(i) != rightAnchoredIndex) {
             currentX = layout.labelX + labelWidth + sectionGap;
         }
         layouts.push_back(layout);
@@ -431,6 +440,18 @@ void GameMenu::openSection(int index) {
     _pressedItemIndex = -1;
 }
 
+int GameMenu::nextDropdownSection(int from, int step) const {
+    const int count = static_cast<int>(_sections.size());
+    int index = from;
+    for (int i = 0; i < count; ++i) {
+        index = (index + step + count) % count;
+        if (!_sections[index].isButton()) {
+            return index;
+        }
+    }
+    return from;
+}
+
 int GameMenu::findSectionAtPoint(int x, int y) const {
     const auto layouts = calculateLayouts();
     SDL_Point point{x, y};
@@ -501,6 +522,11 @@ MenuEventResult GameMenu::handleHotkey(char key) {
 
     for (size_t i = 0; i < _sections.size(); ++i) {
         if (std::find(_sections[i].hotkeys.begin(), _sections[i].hotkeys.end(), lowerKey) != _sections[i].hotkeys.end()) {
+            if (_sections[i].isButton()) {
+                result.consumed = true;
+                populateResultFromItem(result, _sections[i].items.front());
+                return result;
+            }
             openSection(static_cast<int>(i));
             result.consumed = true;
             return result;
@@ -520,6 +546,13 @@ MenuEventResult GameMenu::handleEvent(const SDL_Event& event) {
             result.consumed = true;
             return result;
         } 
+
+        if (sectionIndex >= 0 && _sections[sectionIndex].isButton()) {
+            close();
+            _pressedSectionIndex = sectionIndex;
+            result.consumed = true;
+            return result;
+        }
 
         if (sectionIndex >= 0) {
             _pressedSectionIndex = sectionIndex;
@@ -544,6 +577,17 @@ MenuEventResult GameMenu::handleEvent(const SDL_Event& event) {
     }
 
     if (event.type == SDL_MOUSEBUTTONUP && event.button.button == SDL_BUTTON_LEFT) {
+        if (_pressedSectionIndex >= 0 && _pressedSectionIndex < static_cast<int>(_sections.size()) &&
+            _sections[_pressedSectionIndex].isButton()) {
+            const int pressed = _pressedSectionIndex;
+            _pressedSectionIndex = -1;
+            result.consumed = true;
+            if (findSectionAtPoint(event.button.x, event.button.y) == pressed) {
+                populateResultFromItem(result, _sections[pressed].items.front());
+            }
+            return result;
+        }
+
         const int itemIndex = findItemAtPoint(event.button.x, event.button.y);
         if (_openSectionIndex >= 0 && itemIndex >= 0 && itemIndex == _pressedItemIndex) {
             const auto& item = _sections[_openSectionIndex].items[itemIndex];
@@ -560,7 +604,7 @@ MenuEventResult GameMenu::handleEvent(const SDL_Event& event) {
     if (event.type == SDL_MOUSEMOTION && isOpen()) {
         const int sectionIndex = findSectionAtPoint(event.motion.x, event.motion.y);
         if (sectionIndex >= 0) {
-            if (sectionIndex != _openSectionIndex) {
+            if (sectionIndex != _openSectionIndex && !_sections[sectionIndex].isButton()) {
                 openSection(sectionIndex);
             }
             result.consumed = true;
@@ -607,11 +651,11 @@ MenuEventResult GameMenu::handleEvent(const SDL_Event& event) {
             break;
         case SDLK_LEFT:
         case SDLK_KP_4:
-            openSection((_openSectionIndex - 1 + static_cast<int>(_sections.size())) % static_cast<int>(_sections.size()));
+            openSection(nextDropdownSection(_openSectionIndex, -1));
             break;
         case SDLK_RIGHT:
         case SDLK_KP_6:
-            openSection((_openSectionIndex + 1) % static_cast<int>(_sections.size()));
+            openSection(nextDropdownSection(_openSectionIndex, 1));
             break;
         case SDLK_UP:
         case SDLK_KP_8:

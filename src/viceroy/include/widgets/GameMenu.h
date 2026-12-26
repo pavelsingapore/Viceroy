@@ -35,6 +35,9 @@ struct MenuSection {
     Colonize::FormattedText formattedLabel;
     std::vector<char> hotkeys;
     std::vector<MenuItem> items;
+
+    // A section whose only item is `@id=menubar_button` runs that item on click instead of dropping down.
+    bool isButton() const { return items.size() == 1 && items.front().id == "menubar_button"; }
 };
 
 struct MenuEventResult {
@@ -70,6 +73,7 @@ private:
     };
 
     void openSection(int index);
+    int nextDropdownSection(int from, int step) const;
     int findSectionAtPoint(int x, int y) const;
     int findItemAtPoint(int x, int y) const;
     MenuEventResult handleHotkey(char key);

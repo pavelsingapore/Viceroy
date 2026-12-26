@@ -8,6 +8,10 @@
 @after=Sound Options
   ~Viceroy Options @id=viceroy_options @dialog=VICEROYOPTIONS
 
+@EUROPE
+~EUROPE
+  European Status @id=menubar_button @action=OpenEuropeScreen
+
 @CUP
 @INHERIT
 @append

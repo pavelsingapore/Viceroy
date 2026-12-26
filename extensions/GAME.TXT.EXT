@@ -13,8 +13,21 @@
 Viceroy ~Options @id=viceroy_options @dialog=VICEROYOPTIONS
 
 @VICEROYOPTIONS
-@width=230
+@width=260
+@checkbox
 Set Viceroy Options
+@options
+~Fullscreen @id=fullscreen
+@choices=Same as map|1x|2x|3x|4x
+City & Europe ~Window Size @id=subscreen_scale @type=dropdown
+Unit ~Animation Speed @id=animation_speed @type=dropdown @choices=Classic|Fast|Instant
+~Music Volume @id=music_volume @type=dropdown @choices=0%|25%|50%|75%|100%
+~Sound Effects Volume @id=sfx_volume @type=dropdown @choices=0%|25%|50%|75%|100%
+A~dvanced... @id=menu_advanced @type=default @dialog=VICEROY_ADVANCED
+
+@VICEROY_ADVANCED
+@width=230
+Advanced Options
 @options
 ~Display & Scaling... @id=menu_display @dialog=VICEROY_DISPLAY
 ~Controls & Camera... @id=menu_controls @dialog=VICEROY_CONTROLS
@@ -35,7 +48,8 @@ Pixel ~Aspect @id=pixel_aspect @type=dropdown
 Scaling F~ilter @id=scaling_filter @type=dropdown @choices=Nearest|Linear
 ~VSync @id=vsync
 ~Windowed Adviser/Colony Screens @id=windowed_subscreens
-W~indow Scale @id=subscreen_scale @type=dropdown @choices=Same as map|1x|2x|3x|4x
+@choices=Same as map|1x|2x|3x|4x
+Window S~cale @id=subscreen_scale @type=dropdown
 
 @VICEROY_CONTROLS
 @width=260
