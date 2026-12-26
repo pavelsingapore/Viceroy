@@ -61,3 +61,5 @@ The original `.FF` fonts still decide the line height, the colors and the greate
 - Units, villages, colonies and labels are drawn over the map each frame.
 
 `layered_map_tests` checks that each tile shows its own terrain, that hidden tiles stay hidden, that chunks join without a seam, and that replaced images keep their original size.
+
+The opening, the victory celebration and the signature consist of hundreds of small frames (`OPEN*`, `CLOS-*`, `DEC-*`, `MPS*`). Frames without a file are enlarged smoothly by `HdArt::smoothOriginal`, and so are pictures (`*.PIK`) without a file. All other sprites without a file stay as they are.
