@@ -128,6 +128,11 @@ std::shared_ptr<const CachedTexture> AssetManager::loadPicture(const std::string
     }
 }
 
+// Ships float, so they cast no shadow on the ground.
+static bool isShipIcon(size_t index) {
+    return (index >= 5 && index <= 7) || index == 14 || index == 15 || index == 127;
+}
+
 std::shared_ptr<const CachedSpriteSheet> AssetManager::loadSpriteSheet(const std::string& filename) {
     // Check if already loaded
     auto it = _spriteSheets.find(filename);
@@ -198,6 +203,7 @@ std::shared_ptr<const CachedSpriteSheet> AssetManager::loadSpriteSheet(const std
             if (texture) {
                 if (const auto hd = HdArt::loadSprite(getHdArtPath(), filename, i)) {
                     HdArt::attach(_renderer, texture, *hd);
+                    if (filename == "ICONS.SS" && !isShipIcon(i)) HdArt::attachShadow(_renderer, texture, *hd);
                 }
             }
             cached->sprites.push_back(std::move(spriteTexture));

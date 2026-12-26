@@ -354,10 +354,12 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
     const int unitDstH = static_cast<int>(std::lround(spriteH * zoomFactor * scaleY));
     SDL_Rect unitDstRect{unitDstX, unitDstY, unitDstW, unitDstH};
 
-    // 1. Render drop-shadow (2 DOS px left) using black silhouette mask
+    // 1. Render drop-shadow: soft on the ground for replacement art, else a black silhouette 2 DOS px left
     const int shadowOffsetX = getUnitShadowOffsetX(zoomFactor, scaleX);
     SDL_Rect shadowDstRect{unitDstX - shadowOffsetX, unitDstY, unitDstW, unitDstH};
-    if (!seaTex) { // a ship lying in the water casts none
+    if (HdArt::isAttached(unitTex)) {
+        if (!atSea) HdArt::renderShadow(renderer, unitTex, unitDstRect);
+    } else if (!seaTex) { // a ship lying in the water casts none
         SDL_SetTextureColorMod(unitTex, 0, 0, 0);
         HdArt::renderCopy(renderer, unitTex, nullptr, &shadowDstRect);
         SDL_SetTextureColorMod(unitTex, 255, 255, 255);

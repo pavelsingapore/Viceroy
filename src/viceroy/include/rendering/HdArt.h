@@ -32,6 +32,24 @@ void detach(SDL_Texture* texture);
 
 bool isAttached(SDL_Texture* texture);
 
+/** A soft shadow on the ground. Position and size are shares of the sprite's width and height. */
+struct GroundShadow {
+    SDLUtil::RgbaImage image;
+    float x = 0.0f;
+    float y = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+};
+
+/** The outline of a standing sprite, laid on the ground towards the right. */
+GroundShadow makeGroundShadow(const SDLUtil::RgbaImage& sprite);
+
+/** Give a texture that has replacement art a ground shadow made from that art. */
+void attachShadow(SDL_Renderer* renderer, SDL_Texture* texture, const SDLUtil::RgbaImage& image);
+
+/** Draw the ground shadow of a sprite that is about to be drawn at `dst`. False when it has none. */
+bool renderShadow(SDL_Renderer* renderer, SDL_Texture* texture, const SDL_Rect& dst);
+
 /** Create a static, linearly filtered, alpha-blended texture. */
 SDL_Texture* createTexture(SDL_Renderer* renderer, const SDLUtil::RgbaImage& image);
 

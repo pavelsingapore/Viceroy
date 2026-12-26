@@ -20,6 +20,8 @@ struct Level {
 struct Replacement {
     int originalWidth = 0;
     int originalHeight = 0;
+    GroundShadow shadow; // without its pixels once the texture exists
+    SDL_Texture* shadowTexture = nullptr;
     std::vector<Level> levels; // largest first, each half the size of the one before
 };
 
@@ -118,7 +120,111 @@ void detach(SDL_Texture* texture) {
     for (const Level& level : it->second.levels) {
         SDL_DestroyTexture(level.texture);
     }
+    if (it->second.shadowTexture) SDL_DestroyTexture(it->second.shadowTexture);
     registry().erase(it);
+}
+
+GroundShadow makeGroundShadow(const SDLUtil::RgbaImage& sprite) {
+    constexpr int kHeight = 96; // soft edges need no more detail
+    constexpr float kSquash = 0.38f;
+    constexpr float kLean = 0.55f;
+    constexpr float kOpacity = 0.60f;
+    constexpr float kBlur = 0.018f;
+    GroundShadow shadow;
+    if (sprite.empty()) return shadow;
+    const int spriteW = std::max(1, sprite.width * kHeight / sprite.height);
+    const auto small = SDLUtil::resizeImage(sprite, spriteW, kHeight);
+    int left = spriteW, right = -1, top = kHeight, bottom = -1;
+    for (int y = 0; y < kHeight; ++y) {
+        for (int x = 0; x < spriteW; ++x) {
+            if (small.at(x, y)[3] <= 40) continue;
+            left = std::min(left, x);
+            right = std::max(right, x);
+            top = std::min(top, y);
+            bottom = std::max(bottom, y);
+        }
+    }
+    if (right < 0) return shadow;
+
+    const float bodyH = static_cast<float>(bottom - top + 1);
+    const int flatH = std::max(1, static_cast<int>(std::lround(bodyH * kSquash)));
+    const float lean = bodyH * kLean;
+    const float sigma = static_cast<float>(kHeight) * kBlur;
+    const int pad = static_cast<int>(std::ceil(sigma * 3.0f)) + 1;
+    const int width = right - left + 1 + static_cast<int>(std::ceil(lean)) + 2 * pad;
+    const int height = flatH + 2 * pad;
+    std::vector<float> alpha(static_cast<size_t>(width) * static_cast<size_t>(height), 0.0f);
+    for (int y = 0; y < flatH; ++y) {
+        const float up = 1.0f - (static_cast<float>(y) + 0.5f) / static_cast<float>(flatH); // 0 at the feet
+        const int from = top + static_cast<int>(static_cast<float>(y) * bodyH / static_cast<float>(flatH));
+        const int to = std::max(from + 1, top + static_cast<int>(static_cast<float>(y + 1) * bodyH / static_cast<float>(flatH)));
+        const int shift = pad + static_cast<int>(std::lround(lean * up));
+        for (int x = left; x <= right; ++x) {
+            float sum = 0.0f;
+            for (int row = from; row < to; ++row) sum += small.at(x, std::min(row, bottom))[3];
+            alpha[static_cast<size_t>(y + pad) * static_cast<size_t>(width) + static_cast<size_t>(x - left + shift)] =
+                sum / static_cast<float>(to - from);
+        }
+    }
+    std::vector<float> kernel;
+    float total = 0.0f;
+    for (int i = -pad; i <= pad; ++i) {
+        kernel.push_back(std::exp(-0.5f * static_cast<float>(i * i) / (sigma * sigma)));
+        total += kernel.back();
+    }
+    const auto blur = [&](int stepX, int stepY) {
+        std::vector<float> out(alpha.size(), 0.0f);
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                float sum = 0.0f;
+                for (int i = -pad; i <= pad; ++i) {
+                    const int px = x + i * stepX;
+                    const int py = y + i * stepY;
+                    if (px < 0 || py < 0 || px >= width || py >= height) continue;
+                    sum += kernel[static_cast<size_t>(i + pad)] *
+                           alpha[static_cast<size_t>(py) * static_cast<size_t>(width) + static_cast<size_t>(px)];
+                }
+                out[static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)] = sum / total;
+            }
+        }
+        alpha.swap(out);
+    };
+    blur(1, 0);
+    blur(0, 1);
+
+    shadow.image.width = width;
+    shadow.image.height = height;
+    shadow.image.pixels.assign(alpha.size() * 4, 0); // black
+    for (size_t i = 0; i < alpha.size(); ++i) {
+        shadow.image.pixels[i * 4 + 3] = static_cast<uint8_t>(std::clamp(alpha[i] * kOpacity + 0.5f, 0.0f, 255.0f));
+    }
+    shadow.x = static_cast<float>(left - pad) / static_cast<float>(spriteW);
+    shadow.y = static_cast<float>(bottom + 1 - flatH - pad - 1) / kHeight;
+    shadow.width = static_cast<float>(width) / static_cast<float>(spriteW);
+    shadow.height = static_cast<float>(height) / kHeight;
+    return shadow;
+}
+
+void attachShadow(SDL_Renderer* renderer, SDL_Texture* texture, const SDLUtil::RgbaImage& image) {
+    const auto it = registry().find(texture);
+    if (it == registry().end() || it->second.shadowTexture) return;
+    GroundShadow shadow = makeGroundShadow(image);
+    if (shadow.image.empty()) return;
+    it->second.shadowTexture = createTexture(renderer, shadow.image);
+    shadow.image = {};
+    it->second.shadow = std::move(shadow);
+}
+
+bool renderShadow(SDL_Renderer* renderer, SDL_Texture* texture, const SDL_Rect& dst) {
+    const auto it = registry().find(texture);
+    if (it == registry().end() || !it->second.shadowTexture) return false;
+    const GroundShadow& shadow = it->second.shadow;
+    const auto w = static_cast<float>(dst.w);
+    const auto h = static_cast<float>(dst.h);
+    const SDL_Rect to{dst.x + static_cast<int>(std::lround(shadow.x * w)), dst.y + static_cast<int>(std::lround(shadow.y * h)),
+                      std::max(1, static_cast<int>(std::lround(shadow.width * w))),
+                      std::max(1, static_cast<int>(std::lround(shadow.height * h)))};
+    return SDL_RenderCopy(renderer, it->second.shadowTexture, nullptr, &to) == 0;
 }
 
 bool isAttached(SDL_Texture* texture) {

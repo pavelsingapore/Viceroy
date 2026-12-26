@@ -283,9 +283,15 @@ bool drawSpriteShadow(SDL_Renderer* renderer,
         static_cast<int>(std::lround(sw * scaleX)),
         static_cast<int>(std::lround(sh * scaleY))
     };
-    SDL_SetTextureColorMod(tex, 0, 0, 0);
-    HdArt::renderCopy(renderer, tex, nullptr, &shadowR);
-    SDL_SetTextureColorMod(tex, 255, 255, 255);
+    if (HdArt::isAttached(tex)) { // replacement art has a soft shadow on the ground instead
+        SDL_Rect body = shadowR;
+        body.x = static_cast<int>(std::lround(vx * scaleX));
+        HdArt::renderShadow(renderer, tex, body);
+    } else {
+        SDL_SetTextureColorMod(tex, 0, 0, 0);
+        HdArt::renderCopy(renderer, tex, nullptr, &shadowR);
+        SDL_SetTextureColorMod(tex, 255, 255, 255);
+    }
 
     SDL_Rect r{
         static_cast<int>(std::lround(vx * scaleX)),
