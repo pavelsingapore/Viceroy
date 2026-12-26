@@ -1,4 +1,6 @@
 #include "MapViewportWidget.h"
+#include "rendering/HdArt.h"
+#include "rendering/LayeredMap.h"
 #include "Screen.h"
 
 #include "colonize/MadsPack.h"
@@ -373,7 +375,7 @@ void MapViewportWidget::renderTileBaseAndFeaturesToMaster(SDL_Renderer* renderer
     const uint8_t terrainByte = getTerrainByte(tileX, tileY);
     const int spriteIndex = getTerrainTileIndex(terrainByte, tileY);
     if (SDL_Texture* baseTex = terrain.getSprite(static_cast<size_t>(spriteIndex))) {
-        SDL_RenderCopy(renderer, baseTex, nullptr, &dstRect);
+        HdArt::renderCopy(renderer, baseTex, nullptr, &dstRect);
     }
 
     renderTerrainBlendingToMaster(renderer, assetManager, tileX, tileY);
@@ -383,27 +385,27 @@ void MapViewportWidget::renderTileBaseAndFeaturesToMaster(SDL_Renderer* renderer
 
         for (int physIndex : getPhysSpriteIndices(tileX, tileY)) {
             if (SDL_Texture* texture = phys->getSprite(static_cast<size_t>(physIndex))) {
-                SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+                HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
             }
         }
 
         const int impIndex = getImprovementSpriteIndex(tileX, tileY);
         if (impIndex >= 0) {
             if (SDL_Texture* texture = phys->getSprite(static_cast<size_t>(impIndex))) {
-                SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+                HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
             }
         }
 
         const int resIndex = getResourceSpriteIndex(tileX, tileY);
         if (resIndex >= 0) {
             if (SDL_Texture* texture = phys->getSprite(static_cast<size_t>(resIndex))) {
-                SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+                HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
             }
         }
 
         for (int roadIndex : getRoadSpriteIndices(tileX, tileY)) {
             if (SDL_Texture* texture = phys->getSprite(static_cast<size_t>(roadIndex))) {
-                SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+                HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
             }
         }
     }
@@ -420,7 +422,7 @@ void MapViewportWidget::renderFogOfWarTileToMaster(SDL_Renderer* renderer, Asset
     SDL_SetRenderDrawColor(renderer, blackCol.r, blackCol.g, blackCol.b, blackCol.a);
     SDL_RenderFillRect(renderer, &dstRect);
     if (fowSprite) {
-        SDL_RenderCopy(renderer, fowSprite, nullptr, &dstRect);
+        HdArt::renderCopy(renderer, fowSprite, nullptr, &dstRect);
     }
     renderFogOfWarBlendingToMaster(renderer, assetManager, tileX, tileY, playerMask);
 }
@@ -582,7 +584,7 @@ void MapViewportWidget::buildMasterMapTexture(SDL_Renderer* renderer, AssetManag
             SDL_Texture* texture = terrain->getSprite(static_cast<size_t>(spriteIndex));
             if (texture) {
                 SDL_Rect dstRect{tileX * 16, tileY * 16, 16, 16};
-                SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+                HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
             }
         }
     }
@@ -611,7 +613,7 @@ void MapViewportWidget::buildMasterMapTexture(SDL_Renderer* renderer, AssetManag
                 for (int physIndex : getPhysSpriteIndices(tileX, tileY)) {
                     SDL_Texture* texture = phys->getSprite(static_cast<size_t>(physIndex));
                     if (texture) {
-                        SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+                        HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
                     }
                 }
             }
@@ -629,7 +631,7 @@ void MapViewportWidget::buildMasterMapTexture(SDL_Renderer* renderer, AssetManag
                 if (impIndex >= 0) {
                     SDL_Texture* texture = phys->getSprite(static_cast<size_t>(impIndex));
                     if (texture) {
-                        SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+                        HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
                     }
                 }
 
@@ -638,7 +640,7 @@ void MapViewportWidget::buildMasterMapTexture(SDL_Renderer* renderer, AssetManag
                 if (resIndex >= 0) {
                     SDL_Texture* texture = phys->getSprite(static_cast<size_t>(resIndex));
                     if (texture) {
-                        SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+                        HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
                     }
                 }
             }
@@ -655,7 +657,7 @@ void MapViewportWidget::buildMasterMapTexture(SDL_Renderer* renderer, AssetManag
                 for (int roadIndex : getRoadSpriteIndices(tileX, tileY)) {
                     SDL_Texture* texture = phys->getSprite(static_cast<size_t>(roadIndex));
                     if (texture) {
-                        SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+                        HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
                     }
                 }
             }
@@ -763,13 +765,13 @@ void MapViewportWidget::refreshVisibleCyclingTiles(SDL_Renderer* renderer, Asset
                     const auto& tr = tribes[vIdx];
                     if (std::abs(static_cast<int>(tr.x) - tileX) <= 1 &&
                         std::abs(static_cast<int>(tr.y) - tileY) <= 1) {
-                        renderIndianVillageAtIndexToMaster(renderer, *icons, vIdx, humanNation, gd, pal);
+                        renderIndianVillageAtIndex(renderer, *icons, vIdx, humanNation, gd, pal, SettlementTarget{});
                     }
                 }
                 for (const auto& col : gameState().getColonies()) {
                     if (std::abs(static_cast<int>(col.x) - tileX) <= 1 &&
                         std::abs(static_cast<int>(col.y) - tileY) <= 1) {
-                        renderColonyToMaster(renderer, *icons, col);
+                        renderColonyAt(renderer, *icons, col, SettlementTarget{});
                     }
                 }
             }
@@ -785,9 +787,17 @@ void MapViewportWidget::refreshVisibleCyclingTiles(SDL_Renderer* renderer, Asset
     SDL_SetRenderTarget(renderer, prevTarget);
 }
 
-void MapViewportWidget::renderIndianVillageAtIndexToMaster(SDL_Renderer* renderer, const CachedSpriteSheet& iconTextures,
-                                                           size_t villageIndex, int humanNation,
-                                                           const Colonize::GameData* gd, const Colonize::Palette* pal) {
+SDL_Point MapViewportWidget::SettlementTarget::at(int tileX, int tileY) const {
+    return SDL_Point{
+        static_cast<int>(std::lround(originX + static_cast<float>(tileX) * 16.0f * zoomFactor * scaleX)),
+        static_cast<int>(std::lround(originY + static_cast<float>(tileY) * 16.0f * zoomFactor * scaleY))
+    };
+}
+
+void MapViewportWidget::renderIndianVillageAtIndex(SDL_Renderer* renderer, const CachedSpriteSheet& iconTextures,
+                                                   size_t villageIndex, int humanNation,
+                                                   const Colonize::GameData* gd, const Colonize::Palette* pal,
+                                                   const SettlementTarget& target) {
     const auto& tr = gameState().getTribes()[villageIndex];
     if (tr.x >= gameState().getMapWidth() || tr.y >= gameState().getMapHeight()) {
         return;
@@ -810,9 +820,9 @@ void MapViewportWidget::renderIndianVillageAtIndexToMaster(SDL_Renderer* rendere
     }
 
     VillageRenderOptions opts;
-    opts.zoomFactor = 1.0f;
-    opts.scaleX = 1.0f;
-    opts.scaleY = 1.0f;
+    opts.zoomFactor = target.zoomFactor;
+    opts.scaleX = target.scaleX;
+    opts.scaleY = target.scaleY;
     opts.centerOverCell = true;
     opts.palette = pal;
     opts.gameData = gd;
@@ -820,8 +830,9 @@ void MapViewportWidget::renderIndianVillageAtIndexToMaster(SDL_Renderer* rendere
     opts.exclamColor = exclamColor;
     opts.rivalNationBg = rivalNation;
     opts.exclamThreatValue = threatVal;
+    const SDL_Point pos = target.at(tr.x, tr.y);
     SettlementRenderer::renderIndianVillage(renderer, iconTextures, tr.nation, tr.mission, tr.state.capital != 0,
-                                            tr.x * 16, tr.y * 16, opts);
+                                            pos.x, pos.y, opts);
 }
 
 void MapViewportWidget::renderIndianVillagesToMaster(SDL_Renderer* renderer, const CachedSpriteSheet& iconTextures) {
@@ -830,27 +841,33 @@ void MapViewportWidget::renderIndianVillagesToMaster(SDL_Renderer* renderer, con
     const auto* pal = _screen.getPalette().get();
 
     for (size_t vIdx = 0; vIdx < gameState().getTribes().size(); ++vIdx) {
-        renderIndianVillageAtIndexToMaster(renderer, iconTextures, vIdx, humanNation, gd, pal);
+        renderIndianVillageAtIndex(renderer, iconTextures, vIdx, humanNation, gd, pal, SettlementTarget{});
     }
 }
 
-void MapViewportWidget::renderColonyToMaster(SDL_Renderer* renderer, const CachedSpriteSheet& iconTextures,
-                                             const Colonize::ColonyData& col) {
+void MapViewportWidget::renderColonyAt(SDL_Renderer* renderer, const CachedSpriteSheet& iconTextures,
+                                       const Colonize::ColonyData& col, const SettlementTarget& target) {
     if (col.x >= gameState().getMapWidth() || col.y >= gameState().getMapHeight()) {
         return;
     }
+    // renderColony multiplies the position by the scale, so give it screen pixels at scale 1 and
+    // keep only the pixel aspect ratio.
+    const float cell = 16.0f * target.zoomFactor * target.scaleX;
+    const float aspect = target.scaleY / target.scaleX;
     ColonyRenderOptions opts;
-    opts.zoomFactor = 1.0f;
+    opts.zoomFactor = target.zoomFactor * target.scaleX;
     opts.scaleX = 1.0f;
-    opts.scaleY = 1.0f;
+    opts.scaleY = aspect;
     opts.centerOverCell = true;
-    SettlementRenderer::renderColony(renderer, iconTextures, col.buildings.stockade, col.nation,
-                                     col.x * 16, col.y * 16, opts);
+    const SDL_Point pos = target.at(col.x, col.y);
+    const int x = pos.x + static_cast<int>(std::lround((cell - 16.0f) * 0.5f));
+    const int y = static_cast<int>(std::lround(static_cast<float>(pos.y) / aspect + cell - 16.0f));
+    SettlementRenderer::renderColony(renderer, iconTextures, col.buildings.stockade, col.nation, x, y, opts);
 }
 
 void MapViewportWidget::renderColoniesToMaster(SDL_Renderer* renderer, const CachedSpriteSheet& iconTextures) {
     for (const auto& col : gameState().getColonies()) {
-        renderColonyToMaster(renderer, iconTextures, col);
+        renderColonyAt(renderer, iconTextures, col, SettlementTarget{});
     }
 }
 
@@ -955,7 +972,7 @@ void MapViewportWidget::renderColonyLabels(SDL_Renderer* renderer, FontManager* 
                             const int texH = static_cast<int>(std::lround(renderedPop.height * zScaleY));
 
                             SDL_Rect popDst{posX, posY, texW, texH};
-                            SDL_RenderCopy(renderer, popTex, nullptr, &popDst);
+                            HdArt::renderCopy(renderer, popTex, nullptr, &popDst);
 
                             SDL_DestroyTexture(popTex);
                         }
@@ -1009,12 +1026,12 @@ void MapViewportWidget::renderColonyLabels(SDL_Renderer* renderer, FontManager* 
                                 // Black drop shadow (RGB 0, 0, 0)
                                 SDL_Rect shadowDst{posX + shadowOffX, posY + shadowOffY, texW, texH};
                                 SDL_SetTextureColorMod(nameTex, 0, 0, 0);
-                                SDL_RenderCopy(renderer, nameTex, nullptr, &shadowDst);
+                                HdArt::renderCopy(renderer, nameTex, nullptr, &shadowDst);
 
                                 // White foreground text (RGB 255, 255, 255)
                                 SDL_Rect nameDst{posX, posY, texW, texH};
                                 SDL_SetTextureColorMod(nameTex, 255, 255, 255);
-                                SDL_RenderCopy(renderer, nameTex, nullptr, &nameDst);
+                                HdArt::renderCopy(renderer, nameTex, nullptr, &nameDst);
 
                                 SDL_DestroyTexture(nameTex);
                             }
@@ -1279,7 +1296,7 @@ void MapViewportWidget::renderUnits(SDL_Renderer* renderer, AssetManager& assetM
         _unitRenderer.render(renderer, *icons, tinyFont,
                              unit, screenX0, screenY0, zoomFactor, scaleX, scaleY,
                              group.unitCount > 1, assetManager.getDefaultPalette().get(),
-                             gd, humanNation);
+                             gd, humanNation, MovementSystem::isWaterTile(gameState(), tileX, tileY));
     }
 
     // Render smooth animating unit at floating interpolated tile coordinates
@@ -1303,7 +1320,10 @@ void MapViewportWidget::renderUnits(SDL_Renderer* renderer, AssetManager& assetM
                 _unitRenderer.render(renderer, *icons, tinyFont,
                                      animUnit, screenX0, screenY0, zoomFactor, scaleX, scaleY,
                                      false, assetManager.getDefaultPalette().get(),
-                                     gd, humanNation);
+                                     gd, humanNation,
+                                     MovementSystem::isWaterTile(gameState(),
+                                                                 static_cast<int>(std::lround(_animatingUnitTileX)),
+                                                                 static_cast<int>(std::lround(_animatingUnitTileY))));
             }
         }
     }
@@ -1335,15 +1355,81 @@ void MapViewportWidget::render(SDL_Renderer* renderer, AssetManager& assetManage
     renderImpl(renderer, assetManager, fontManager);
 }
 
-void MapViewportWidget::renderImpl(SDL_Renderer* renderer, AssetManager& assetManager, FontManager* fontManager) {
-    if (_mapDirty || !_masterMapTexture ||
-        _masterMapWidth != gameState().getMapWidth() ||
-        _masterMapHeight != gameState().getMapHeight()) {
-        buildMasterMapTexture(renderer, assetManager);
+bool MapViewportWidget::renderLayeredMap(SDL_Renderer* renderer, AssetManager& assetManager,
+                                         const SDL_Rect& viewportRect, float scaleX, float scaleY) {
+    LayeredMap* map = assetManager.getLayeredMap();
+    const auto icons = assetManager.loadSpriteSheet("ICONS.SS");
+    if (!map || !icons) {
+        return false;
+    }
+    if (_mapDirty) {
+        map->invalidate();
+        _mapDirty = false;
     }
 
-    if (!_masterMapTexture) {
-        return;
+    const int humanNation = gameState().getHumanPlayerIndex();
+    const uint8_t playerMask = (!_showHiddenTerrain && humanNation >= 0)
+        ? static_cast<uint8_t>(0x10 << humanNation) : 0;
+
+    LayeredMap::View view;
+    view.area = viewportRect;
+    view.scrollX = _camera.getScrollTileX();
+    view.scrollY = _camera.getScrollTileY();
+    view.tileWidth = getNativeTileSizeFloat() * scaleX;
+    view.tileHeight = getNativeTileSizeFloat() * scaleY;
+    view.playerMask = playerMask;
+    view.animateWater = gameState().isWaterColorCyclingEnabled();
+    if (!map->render(renderer, assetManager, gameState(), view)) {
+        return false;
+    }
+
+    // Settlements change every turn and lie above the terrain, so they are drawn straight to the screen.
+    SettlementTarget target;
+    target.originX = static_cast<float>(viewportRect.x) - view.scrollX * view.tileWidth;
+    target.originY = static_cast<float>(viewportRect.y) - view.scrollY * view.tileHeight;
+    target.zoomFactor = getNativeTileSizeFloat() / 16.0f;
+    target.scaleX = scaleX;
+    target.scaleY = scaleY;
+    const auto isShown = [&](int x, int y) {
+        if (x >= gameState().getMapWidth() || y >= gameState().getMapHeight() ||
+            static_cast<float>(x) < view.scrollX - 2.0f || static_cast<float>(y) < view.scrollY - 2.0f ||
+            static_cast<float>(x) > view.scrollX + getVisibleTilesW() + 1.0f ||
+            static_cast<float>(y) > view.scrollY + getVisibleTilesH() + 1.0f) {
+            return false;
+        }
+        return playerMask == 0 || (gameState().getTile(3, x, y).full & playerMask) != 0;
+    };
+    const auto* gd = gameState().getGameData() ? gameState().getGameData() : _screen.getGameData().get();
+    const auto* pal = _screen.getPalette().get();
+    const auto& tribes = gameState().getTribes();
+    for (size_t i = 0; i < tribes.size(); ++i) {
+        if (isShown(tribes[i].x, tribes[i].y)) {
+            renderIndianVillageAtIndex(renderer, *icons, i, humanNation, gd, pal, target);
+        }
+    }
+    for (const auto& colony : gameState().getColonies()) {
+        if (isShown(colony.x, colony.y)) {
+            renderColonyAt(renderer, *icons, colony, target);
+        }
+    }
+    return true;
+}
+
+void MapViewportWidget::renderImpl(SDL_Renderer* renderer, AssetManager& assetManager, FontManager* fontManager) {
+    const bool layered = assetManager.getLayeredMap() != nullptr;
+    if (layered) {
+        if ((_mapDirty || !_iconsSpriteData) && !ensureMapRenderAssetsLoaded(assetManager)) {
+            return;
+        }
+    } else {
+        if (_mapDirty || _drewLayeredMap || !_masterMapTexture ||
+            _masterMapWidth != gameState().getMapWidth() ||
+            _masterMapHeight != gameState().getMapHeight()) {
+            buildMasterMapTexture(renderer, assetManager);
+        }
+        if (!_masterMapTexture) {
+            return;
+        }
     }
 
     syncCameraViewportMetrics(renderer);
@@ -1360,7 +1446,7 @@ void MapViewportWidget::renderImpl(SDL_Renderer* renderer, AssetManager& assetMa
     const float nativeTileSize = getNativeTileSizeFloat();
 
 #if SDL_VERSION_ATLEAST(2, 0, 12)
-    if (const auto* cfg = _screen.getClientConfig()) {
+    if (const auto* cfg = _screen.getClientConfig(); cfg && _masterMapTexture) {
         const SDL_ScaleMode mode = (cfg->getScalingFilterMode() == ScalingFilterMode::Linear)
             ? SDL_ScaleModeLinear
             : SDL_ScaleModeNearest;
@@ -1375,28 +1461,6 @@ void MapViewportWidget::renderImpl(SDL_Renderer* renderer, AssetManager& assetMa
     const float scrollX = _camera.getScrollTileX();
     const float scrollY = _camera.getScrollTileY();
 
-    const int visibleMinX = std::max(0, static_cast<int>(std::floor(scrollX)));
-    const int visibleMinY = std::max(0, static_cast<int>(std::floor(scrollY)));
-    const int visibleMaxX = std::min<int>(gameState().getMapWidth(), static_cast<int>(std::ceil(scrollX + visibleTilesW)));
-    const int visibleMaxY = std::min<int>(gameState().getMapHeight(), static_cast<int>(std::ceil(scrollY + visibleTilesH)));
-    refreshVisibleCyclingTiles(renderer, assetManager, visibleMinX, visibleMinY, visibleMaxX, visibleMaxY);
-
-    SDL_Rect srcRect{
-        static_cast<int>(std::floor(scrollX * 16.0f)),
-        static_cast<int>(std::floor(scrollY * 16.0f)),
-        static_cast<int>(std::ceil(visibleTilesW * 16.0f)) + 1,
-        static_cast<int>(std::ceil(visibleTilesH * 16.0f)) + 1
-    };
-
-    if (srcRect.x < 0) srcRect.x = 0;
-    if (srcRect.y < 0) srcRect.y = 0;
-    if (srcRect.x + srcRect.w > gameState().getMapWidth() * 16) {
-        srcRect.w = (gameState().getMapWidth() * 16) - srcRect.x;
-    }
-    if (srcRect.y + srcRect.h > gameState().getMapHeight() * 16) {
-        srcRect.h = (gameState().getMapHeight() * 16) - srcRect.y;
-    }
-
     SDL_Color blackColor = _screen.getColor(PaletteIndex::Black);
     if (const auto pal = assetManager.getDefaultPalette()) {
         const auto c = pal->getColor(PaletteIndex::Black);
@@ -1405,14 +1469,43 @@ void MapViewportWidget::renderImpl(SDL_Renderer* renderer, AssetManager& assetMa
     drawFilledRect(renderer, blackColor, viewportRect);
     SDL_RenderSetClipRect(renderer, &viewportRect);
 
-    // srcRect starts on a whole texture pixel; shift by the remainder so terrain pans in step with units.
-    const SDL_Rect dstMapRect{
-        viewportRect.x + static_cast<int>(std::lround((static_cast<float>(srcRect.x) / 16.0f - scrollX) * nativeTileSize * scaleX)),
-        viewportRect.y + static_cast<int>(std::lround((static_cast<float>(srcRect.y) / 16.0f - scrollY) * nativeTileSize * scaleY)),
-        std::max(1, static_cast<int>(std::lround((static_cast<float>(srcRect.w) / 16.0f) * nativeTileSize * scaleX))),
-        std::max(1, static_cast<int>(std::lround((static_cast<float>(srcRect.h) / 16.0f) * nativeTileSize * scaleY)))
-    };
-    SDL_RenderCopy(renderer, _masterMapTexture, &srcRect, &dstMapRect);
+    if (!layered || !renderLayeredMap(renderer, assetManager, viewportRect, scaleX, scaleY)) {
+        if (!_masterMapTexture) {
+            SDL_RenderSetClipRect(renderer, nullptr);
+            return;
+        }
+        const int visibleMinX = std::max(0, static_cast<int>(std::floor(scrollX)));
+        const int visibleMinY = std::max(0, static_cast<int>(std::floor(scrollY)));
+        const int visibleMaxX = std::min<int>(gameState().getMapWidth(), static_cast<int>(std::ceil(scrollX + visibleTilesW)));
+        const int visibleMaxY = std::min<int>(gameState().getMapHeight(), static_cast<int>(std::ceil(scrollY + visibleTilesH)));
+        refreshVisibleCyclingTiles(renderer, assetManager, visibleMinX, visibleMinY, visibleMaxX, visibleMaxY);
+
+        SDL_Rect srcRect{
+            static_cast<int>(std::floor(scrollX * 16.0f)),
+            static_cast<int>(std::floor(scrollY * 16.0f)),
+            static_cast<int>(std::ceil(visibleTilesW * 16.0f)) + 1,
+            static_cast<int>(std::ceil(visibleTilesH * 16.0f)) + 1
+        };
+
+        if (srcRect.x < 0) srcRect.x = 0;
+        if (srcRect.y < 0) srcRect.y = 0;
+        if (srcRect.x + srcRect.w > gameState().getMapWidth() * 16) {
+            srcRect.w = (gameState().getMapWidth() * 16) - srcRect.x;
+        }
+        if (srcRect.y + srcRect.h > gameState().getMapHeight() * 16) {
+            srcRect.h = (gameState().getMapHeight() * 16) - srcRect.y;
+        }
+
+        // srcRect starts on a whole texture pixel; shift by the remainder so terrain pans in step with units.
+        const SDL_Rect dstMapRect{
+            viewportRect.x + static_cast<int>(std::lround((static_cast<float>(srcRect.x) / 16.0f - scrollX) * nativeTileSize * scaleX)),
+            viewportRect.y + static_cast<int>(std::lround((static_cast<float>(srcRect.y) / 16.0f - scrollY) * nativeTileSize * scaleY)),
+            std::max(1, static_cast<int>(std::lround((static_cast<float>(srcRect.w) / 16.0f) * nativeTileSize * scaleX))),
+            std::max(1, static_cast<int>(std::lround((static_cast<float>(srcRect.h) / 16.0f) * nativeTileSize * scaleY)))
+        };
+        HdArt::renderCopy(renderer, _masterMapTexture, &srcRect, &dstMapRect);
+    }
+    _drewLayeredMap = layered;
 
     // Draw dynamic colony labels (population count + colony name)
     renderColonyLabels(renderer, fontManager, viewportRect, scaleX, scaleY);

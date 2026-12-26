@@ -7,6 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Added **High-Resolution Art & Map** (`hd_art`, on by default, **Viceroy Options -> Advanced -> Display & Scaling**): sprites, pictures and map textures are replaced by PNG files from an `hd` folder when present (`--hd-art=<dir>`), one image at a time, with the original art as fallback. See `docs/hd-art.md`.
+- Added a layered map renderer (`LayeredMap`): repeating ground and water textures with soft borders, curved rivers and roads, and free-standing forests and mountains that stay off the water. The classic tile map returns when `hd_art` is off.
+- Added the `export_art` tool, which writes the original images in the `hd` folder layout.
 - Added **Modern Map Controls** (`modern_map_controls`, on by default, **Viceroy Options -> Advanced -> Controls & Camera**): dragging with the left or middle button pans the map, units become active only when the player picks them (click, `Space` / `W` / `F`, or right-click on a colony to pick a unit inside it), a left click never moves a unit, and a right click sends the active unit to that tile. The side panel shows how many units still wait for orders. Turning the option off restores the classic behaviour.
 - Added **Window Scale** (`subscreen_scale`, default `3x`) so windowed Colony / Europe / adviser screens no longer share the map's `UI Scale`.
 - Added a one-click **EUROPE** entry in the menu bar, just before Colonizopedia (`@EUROPE` in `extensions/MENU.TXT.EXT`; any section whose only item is `@id=menubar_button` acts as a button).

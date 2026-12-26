@@ -1,4 +1,5 @@
 #include "Screen.h"
+#include "rendering/HdArt.h"
 #include "AssetManager.h"
 #include "NativeFileDialog.h"
 #include "RenderedTextTexture.h"
@@ -100,7 +101,7 @@ void Screen::renderBackground(SDL_Renderer* renderer) {
                 _backgroundTexture = _assetManager->loadPicture(_backgroundFilename);
             }
             if (_backgroundTexture && _backgroundTexture->texture) {
-                SDL_RenderCopy(renderer, _backgroundTexture->texture, nullptr, &fullViewport);
+                HdArt::renderCopy(renderer, _backgroundTexture->texture, nullptr, &fullViewport);
             }
             break;
             
@@ -1352,6 +1353,7 @@ void ScreenManager::applyDisplayConfig() {
             _clientConfig->getScalingFilterMode() == ScalingFilterMode::Linear;
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, linearFilter ? "linear" : "nearest");
         if (_assetManager) {
+            _assetManager->setHdArtEnabled(_clientConfig->isHdArtEnabled());
             _assetManager->setTextureScaleMode(linearFilter);
         }
 #if SDL_VERSION_ATLEAST(2, 0, 18)

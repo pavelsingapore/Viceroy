@@ -1,4 +1,5 @@
 #include "EntityRenderer.h"
+#include "rendering/HdArt.h"
 #include "FontManager.h"
 #include "colonize/GameData.h"
 #include "game/MovementSystem.h"
@@ -325,12 +326,14 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
                                         bool isStacked,
                                         const Colonize::Palette* palette,
                                         const Colonize::GameData* gameData,
-                                        int humanNation) {
+                                        int humanNation,
+                                        bool atSea) {
     const int spriteIdx = getUnitSpriteIndex(unit);
     if (spriteIdx < 0) return;
 
     SDL_Texture* unitTex = icons.getSprite(static_cast<size_t>(spriteIdx));
     if (!unitTex) return;
+    SDL_Texture* seaTex = atSea ? icons.getSeaSprite(static_cast<size_t>(spriteIdx)) : nullptr;
 
     int spriteW = 16;
     int spriteH = 16;
@@ -354,9 +357,11 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
     // 1. Render drop-shadow (2 DOS px left) using black silhouette mask
     const int shadowOffsetX = getUnitShadowOffsetX(zoomFactor, scaleX);
     SDL_Rect shadowDstRect{unitDstX - shadowOffsetX, unitDstY, unitDstW, unitDstH};
-    SDL_SetTextureColorMod(unitTex, 0, 0, 0);
-    SDL_RenderCopy(renderer, unitTex, nullptr, &shadowDstRect);
-    SDL_SetTextureColorMod(unitTex, 255, 255, 255);
+    if (!seaTex) { // a ship lying in the water casts none
+        SDL_SetTextureColorMod(unitTex, 0, 0, 0);
+        HdArt::renderCopy(renderer, unitTex, nullptr, &shadowDstRect);
+        SDL_SetTextureColorMod(unitTex, 255, 255, 255);
+    }
 
     // 2. Render nation order badge (6x8 DOS px) with scaled pixels
     const SDL_Point badgeOffset = getUnitBadgeNativeOffset(unit, spriteW);
@@ -485,12 +490,12 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
             const int glyphDstX = badgeScreenX + (badgeScreenW - drawGW) / 2;
             const int glyphDstY = badgeScreenY + (badgeScreenH - drawGH) / 2;
             SDL_Rect glyphDstRect{glyphDstX, glyphDstY, drawGW, drawGH};
-            SDL_RenderCopy(renderer, glyphTex, nullptr, &glyphDstRect);
+            HdArt::renderCopy(renderer, glyphTex, nullptr, &glyphDstRect);
         }
     }
 
     // 4. Unit sprite on top
-    SDL_RenderCopy(renderer, unitTex, nullptr, &unitDstRect);
+    HdArt::renderCopy(renderer, seaTex ? seaTex : unitTex, nullptr, &unitDstRect);
 }
 
 void EntityRenderer::renderUnitCompositeVirtual(SDL_Renderer* renderer,
@@ -586,7 +591,7 @@ void EntityRenderer::renderColony(SDL_Renderer* renderer,
     }
 
     const SDL_Rect dstRect{dstX, dstY, dstW, dstH};
-    SDL_RenderCopy(renderer, tex, nullptr, &dstRect);
+    HdArt::renderCopy(renderer, tex, nullptr, &dstRect);
 
     // Mini-flag on flagpole if European nation < 4
     if (nation < 4) {
@@ -594,7 +599,7 @@ void EntityRenderer::renderColony(SDL_Renderer* renderer,
         SDL_Texture* flagTex = icons.getSprite(static_cast<size_t>(flagSpriteIdx));
         if (flagTex) {
             const SDL_Rect flagRect{flagX, flagY, flagW, flagH};
-            SDL_RenderCopy(renderer, flagTex, nullptr, &flagRect);
+            HdArt::renderCopy(renderer, flagTex, nullptr, &flagRect);
         }
     }
 }
@@ -713,7 +718,7 @@ void EntityRenderer::renderIndianVillage(SDL_Renderer* renderer,
     const int starH = static_cast<int>(std::lround(16.0f * effScaleY));
 
     const SDL_Rect dstRect{dstX, dstY, dstW, dstH};
-    SDL_RenderCopy(renderer, tex, nullptr, &dstRect);
+    HdArt::renderCopy(renderer, tex, nullptr, &dstRect);
 
     auto drawRelPixel = [&](int rx, int ry, int rw, int rh, SDL_Color col) {
         const SDL_Rect r{
@@ -743,7 +748,7 @@ void EntityRenderer::renderIndianVillage(SDL_Renderer* renderer,
         SDL_Texture* starTex = icons.getSprite(17);
         if (starTex) {
             const SDL_Rect starRect{starX, starY, starW, starH};
-            SDL_RenderCopy(renderer, starTex, nullptr, &starRect);
+            HdArt::renderCopy(renderer, starTex, nullptr, &starRect);
         }
     }
 

@@ -1,11 +1,15 @@
 #include "AssetManager.h"
 #include "TextureUtils.h"
+#include "rendering/LayeredMap.h"
 #include <fstream>
 #include <iostream>
 
 namespace Viceroy {
 
+AssetManager::AssetManager() = default;
+
 AssetManager::~AssetManager() {
+    _layeredMap.reset();
     clearCache();
 }
 
@@ -23,6 +27,30 @@ void AssetManager::initialize(SDL_Renderer* renderer, const std::string& assetsP
     _waterColorCycle.loadFromFile(getFullPath("CYCLE.DAT"));
     _waterColorCycle.setEnabled(false);
     _appliedWaterCycleGeneration = _waterColorCycle.getGeneration();
+}
+
+void AssetManager::setHdArtPath(const std::string& path) {
+    if (path != _hdArtPath) {
+        _hdArtPath = path;
+        clearCache();
+    }
+}
+
+void AssetManager::setHdArtEnabled(bool enabled) {
+    if (enabled != _hdArtEnabled) {
+        _hdArtEnabled = enabled;
+        clearCache();
+    }
+}
+
+LayeredMap* AssetManager::getLayeredMap() {
+    if (!_hdArtEnabled || !_renderer) {
+        return nullptr;
+    }
+    if (!_layeredMap) {
+        _layeredMap = std::make_unique<LayeredMap>();
+    }
+    return _layeredMap.get();
 }
 
 void AssetManager::setDefaultPalette(std::shared_ptr<Colonize::Palette> palette) {
@@ -87,6 +115,9 @@ std::shared_ptr<const CachedTexture> AssetManager::loadPicture(const std::string
         cached->texture = texture;
         cached->width = width;
         cached->height = height;
+        if (const auto hd = HdArt::loadPicture(getHdArtPath(), filename)) {
+            HdArt::attach(_renderer, texture, *hd);
+        }
         
         _pictures[filename] = cached;
         return cached;
@@ -164,7 +195,23 @@ std::shared_ptr<const CachedSpriteSheet> AssetManager::loadSpriteSheet(const std
             spriteTexture.texture = texture;
             spriteTexture.width = width;
             spriteTexture.height = height;
+            if (texture) {
+                if (const auto hd = HdArt::loadSprite(getHdArtPath(), filename, i)) {
+                    HdArt::attach(_renderer, texture, *hd);
+                }
+            }
             cached->sprites.push_back(std::move(spriteTexture));
+
+            if (const auto sea = HdArt::loadSprite(getHdArtPath(), filename, i, "_sea")) {
+                CachedTexture seaTexture;
+                seaTexture.texture = HdArt::createTexture(_renderer, SDLUtil::resizeImage(*sea, width, height));
+                seaTexture.width = width;
+                seaTexture.height = height;
+                if (seaTexture.texture) {
+                    HdArt::attach(_renderer, seaTexture.texture, *sea);
+                    cached->seaSprites.emplace(i, std::move(seaTexture));
+                }
+            }
         }
         
         _spriteSheets[filename] = cached;
@@ -197,6 +244,9 @@ void AssetManager::unloadSpriteSheet(const std::string& filename) {
 void AssetManager::clearCache() {
     _pictures.clear();
     _spriteSheets.clear();
+    if (_layeredMap) {
+        _layeredMap->clear();
+    }
 }
 
 bool AssetManager::isWaterCycledSpriteSheet(const std::string& filename) {
@@ -253,6 +303,9 @@ void AssetManager::refreshCycledMapSprites() {
         for (size_t i : sheet->cycledSpriteIndices) {
             if (i >= sheet->sprites.size() || i >= sheet->data->getSpriteCount()) {
                 continue;
+            }
+            if (HdArt::isAttached(sheet->sprites[i].texture)) {
+                continue; // Replacement art has no palette to cycle
             }
             const auto& sprite = sheet->data->getSprite(i);
             SDL_Texture* tex = SDLUtil::createTextureFromIndexedPixels(

@@ -1,4 +1,5 @@
 #include "AnimationCompositor.h"
+#include "rendering/HdArt.h"
 #include "AssetManager.h"
 #include "PaletteConstants.h"
 #include "rendering/EntityRenderer.h"
@@ -100,7 +101,7 @@ void SpriteTrack::render(SDL_Renderer* renderer, const CachedSpriteSheet& sprite
     dstRect.w = static_cast<int>(spriteW * scaleX);
     dstRect.h = static_cast<int>(spriteH * scaleY);
     
-    SDL_RenderCopy(renderer, tex, nullptr, &dstRect);
+    HdArt::renderCopy(renderer, tex, nullptr, &dstRect);
 }
 
 void AnimationCompositor::setBackgroundPicture(std::string pikAssetPath) {
@@ -172,7 +173,7 @@ void AnimationCompositor::render(SDL_Renderer* renderer, AssetManager& assetMana
     if (!_backgroundPikPath.empty()) {
         auto pik = assetManager.loadPicture(_backgroundPikPath);
         if (pik && pik->texture) {
-            SDL_RenderCopy(renderer, pik->texture, nullptr, &viewportRect);
+            HdArt::renderCopy(renderer, pik->texture, nullptr, &viewportRect);
         }
     }
     

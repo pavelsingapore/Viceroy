@@ -60,6 +60,8 @@ add_library(viceroy_lib STATIC
     src/managers/SoundManager.cpp
     src/rendering/LabelManager.cpp
     src/rendering/RenderUtils.cpp
+    src/rendering/HdArt.cpp
+    src/rendering/LayeredMap.cpp
     src/rendering/EntityRenderer.cpp
     src/rendering/UnitRenderer.cpp
     src/rendering/ResourceRenderer.cpp

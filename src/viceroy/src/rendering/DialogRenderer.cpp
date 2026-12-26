@@ -1,4 +1,5 @@
 #include "DialogRenderer.h"
+#include "rendering/HdArt.h"
 #include "AssetManager.h"
 #include "EntityRenderer.h"
 #include "RenderedTextTexture.h"
@@ -613,7 +614,7 @@ void DialogRenderer::renderDialog(const Dialog &dialog, bool showFrame) {
       if (tex) {
         SDL_Rect dest = {layout.portraitX, layout.portraitY,
                          layout.portraitWidth, layout.portraitHeight};
-        SDL_RenderCopy(_renderer, tex, nullptr, &dest);
+        HdArt::renderCopy(_renderer, tex, nullptr, &dest);
 
         // Authentic MS-DOS King pinky-ring animation (VICEROY.EXE 0x6b942,
         // 0x6d440, 0x6e4a4): composite KING2.SS (8 frames) at the exact same
@@ -639,7 +640,7 @@ void DialogRenderer::renderDialog(const Dialog &dialog, bool showFrame) {
                   elapsedSec, overlaySheet->getSpriteCount());
             }
             if (SDL_Texture *overlayTex = overlaySheet->getSprite(frameIdx)) {
-              SDL_RenderCopy(_renderer, overlayTex, nullptr, &dest);
+              HdArt::renderCopy(_renderer, overlayTex, nullptr, &dest);
             }
           }
         } else if (_trackedKingDialogId == dialog.getInstanceId()) {
@@ -677,7 +678,7 @@ void DialogRenderer::renderDialog(const Dialog &dialog, bool showFrame) {
           SDL_Rect dest = {layout.sidebarIconX + scaleX(xOffsetOrig),
                            layout.contentY + scaleY(curIconYOrig),
                            scaleX(sw), scaleY(sh)};
-          SDL_RenderCopy(_renderer, iconTex, nullptr, &dest);
+          HdArt::renderCopy(_renderer, iconTex, nullptr, &dest);
         }
         curIconYOrig += sh;
         firstIcon = false;
@@ -1131,7 +1132,7 @@ void DialogRenderer::renderText(const std::string &text, int x, int y,
       SDL_Rect dstRect = {currentX, y, scaledTexWidth, scaledFontHeight};
       // Source rect is full texture
       SDL_Rect srcRect = {0, 0, charTex->width, charTex->height};
-      SDL_RenderCopy(_renderer, charTex->texture, &srcRect, &dstRect);
+      HdArt::renderCopy(_renderer, charTex->texture, &srcRect, &dstRect);
       // Advance by logical character width (not including shadow overlap)
       currentX += scaledCharWidth;
     }

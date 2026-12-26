@@ -1,4 +1,5 @@
 #include "widgets/colony/ColonyWarehouseWidget.h"
+#include "rendering/HdArt.h"
 #include "screens/ColonyScreen.h"
 #include "models/Colony.h"
 #include "AssetManager.h"
@@ -24,7 +25,7 @@ void ColonyWarehouseWidget::render(SDL_Renderer* renderer, const Colonize::Colon
                 static_cast<int>(std::lround(320.0f * scaleX)),
                 static_cast<int>(std::lround(14.0f * scaleY))
             };
-            SDL_RenderCopy(renderer, pik->texture, &srcRect, &dstRect);
+            HdArt::renderCopy(renderer, pik->texture, &srcRect, &dstRect);
         }
     }
 

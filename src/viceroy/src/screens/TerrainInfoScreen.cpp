@@ -1,4 +1,5 @@
 #include "screens/TerrainInfoScreen.h"
+#include "rendering/LayeredMap.h"
 #include "screens/ColonizopediaScreen.h"
 #include "managers/AssetManager.h"
 #include "rendering/TileRenderer.h"
@@ -267,8 +268,26 @@ void TerrainInfoScreen::render(SDL_Renderer* renderer) {
     SDL_RenderSetClipRect(renderer, &screenClip);
 
     // Render 3x3 actual map tiles (16x16 each) centered on (_tileX, _tileY)
+    LayeredMap* layeredMap = _assetManager ? _assetManager->getLayeredMap() : nullptr;
+    if (layeredMap) {
+        LayeredMap::View view;
+        view.area = SDL_Rect{
+            static_cast<int>(std::lround(9 * scaleX)),
+            static_cast<int>(std::lround(23 * scaleY)),
+            static_cast<int>(std::lround(48 * scaleX)),
+            static_cast<int>(std::lround(48 * scaleY))
+        };
+        view.scrollX = static_cast<float>(_tileX - 1);
+        view.scrollY = static_cast<float>(_tileY - 1);
+        view.tileWidth = 16.0f * scaleX;
+        view.tileHeight = 16.0f * scaleY;
+        view.animateWater = _gameState.isWaterColorCyclingEnabled();
+        if (!layeredMap->render(renderer, *_assetManager, _gameState, view)) {
+            layeredMap = nullptr;
+        }
+    }
     TerrainBlender terrainBlender;
-    for (int dy = -1; dy <= 1; ++dy) {
+    for (int dy = -1; dy <= 1 && !layeredMap; ++dy) {
         for (int dx = -1; dx <= 1; ++dx) {
             int tx = _tileX + dx;
             int ty = _tileY + dy;

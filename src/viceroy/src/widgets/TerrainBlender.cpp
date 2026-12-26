@@ -1,4 +1,5 @@
 #include "TerrainBlender.h"
+#include "rendering/HdArt.h"
 #include "rendering/TileRenderer.h"
 
 #include "GameState.h"
@@ -209,7 +210,7 @@ void TerrainBlender::renderTerrainBlendingToMaster(SDL_Renderer* renderer, Asset
         SDL_Texture* texture = getBlendTexture(renderer, assetManager, neighborTileIndex, maskSpriteIndex,
                                                physSpriteData, terrainSpriteData);
         if (texture) {
-            SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+            HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
         }
     }
 }
@@ -327,7 +328,7 @@ void TerrainBlender::renderFogOfWarBlendingToMaster(SDL_Renderer* renderer, Asse
         SDL_Texture* texture = getBlendTexture(renderer, assetManager, neighborTileIndex, maskSpriteIndex,
                                                physSpriteData, terrainSpriteData);
         if (texture) {
-            SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+            HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
         }
     }
 }
@@ -532,7 +533,7 @@ void TerrainBlender::renderShorelinesToMaster(SDL_Renderer* renderer, AssetManag
         }
 
         SDL_Rect dstRect{screenX, screenY, tileScreenWidth, tileScreenHeight};
-        SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+        HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
         return true;
     };
 
@@ -552,7 +553,7 @@ void TerrainBlender::renderShorelinesToMaster(SDL_Renderer* renderer, AssetManag
             SDL_Texture* texture = physTextures.getSprite(static_cast<size_t>(riverMouthSprite));
             if (texture) {
                 SDL_Rect dstRect{screenX, screenY, tileScreenWidth, tileScreenHeight};
-                SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+                HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
             }
         }
         return;
@@ -568,7 +569,7 @@ void TerrainBlender::renderShorelinesToMaster(SDL_Renderer* renderer, AssetManag
             SDL_Texture* texture = physTextures.getSprite(static_cast<size_t>(spriteIndex));
             if (texture) {
                 SDL_Rect dstRect{screenX + cornerX, screenY + cornerY, cornerWidth, cornerHeight};
-                SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+                HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
             }
             return;
         }
@@ -635,7 +636,7 @@ void TerrainBlender::renderShorelinesToMaster(SDL_Renderer* renderer, AssetManag
 
         if (texture) {
             SDL_Rect dstRect{screenX + cornerX, screenY + cornerY, cornerWidth, cornerHeight};
-            SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+            HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
         }
     };
 
@@ -783,7 +784,7 @@ void TerrainBlender::renderShorelinesToMaster(SDL_Renderer* renderer, AssetManag
         SDL_Texture* texture = physTextures.getSprite(static_cast<size_t>(riverMouthSprite));
         if (texture) {
             SDL_Rect dstRect{screenX, screenY, tileScreenWidth, tileScreenHeight};
-            SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+            HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
         }
     }
 }

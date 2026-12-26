@@ -157,11 +157,23 @@ private:
     void renderTileBaseAndFeaturesToMaster(SDL_Renderer* renderer, AssetManager& assetManager,
                                            const CachedSpriteSheet& terrain, const CachedSpriteSheet* phys,
                                            int tileX, int tileY);
-    void renderIndianVillageAtIndexToMaster(SDL_Renderer* renderer, const CachedSpriteSheet& iconTextures,
-                                            size_t villageIndex, int humanNation,
-                                            const Colonize::GameData* gd, const Colonize::Palette* pal);
-    void renderColonyToMaster(SDL_Renderer* renderer, const CachedSpriteSheet& iconTextures,
-                              const Colonize::ColonyData& col);
+    // Where map tile (0, 0) falls and how large tiles are when settlements are drawn.
+    struct SettlementTarget {
+        float originX = 0.0f;
+        float originY = 0.0f;
+        float zoomFactor = 1.0f;
+        float scaleX = 1.0f;
+        float scaleY = 1.0f;
+        SDL_Point at(int tileX, int tileY) const;
+    };
+    bool renderLayeredMap(SDL_Renderer* renderer, AssetManager& assetManager, const SDL_Rect& viewportRect,
+                          float scaleX, float scaleY);
+    void renderIndianVillageAtIndex(SDL_Renderer* renderer, const CachedSpriteSheet& iconTextures,
+                                    size_t villageIndex, int humanNation,
+                                    const Colonize::GameData* gd, const Colonize::Palette* pal,
+                                    const SettlementTarget& target);
+    void renderColonyAt(SDL_Renderer* renderer, const CachedSpriteSheet& iconTextures,
+                        const Colonize::ColonyData& col, const SettlementTarget& target);
     void renderFogOfWarTileToMaster(SDL_Renderer* renderer, AssetManager& assetManager,
                                     SDL_Texture* fowSprite, int tileX, int tileY, uint8_t playerMask);
     bool computeTileHasCycling(int tileX, int tileY, const CachedSpriteSheet& terrain,
@@ -199,6 +211,7 @@ private:
     int _masterMapWidth = 0;
     int _masterMapHeight = 0;
     bool _mapDirty = true;
+    bool _drewLayeredMap = false;
     std::vector<uint8_t> _tileHasCycling;
     std::vector<uint64_t> _tileCycleGen;
     UnitRenderer _unitRenderer;

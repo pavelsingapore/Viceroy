@@ -49,7 +49,8 @@ public:
                 bool isStacked = false,
                 const Colonize::Palette* palette = nullptr,
                 const Colonize::GameData* gameData = nullptr,
-                int humanNation = -1);
+                int humanNation = -1,
+                bool atSea = false);
 
     /**
      * Convenience helper to render a unit composite icon in virtual 320x200 space.

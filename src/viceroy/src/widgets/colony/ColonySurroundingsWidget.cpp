@@ -6,6 +6,7 @@
 #include "models/Colony.h"
 #include "game/NativeSystem.h"
 #include "rendering/EntityRenderer.h"
+#include "rendering/LayeredMap.h"
 #include "rendering/RenderUtils.h"
 #include "rendering/SettlementRenderer.h"
 #include "rendering/TileRenderer.h"
@@ -33,6 +34,29 @@ void ColonySurroundingsWidget::render(SDL_Renderer *renderer,
 
   drawStrokedRect(renderer, blackCol, 1, 223, 31, 74, 74, scaleX, scaleY);
 
+  LayeredMap *layeredMap = (_screen._gameState && _screen._assetManager)
+                               ? _screen._assetManager->getLayeredMap()
+                               : nullptr;
+  if (layeredMap) {
+    const int left = static_cast<int>(std::lround(224.0f * scaleX));
+    const int top = static_cast<int>(std::lround(32.0f * scaleY));
+    LayeredMap::View view;
+    view.area = SDL_Rect{left, top,
+                         static_cast<int>(std::lround(296.0f * scaleX)) - left,
+                         static_cast<int>(std::lround(104.0f * scaleY)) - top};
+    view.scrollX = static_cast<float>(colony.x) - 1.0f;
+    view.scrollY = static_cast<float>(colony.y) - 1.0f;
+    view.tileWidth = 24.0f * scaleX;
+    view.tileHeight = 24.0f * scaleY;
+    view.resources = false; // drawn smaller below, as on the original screen
+    view.animateWater = _screen._gameState->isWaterColorCyclingEnabled();
+    layeredMap->invalidate();
+    if (!layeredMap->render(renderer, *_screen._assetManager,
+                            *_screen._gameState, view)) {
+      layeredMap = nullptr;
+    }
+  }
+
   // Pass 1: Render all 9 map tiles (terrain, blending, shorelines, features,
   // improvements, Indian totems)
   for (int dy = -1; dy <= 1; ++dy) {
@@ -52,9 +76,20 @@ void ColonySurroundingsWidget::render(SDL_Renderer *renderer,
       if (_screen._gameState && _screen._assetManager && tx >= 0 &&
           tx < _screen._gameState->getMapWidth() && ty >= 0 &&
           ty < _screen._gameState->getMapHeight()) {
-        TileRenderer::renderTile(renderer, *_screen._assetManager,
-                                 *_screen._gameState, _screen._terrainBlender,
-                                 tx, ty, tileDst, true, true, true, 24);
+        if (!layeredMap) {
+          TileRenderer::renderTile(renderer, *_screen._assetManager,
+                                   *_screen._gameState, _screen._terrainBlender,
+                                   tx, ty, tileDst, true, true, true, 24);
+        } else if (const int resource = TileRenderer::getResourceSpriteIndex(
+                       *_screen._gameState, tx, ty);
+                   resource >= 0) {
+          const SDL_Rect dst = TileRenderer::computeResourceDestRect(tileDst, 24);
+          if (auto phys = _screen._assetManager->loadSpriteSheet("PHYS0.SS")) {
+            if (SDL_Texture *tex = phys->getSprite(static_cast<size_t>(resource))) {
+              HdArt::renderCopy(renderer, tex, nullptr, &dst);
+            }
+          }
+        }
       }
 
       // Indian land: Native Totem Pole icon on unworked Indian-claimed tiles

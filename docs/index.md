@@ -34,6 +34,7 @@ All development on Viceroy must adhere to three core principles:
 | [music-tracks-reference.md](music-tracks-reference.md) | Audio | Catalog of all 38 soundtrack pieces, national anthems, cinematics, and event fanfares with IDs and byte offsets. |
 | [sound-effects-reference.md](sound-effects-reference.md) | Audio | `COLDIG.BIN` digitized audio format, reverse-engineered driver architecture, and sound effect ID mapping. |
 | [terrain-rendering-spec.md](terrain-rendering-spec.md) | Graphics | Map rendering pipeline, 16-state bitmask autotiling, shoreline transitions, dither blending, and layer ordering. |
+| [hd-art.md](hd-art.md) | Graphics | High-resolution replacement art (`hd/` folder layout) and the layered map renderer. |
 | [PHYS0-sprites.md](PHYS0-sprites.md) | Graphics | Index and layout of the 154 physical terrain feature sprites, resources, hills, mountains, and overlays in `PHYS0.SS`. |
 | [viceroy-disassembly-notes.md](viceroy-disassembly-notes.md) | Reverse Engineering | 16-bit MS-DOS binary disassembly notes for `VICEROY.EXE`, memory segmentation, and routine cross-references. |
 | [workflows.md](workflows.md) | Architecture | Implementation plan and state machine for the multi-phase new game configuration flow. |
@@ -43,7 +44,7 @@ All development on Viceroy must adhere to three core principles:
 ## Documentation by Topic
 
 ### 1. Development & Architecture
-- **[Development Guide](dev-guide.md)**: Prerequisites, compiler versions, dependency installation (macOS, Linux, Windows), CMake targets, sanitizer builds, `--ext=<dir>` extension loading, and running the 16 CTest suites (`colonize_tests`, `movement_tests`, `turn_tests`, `colony_founding_tests`, `congress_tests`, `labor_adviser_tests`, `native_tests`, `combat_tests`, `revolution_tests`, `reports_tests`, `trade_route_tests`, `ai_tests`, `new_game_setup_tests`, `map_generator_tests`, `epic12_tests`, `extension_tests`).
+- **[Development Guide](dev-guide.md)**: Prerequisites, compiler versions, dependency installation (macOS, Linux, Windows), CMake targets, sanitizer builds, `--ext=<dir>` extension loading, and running the 17 CTest suites (`colonize_tests`, `movement_tests`, `turn_tests`, `colony_founding_tests`, `congress_tests`, `labor_adviser_tests`, `native_tests`, `combat_tests`, `revolution_tests`, `reports_tests`, `trade_route_tests`, `ai_tests`, `new_game_setup_tests`, `map_generator_tests`, `epic12_tests`, `extension_tests`, `layered_map_tests`).
 - **[Architecture Overview](architecture-overview.md)**: Complete reference for CMake targets (`colonize`, `sdlutil`, `viceroy_lib`, `viceroy`, `viewer`, `tools`, `tests`), directory responsibilities, domain systems, runtime control flows, and core invariants.
 - **[Display Scaling, Smooth Zoom & Sub-Screen Windowing (Post-1.0)](display-scaling-and-zoom-roadmap.md)**: Post-1.0 technical roadmap for unifying pixel multipliers, independent UI scale, continuous mouse-wheel zooming, and floating windowed in-game sub-screens.
 - **[Non-Destructive Asset & Savegame Extension Framework (Post-1.0)](asset-and-save-extension-roadmap.md)**: Post-1.0 design specification for companion `*.EXT` overlays (`@OVERRIDE` / `@INHERIT`), global config vs. savegame separation, magic-tagged `.SAV` extension blocks, `> 10` save slots, and a native format for maps larger than `227×255`.

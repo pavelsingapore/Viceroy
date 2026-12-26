@@ -1,4 +1,5 @@
 #include "widgets/colony/ColonyMiddleSectionWidget.h"
+#include "rendering/HdArt.h"
 #include "AssetManager.h"
 #include "EntityRenderer.h"
 #include "PaletteConstants.h"
@@ -63,7 +64,7 @@ void ColonyMiddleSectionWidget::renderScenicSlice(SDL_Renderer *renderer,
       SDL_Rect dstRect{0, static_cast<int>(std::lround(128.0f * scaleY)),
                        static_cast<int>(std::lround(320.0f * scaleX)),
                        static_cast<int>(std::lround(58.0f * scaleY))};
-      SDL_RenderCopy(renderer, pik->texture, &srcRect, &dstRect);
+      HdArt::renderCopy(renderer, pik->texture, &srcRect, &dstRect);
     }
   }
 }

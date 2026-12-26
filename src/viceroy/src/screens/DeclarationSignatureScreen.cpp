@@ -1,4 +1,5 @@
 #include "screens/DeclarationSignatureScreen.h"
+#include "rendering/HdArt.h"
 #include "AssetManager.h"
 #include "PaletteConstants.h"
 #include <cctype>
@@ -233,7 +234,7 @@ void DeclarationSignatureScreen::render(SDL_Renderer* renderer) {
         pik = _assetManager ? _assetManager->loadPicture("DECLARAT.PIK") : nullptr;
     }
     if (pik && pik->texture) {
-        SDL_RenderCopy(renderer, pik->texture, nullptr, &viewRect);
+        HdArt::renderCopy(renderer, pik->texture, nullptr, &viewRect);
     }
     
     // 4. Render nation name heading on parchment if available
@@ -259,7 +260,7 @@ void DeclarationSignatureScreen::render(SDL_Renderer* renderer) {
                 dst.y = originY + static_cast<int>((letter.posY + 2) * scale);
                 dst.w = static_cast<int>(sw * scale);
                 dst.h = static_cast<int>(sh * scale);
-                SDL_RenderCopy(renderer, tex, nullptr, &dst);
+                HdArt::renderCopy(renderer, tex, nullptr, &dst);
             }
         }
     }
@@ -278,7 +279,7 @@ void DeclarationSignatureScreen::render(SDL_Renderer* renderer) {
                 dst.y = originY + static_cast<int>((_squiggleY + 2) * scale);
                 dst.w = static_cast<int>(sw * scale);
                 dst.h = static_cast<int>(sh * scale);
-                SDL_RenderCopy(renderer, tex, nullptr, &dst);
+                HdArt::renderCopy(renderer, tex, nullptr, &dst);
             }
         }
     }

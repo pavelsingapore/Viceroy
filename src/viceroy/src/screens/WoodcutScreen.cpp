@@ -1,4 +1,5 @@
 #include "screens/WoodcutScreen.h"
+#include "rendering/HdArt.h"
 #include "AssetManager.h"
 #include "PaletteConstants.h"
 #include "colonize/TextParser.h"
@@ -193,7 +194,7 @@ void WoodcutScreen::render(SDL_Renderer* renderer) {
             dstRect.y = originY + static_cast<int>(woodcutY * scale);
             dstRect.w = static_cast<int>(woodcutW * scale);
             dstRect.h = static_cast<int>(woodcutH * scale);
-            SDL_RenderCopy(renderer, tex, nullptr, &dstRect);
+            HdArt::renderCopy(renderer, tex, nullptr, &dstRect);
         }
     }
     
@@ -205,7 +206,7 @@ void WoodcutScreen::render(SDL_Renderer* renderer) {
         frameDstRect.y = originY + static_cast<int>(frameY * scale);
         frameDstRect.w = static_cast<int>(frameW * scale);
         frameDstRect.h = static_cast<int>(frameH * scale);
-        SDL_RenderCopy(renderer, woodframSheet->getSprite(0), nullptr, &frameDstRect);
+        HdArt::renderCopy(renderer, woodframSheet->getSprite(0), nullptr, &frameDstRect);
     } else {
         SDL_Rect frameBox;
         frameBox.x = originX + static_cast<int>((woodcutX - 4) * scale);
@@ -255,21 +256,21 @@ void WoodcutScreen::render(SDL_Renderer* renderer) {
         const int x0 = originX + static_cast<int>(plaqueX * scale);
         const int x1 = originX + static_cast<int>((plaqueX + 18) * scale);
         SDL_Rect leftDst{x0, y0, x1 - x0, ph};
-        SDL_RenderCopy(renderer, nameplatSheet->getSprite(0), nullptr, &leftDst);
+        HdArt::renderCopy(renderer, nameplatSheet->getSprite(0), nullptr, &leftDst);
 
         // Center repeating body slices (Sprite 1: 16x14)
         for (int i = 0; i < numSlices; ++i) {
             const int sx0 = originX + static_cast<int>((plaqueX + 18 + i * 16) * scale);
             const int sx1 = originX + static_cast<int>((plaqueX + 18 + (i + 1) * 16) * scale);
             SDL_Rect midDst{sx0, y0, sx1 - sx0, ph};
-            SDL_RenderCopy(renderer, nameplatSheet->getSprite(1), nullptr, &midDst);
+            HdArt::renderCopy(renderer, nameplatSheet->getSprite(1), nullptr, &midDst);
         }
 
         // Right end cap (Sprite 2: 18x14)
         const int rx0 = originX + static_cast<int>((plaqueX + 18 + numSlices * 16) * scale);
         const int rx1 = originX + static_cast<int>((plaqueX + 18 + numSlices * 16 + 18) * scale);
         SDL_Rect rightDst{rx0, y0, rx1 - rx0, ph};
-        SDL_RenderCopy(renderer, nameplatSheet->getSprite(2), nullptr, &rightDst);
+        HdArt::renderCopy(renderer, nameplatSheet->getSprite(2), nullptr, &rightDst);
     } else {
         // Fallback brass plaque if sprite sheet unavailable
         SDL_Rect pRect;

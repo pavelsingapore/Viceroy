@@ -10,6 +10,7 @@
 #include "colonize/SpriteSheet.h"
 #include "colonize/Palette.h"
 #include "colonize/MadsPack.h"
+#include "rendering/HdArt.h"
 
 namespace Viceroy {
 
@@ -22,8 +23,14 @@ struct CachedTexture {
     int height = 0;
     
     ~CachedTexture() {
+        reset();
+    }
+
+    void reset() {
         if (texture) {
+            HdArt::detach(texture);
             SDL_DestroyTexture(texture);
+            texture = nullptr;
         }
     }
     
@@ -37,7 +44,7 @@ struct CachedTexture {
     }
     CachedTexture& operator=(CachedTexture&& other) noexcept {
         if (this != &other) {
-            if (texture) SDL_DestroyTexture(texture);
+            reset();
             texture = other.texture;
             width = other.width;
             height = other.height;
@@ -54,9 +61,17 @@ struct CachedSpriteSheet {
     std::vector<CachedTexture> sprites;
     std::shared_ptr<Colonize::SpriteSheet> data;
     std::vector<size_t> cycledSpriteIndices;
+    // Replacement art for ships on open water, with foam and wake (NNN_sea.png)
+    std::unordered_map<size_t, CachedTexture> seaSprites;
     
     SDL_Texture* getSprite(size_t index) const {
         return index < sprites.size() ? sprites[index].texture : nullptr;
+    }
+
+    /** The at-sea version of a sprite, or nullptr when there is none. */
+    SDL_Texture* getSeaSprite(size_t index) const {
+        const auto it = seaSprites.find(index);
+        return it != seaSprites.end() ? it->second.texture : nullptr;
     }
 
     bool hasCycledSprite(size_t index) const {
@@ -70,13 +85,15 @@ struct CachedSpriteSheet {
     int getOverlapX() const { return data ? data->getOverlapX() : 0; }
 };
 
+class LayeredMap;
+
 /**
  * Manages loading and caching of game assets.
  * Provides centralized access to textures, sprites, and other resources.
  */
 class AssetManager {
 public:
-    AssetManager() = default;
+    AssetManager();
     ~AssetManager();
     
     // Non-copyable
@@ -90,6 +107,21 @@ public:
      */
     void initialize(SDL_Renderer* renderer, const std::string& assetsPath);
     
+    /**
+     * Folder with high-resolution replacement art (see docs/hd-art.md). Empty = original art only.
+     */
+    void setHdArtPath(const std::string& path);
+    std::string getHdArtPath() const { return _hdArtEnabled ? _hdArtPath : std::string(); }
+
+    /**
+     * Switch between the high-resolution art with the layered map and the original look.
+     * Screens that are already open keep the sprites they hold until they are opened again.
+     */
+    void setHdArtEnabled(bool enabled);
+
+    /** The layered map renderer, or nullptr when the original tile map should be drawn. */
+    LayeredMap* getLayeredMap();
+
     /**
      * Set the default palette for assets without embedded palettes.
      * Assets are converted to true RGB textures at load time using either
@@ -171,6 +203,9 @@ private:
 
     SDL_Renderer* _renderer = nullptr;
     std::string _assetsPath;
+    std::string _hdArtPath;
+    bool _hdArtEnabled = false;
+    std::unique_ptr<LayeredMap> _layeredMap;
     std::shared_ptr<Colonize::Palette> _defaultPalette;
     Colonize::ColorCycle _waterColorCycle;
     uint64_t _appliedWaterCycleGeneration = 0;

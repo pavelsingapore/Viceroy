@@ -762,6 +762,25 @@ void OptionRegistry::registerBuiltinViceroyOptions() {
     });
 
     registerBoolOption(BooleanOptionBinding{
+        "hd_art",
+        OptionScope::GlobalConfig,
+        [](const OptionContext& ctx) {
+            return ctx.clientConfig ? ctx.clientConfig->isHdArtEnabled() : false;
+        },
+        [](OptionContext& ctx, bool val) {
+            if (ctx.clientConfig) {
+                ctx.clientConfig->setHdArtEnabled(val);
+            }
+        },
+        [](OptionContext& ctx, bool) {
+            if (ctx.onDisplayConfigChanged) {
+                ctx.onDisplayConfigChanged();
+            }
+        },
+        {}
+    });
+
+    registerBoolOption(BooleanOptionBinding{
         "modern_map_controls",
         OptionScope::GlobalConfig,
         [](const OptionContext& ctx) {

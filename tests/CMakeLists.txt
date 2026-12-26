@@ -402,3 +402,28 @@ set_tests_properties(extension_framework_test PROPERTIES WORKING_DIRECTORY "${PR
 
 
 
+
+add_executable(layered_map_tests
+    test_layered_map.cpp
+)
+
+target_link_libraries(layered_map_tests
+    PRIVATE
+        viceroy_lib
+)
+
+target_include_directories(layered_map_tests
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/colonize/include
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/screens
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/widgets
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/rendering
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/managers
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/game
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/models
+        ${PROJECT_SOURCE_DIR}/src/sdlutil/include
+)
+
+add_test(NAME layered_map_test COMMAND layered_map_tests)
+set_tests_properties(layered_map_test PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")

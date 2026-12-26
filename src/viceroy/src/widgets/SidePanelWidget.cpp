@@ -1,4 +1,5 @@
 #include "SidePanelWidget.h"
+#include "rendering/HdArt.h"
 #include "Screen.h"
 #include "MapViewportWidget.h"
 #include "RenderedTextTexture.h"
@@ -127,7 +128,7 @@ void drawSpriteAtBaseline(SDL_Renderer* renderer, const CachedSpriteSheet& icons
         static_cast<int>(std::lround(w * layout.scaleX)),
         static_cast<int>(std::lround(h * layout.scaleY))
     };
-    SDL_RenderCopy(renderer, tex, nullptr, &dst);
+    HdArt::renderCopy(renderer, tex, nullptr, &dst);
     localCursorX += w + 1;
 }
 
@@ -1244,7 +1245,7 @@ void SidePanelWidget::drawPanelText(SDL_Renderer* renderer, const Colonize::Font
         texW,
         texH
     };
-    SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+    HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
 }
 
 void SidePanelWidget::renderUnitCompositeIcon(SDL_Renderer* renderer, const CachedSpriteSheet& icons,

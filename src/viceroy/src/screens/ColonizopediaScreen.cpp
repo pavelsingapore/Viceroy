@@ -1,4 +1,5 @@
 #include "screens/ColonizopediaScreen.h"
+#include "rendering/HdArt.h"
 #include "managers/AssetManager.h"
 #include "rendering/EntityRenderer.h"
 #include "colonize/PhysSprites.h"
@@ -829,7 +830,7 @@ void ColonizopediaScreen::drawSpriteFit(
         std::max(1, static_cast<int>(std::lround(dw * sx))),
         std::max(1, static_cast<int>(std::lround(dh * sy)))
     };
-    SDL_RenderCopy(renderer, tex, &src, &dst);
+    HdArt::renderCopy(renderer, tex, &src, &dst);
 }
 
 void ColonizopediaScreen::drawWoodenBevelBox(const SDL_Rect& rect, bool pressed) {

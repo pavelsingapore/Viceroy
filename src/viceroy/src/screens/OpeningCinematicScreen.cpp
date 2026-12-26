@@ -1,4 +1,5 @@
 #include "screens/OpeningCinematicScreen.h"
+#include "rendering/HdArt.h"
 #include "AssetManager.h"
 #include <cstdio>
 #include <fstream>
@@ -310,7 +311,7 @@ void OpeningCinematicScreen::render(SDL_Renderer* renderer) {
             viewRect.w,
             static_cast<int>(132 * scaleY)
         };
-        SDL_RenderCopy(renderer, openingPik->texture, &srcRect, &dstRect);
+        HdArt::renderCopy(renderer, openingPik->texture, &srcRect, &dstRect);
     }
     
     // 3. Render animated sprite tracks (ship, monsters, wind, sun, fish, columbus, logo)
@@ -327,7 +328,7 @@ void OpeningCinematicScreen::render(SDL_Renderer* renderer) {
     // 4. Render decorative wooden border frame (OPENBORD.PIK, 320x200) on top
     auto bordPik = _assetManager->loadPicture("OPENBORD.PIK");
     if (bordPik && bordPik->texture) {
-        SDL_RenderCopy(renderer, bordPik->texture, nullptr, &viewRect);
+        HdArt::renderCopy(renderer, bordPik->texture, nullptr, &viewRect);
     }
     
     // 5. Render active Credit Card overlay in the bottom border area
@@ -347,7 +348,7 @@ void OpeningCinematicScreen::render(SDL_Renderer* renderer) {
                     dst.h = static_cast<int>(sh * scaleY);
                     dst.x = viewRect.x + (viewRect.w - dst.w) / 2;
                     dst.y = viewRect.y + static_cast<int>(164 * scaleY);
-                    SDL_RenderCopy(renderer, tex, nullptr, &dst);
+                    HdArt::renderCopy(renderer, tex, nullptr, &dst);
                 }
             }
         }

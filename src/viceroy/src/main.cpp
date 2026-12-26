@@ -31,6 +31,7 @@ int main(int argc, char** argv) {
     std::string cliAssetsPath;
     std::string vsvSavesPathOverride;
     std::string configPath;
+    std::string hdArtPath;
     std::vector<std::string> userExtDirs;
     int windowWidth = SCREEN_WIDTH;
     int windowHeight = SCREEN_HEIGHT;
@@ -59,6 +60,8 @@ int main(int argc, char** argv) {
             if (!extDir.empty()) {
                 userExtDirs.push_back(std::move(extDir));
             }
+        } else if (arg.rfind("--hd-art=", 0) == 0) {
+            hdArtPath = arg.substr(9);
         } else if (arg.rfind("--config=", 0) == 0) {
             configPath = arg.substr(9);
         } else if (arg[0] != '-') {
@@ -104,6 +107,28 @@ int main(int argc, char** argv) {
                 fs::path canonical = fs::weakly_canonical(candidate, ec);
                 std::string key = ec ? candidate.lexically_normal().string() : canonical.string();
                 extOptions.builtinOverlayDirs.push_back(std::move(key));
+                break;
+            }
+        }
+    }
+    // Replacement art: an hd/ folder next to the program, one level above it, or in the current folder
+    if (hdArtPath.empty()) {
+        namespace fs = std::filesystem;
+        std::vector<fs::path> candidates;
+        if (argc > 0 && argv && argv[0]) {
+            std::error_code ec;
+            const fs::path exeDir = fs::weakly_canonical(fs::path(argv[0]), ec).parent_path();
+            if (!exeDir.empty()) {
+                candidates.push_back(exeDir / "hd");
+                candidates.push_back(exeDir / ".." / "hd");
+                candidates.push_back(exeDir / ".." / "share" / "Viceroy" / "hd");
+            }
+        }
+        candidates.push_back("hd");
+        for (const auto& candidate : candidates) {
+            std::error_code ec;
+            if (fs::is_directory(candidate, ec)) {
+                hdArtPath = candidate.lexically_normal().string();
                 break;
             }
         }
@@ -279,6 +304,11 @@ int main(int argc, char** argv) {
     Viceroy::AssetManager assetManager;
     assetManager.initialize(renderer, assetsPath);
     assetManager.setDefaultPalette(fontManager->getPalette());
+    assetManager.setHdArtPath(hdArtPath);
+    assetManager.setHdArtEnabled(clientConfig.isHdArtEnabled());
+    if (!hdArtPath.empty()) {
+        std::cout << "High-resolution art folder: " << hdArtPath << std::endl;
+    }
     
     // Connect dialog renderer to asset manager for wood tile backgrounds
     dialogRenderer.setAssetManager(&assetManager);

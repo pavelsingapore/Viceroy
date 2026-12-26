@@ -1,4 +1,5 @@
 #include "MiniMapWidget.h"
+#include "rendering/HdArt.h"
 #include "Screen.h"
 #include "MapViewportWidget.h"
 #include "colonize/Map.h"
@@ -437,7 +438,7 @@ void MiniMapWidget::renderAt(SDL_Renderer* renderer, int outerScreenX, int outer
 
     // 7. Render mini-map interior texture
     if (_texture) {
-        SDL_RenderCopy(renderer, _texture, nullptr, &dstInteriorRect);
+        HdArt::renderCopy(renderer, _texture, nullptr, &dstInteriorRect);
     }
 
     // 8. Render 1px solid border colored #aa5500 (Palette index 6)

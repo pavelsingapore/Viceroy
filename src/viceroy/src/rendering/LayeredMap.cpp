@@ -1,0 +1,1413 @@
+#include "rendering/LayeredMap.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <iterator>
+#include <optional>
+#include <string>
+
+#include "GameState.h"
+#include "PaletteConstants.h"
+#include "TextureUtils.h"
+#include "colonize/Map.h"
+#include "colonize/PhysSprites.h"
+#include "managers/AssetManager.h"
+#include "rendering/HdArt.h"
+#include "rendering/TileRenderer.h"
+#include "widgets/RoadRenderer.h"
+
+namespace Viceroy {
+
+namespace {
+
+constexpr int kGroundCount = 13;
+constexpr int kLandCount = 10;
+constexpr int kArctic = 9;
+constexpr int kOcean = 10;
+constexpr int kSeaLane = 11;
+constexpr int kUnexplored = 12;
+constexpr int kTextureTiles = 4; // a ground texture shows 4x4 map tiles
+constexpr int kVariants = 3;
+constexpr std::array<const char*, kGroundCount> kGroundNames = {
+    "tundra", "desert", "plains", "prairie", "grassland", "savannah", "marsh",
+    "swamp", "scrub", "arctic", "ocean", "sealane", "unexplored"};
+
+// Border softness, in tiles. Small enough that the middle of a tile always shows its own terrain.
+constexpr float kGroundSoftness = 0.24f;
+constexpr float kFogSoftness = 0.18f;
+
+// Free-standing art is prepared in these sizes, in tiles. The largest leans over its neighbours.
+constexpr float kClumpSizeStep = 0.07f;
+constexpr std::array<float, 10> kClumpSizes = {0.55f, 0.62f, 0.69f, 0.76f, 0.83f, 0.90f, 0.97f, 1.04f, 1.11f, 1.18f};
+
+constexpr int kNoiseTiles = 16;           // the irregularity repeats every 16 tiles
+constexpr int kNoiseSamplesPerTile = 32;
+constexpr int kNoiseSize = kNoiseTiles * kNoiseSamplesPerTile;
+
+struct Rgb {
+    float r = 0.0f;
+    float g = 0.0f;
+    float b = 0.0f;
+};
+
+Rgb mix(const Rgb& a, const Rgb& b, float t) {
+    return {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t};
+}
+
+Rgb scale(const Rgb& c, float f) {
+    return {c.r * f, c.g * f, c.b * f};
+}
+
+float smoothStep(float x, float from, float to) {
+    const float t = std::clamp((x - from) / (to - from), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+uint8_t toByte(float value) {
+    return static_cast<uint8_t>(std::clamp(value + 0.5f, 0.0f, 255.0f));
+}
+
+int floorMod(int value, int modulus) {
+    const int r = value % modulus;
+    return r < 0 ? r + modulus : r;
+}
+
+uint32_t hash(int x, int y, int salt) {
+    uint32_t h = static_cast<uint32_t>(x) * 0x9E3779B1u ^ static_cast<uint32_t>(y) * 0x85EBCA77u ^
+                 static_cast<uint32_t>(salt) * 0xC2B2AE3Du;
+    h = (h ^ (h >> 15)) * 0x2C1B3C6Du;
+    h = (h ^ (h >> 12)) * 0x297A2D39u;
+    return h ^ (h >> 15);
+}
+
+// -1 .. 1, always the same for the same place on the map
+float jitter(int x, int y, int salt) {
+    return static_cast<float>(hash(x, y, salt) & 0xFFFFu) / 32767.5f - 1.0f;
+}
+
+// ---------------------------------------------------------------------------
+// Irregularity
+// ---------------------------------------------------------------------------
+
+/** Smooth random field with mean 0 and deviation 1 that repeats without a seam. */
+std::vector<float> makeNoise(int salt, float sigma) {
+    std::vector<float> field(static_cast<size_t>(kNoiseSize) * kNoiseSize);
+    for (int y = 0; y < kNoiseSize; ++y) {
+        for (int x = 0; x < kNoiseSize; ++x) {
+            field[static_cast<size_t>(y) * kNoiseSize + static_cast<size_t>(x)] = jitter(x, y, salt);
+        }
+    }
+    const int radius = static_cast<int>(std::ceil(sigma * 3.0f));
+    std::vector<float> kernel;
+    for (int i = -radius; i <= radius; ++i) {
+        kernel.push_back(std::exp(-0.5f * static_cast<float>(i * i) / (sigma * sigma)));
+    }
+    std::vector<float> temp(field.size());
+    for (int pass = 0; pass < 2; ++pass) { // blur the rows and transpose, twice
+        for (int y = 0; y < kNoiseSize; ++y) {
+            for (int x = 0; x < kNoiseSize; ++x) {
+                float sum = 0.0f;
+                for (int i = -radius; i <= radius; ++i) {
+                    sum += kernel[static_cast<size_t>(i + radius)] *
+                           field[static_cast<size_t>(y) * kNoiseSize + static_cast<size_t>(floorMod(x + i, kNoiseSize))];
+                }
+                temp[static_cast<size_t>(x) * kNoiseSize + static_cast<size_t>(y)] = sum;
+            }
+        }
+        field.swap(temp);
+    }
+    double mean = 0.0;
+    for (const float v : field) mean += v;
+    mean /= static_cast<double>(field.size());
+    double variance = 0.0;
+    for (const float v : field) variance += (v - mean) * (v - mean);
+    const double deviation = std::sqrt(variance / static_cast<double>(field.size()));
+    for (float& v : field) v = static_cast<float>((v - mean) / deviation);
+    return field;
+}
+
+struct NoiseSet {
+    std::vector<float> wobble; // shape of coasts and ground borders
+    std::vector<float> broad;  // larger bulges
+    std::vector<float> patchA; // where the second texture version shows
+    std::vector<float> patchB; // where the third texture version shows
+};
+
+const NoiseSet& noiseSet() {
+    static const NoiseSet instance = [] {
+        NoiseSet set;
+        const auto coarse = makeNoise(1, 3.5f);
+        const auto fine = makeNoise(2, 1.25f);
+        set.wobble.resize(coarse.size());
+        for (size_t i = 0; i < coarse.size(); ++i) {
+            set.wobble[i] = 0.6f * coarse[i] + 0.4f * fine[i];
+        }
+        set.broad = makeNoise(3, 9.5f);
+        set.patchA = makeNoise(4, 14.0f);
+        set.patchB = makeNoise(5, 14.0f);
+        return set;
+    }();
+    return instance;
+}
+
+struct NoisePoint {
+    size_t i00 = 0, i10 = 0, i01 = 0, i11 = 0;
+    float fx = 0.0f, fy = 0.0f;
+
+    NoisePoint(float tileX, float tileY) {
+        const float x = tileX * kNoiseSamplesPerTile;
+        const float y = tileY * kNoiseSamplesPerTile;
+        const float bx = std::floor(x);
+        const float by = std::floor(y);
+        fx = x - bx;
+        fy = y - by;
+        const auto x0 = static_cast<size_t>(floorMod(static_cast<int>(bx), kNoiseSize));
+        const auto y0 = static_cast<size_t>(floorMod(static_cast<int>(by), kNoiseSize));
+        const size_t x1 = (x0 + 1) % kNoiseSize;
+        const size_t y1 = (y0 + 1) % kNoiseSize;
+        i00 = y0 * kNoiseSize + x0;
+        i10 = y0 * kNoiseSize + x1;
+        i01 = y1 * kNoiseSize + x0;
+        i11 = y1 * kNoiseSize + x1;
+    }
+    float sample(const std::vector<float>& field) const {
+        const float top = field[i00] + (field[i10] - field[i00]) * fx;
+        const float bottom = field[i01] + (field[i11] - field[i01]) * fx;
+        return top + (bottom - top) * fy;
+    }
+};
+
+/** Run fn(0..count-1) on several threads and wait for all of them. */
+template <typename Fn>
+void parallelFor(int count, Fn&& fn) {
+    const int threads = std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, 8);
+    std::atomic<int> next{0};
+    auto work = [&] {
+        for (int i = next++; i < count; i = next++) fn(i);
+    };
+    std::vector<std::thread> pool;
+    for (int t = 1; t < std::min(threads, count); ++t) pool.emplace_back(work);
+    work();
+    for (auto& thread : pool) thread.join();
+}
+
+// ---------------------------------------------------------------------------
+// Ground textures
+// ---------------------------------------------------------------------------
+
+struct Channels {
+    Rgb mean;
+    Rgb deviation;
+};
+
+Channels measure(const SDLUtil::RgbaImage& image) {
+    double sum[3] = {};
+    double squares[3] = {};
+    const size_t count = image.pixels.size() / 4;
+    for (size_t i = 0; i < count; ++i) {
+        for (size_t c = 0; c < 3; ++c) {
+            const double v = image.pixels[i * 4 + c];
+            sum[c] += v;
+            squares[c] += v * v;
+        }
+    }
+    float mean[3];
+    float deviation[3];
+    for (size_t c = 0; c < 3; ++c) {
+        const double m = sum[c] / static_cast<double>(count);
+        mean[c] = static_cast<float>(m);
+        deviation[c] = static_cast<float>(std::sqrt(std::max(0.0, squares[c] / static_cast<double>(count) - m * m)));
+    }
+    return {{mean[0], mean[1], mean[2]}, {deviation[0], deviation[1], deviation[2]}};
+}
+
+/** Pull a texture version towards the first one, so versions differ in detail and not in color. */
+void matchColors(SDLUtil::RgbaImage& image, const Channels& target) {
+    const Channels own = measure(image);
+    const float from[3] = {own.mean.r, own.mean.g, own.mean.b};
+    const float fromDev[3] = {own.deviation.r, own.deviation.g, own.deviation.b};
+    const float to[3] = {target.mean.r, target.mean.g, target.mean.b};
+    const float toDev[3] = {target.deviation.r, target.deviation.g, target.deviation.b};
+    for (size_t i = 0; i < image.pixels.size(); i += 4) {
+        for (size_t c = 0; c < 3; ++c) {
+            const float allowed = std::clamp(from[c], to[c] * 0.94f, to[c] * 1.06f);
+            const float mean = 0.5f * to[c] + 0.5f * allowed;
+            image.pixels[i + c] = toByte((image.pixels[i + c] - from[c]) / (fromDev[c] + 1e-3f) * toDev[c] + mean);
+        }
+    }
+}
+
+/** True when the picture can be repeated without a visible line at its edges. */
+bool edgesMatch(const SDLUtil::RgbaImage& image) {
+    const int w = image.width;
+    const int h = image.height;
+    if (w < 4 || h < 4) return true;
+    double edge = 0.0;
+    double inside = 0.0;
+    const auto difference = [&](int x1, int y1, int x2, int y2) {
+        double d = 0.0;
+        for (int c = 0; c < 3; ++c) d += std::abs(image.at(x1, y1)[c] - image.at(x2, y2)[c]);
+        return d;
+    };
+    for (int y = 0; y < h; ++y) {
+        edge += difference(w - 1, y, 0, y) / h;
+        inside += difference(w / 2, y, w / 2 + 1, y) / h;
+    }
+    for (int x = 0; x < w; ++x) {
+        edge += difference(x, h - 1, x, 0) / w;
+        inside += difference(x, h / 2, x, h / 2 + 1) / w;
+    }
+    return edge <= inside * 1.6 + 4.0;
+}
+
+/** Fade the borders into a copy shifted by half, so that opposite edges meet. */
+SDLUtil::RgbaImage makeSeamless(const SDLUtil::RgbaImage& image) {
+    if (edgesMatch(image)) return image;
+    SDLUtil::RgbaImage out = image;
+    const int w = image.width;
+    const int h = image.height;
+    for (int y = 0; y < h; ++y) {
+        const float ey = std::abs(2.0f * (static_cast<float>(y) + 0.5f) / static_cast<float>(h) - 1.0f);
+        for (int x = 0; x < w; ++x) {
+            const float ex = std::abs(2.0f * (static_cast<float>(x) + 0.5f) / static_cast<float>(w) - 1.0f);
+            const float k = smoothStep(std::max(ex, ey), 0.70f, 0.97f);
+            if (k <= 0.0f) continue;
+            const uint8_t* a = image.at(x, y);
+            const uint8_t* b = image.at((x + w / 2) % w, (y + h / 2) % h);
+            uint8_t* o = out.at(x, y);
+            for (int c = 0; c < 3; ++c) {
+                o[c] = toByte(static_cast<float>(a[c]) * (1.0f - k) + static_cast<float>(b[c]) * k);
+            }
+        }
+    }
+    return out;
+}
+
+/** A slightly different version of a texture, for art that comes in one version only. */
+SDLUtil::RgbaImage deriveVariant(const SDLUtil::RgbaImage& image, int variant) {
+    SDLUtil::RgbaImage out = image;
+    const int tile = image.width / kTextureTiles;
+    const float brightness = variant == 1 ? 0.97f : 1.03f;
+    for (int y = 0; y < image.height; ++y) {
+        for (int x = 0; x < image.width; ++x) {
+            const uint8_t* p = image.at((x + tile * (variant + 1)) % image.width,
+                                        (y + tile * variant) % image.height);
+            uint8_t* o = out.at(x, y);
+            for (int c = 0; c < 3; ++c) o[c] = toByte(static_cast<float>(p[c]) * brightness);
+        }
+    }
+    return out;
+}
+
+SDLUtil::RgbaImage originalSprite(const AssetManager& assetManager, const CachedSpriteSheet* sheet,
+                                  size_t index, bool transparentGray) {
+    SDLUtil::RgbaImage image;
+    if (!sheet || !sheet->data || index >= sheet->data->getSpriteCount()) return image;
+    const auto& sprite = sheet->data->getSprite(index);
+    const auto palette = assetManager.getDefaultPalette();
+    if (!sheet->data->hasPalette() && !palette) return image;
+    SDL_Surface* surface = SDLUtil::createSurfaceFromIndexedPixels(
+        sprite.getPixels(), sprite.getWidth(), sprite.getHeight(),
+        sheet->data->hasPalette() ? sheet->data->getPalette() : *palette, 0, false, transparentGray);
+    if (!surface) return image;
+    image.width = surface->w;
+    image.height = surface->h;
+    for (int y = 0; y < surface->h; ++y) {
+        const auto* row = static_cast<const uint8_t*>(surface->pixels) + y * surface->pitch;
+        image.pixels.insert(image.pixels.end(), row, row + surface->w * 4);
+    }
+    SDL_FreeSurface(surface);
+    return image;
+}
+
+} // namespace
+
+// ---------------------------------------------------------------------------
+// Art prepared for one resolution
+// ---------------------------------------------------------------------------
+
+struct LayeredMap::Art {
+    int tilePixels = 16;
+    int textureSize = 64;
+    std::array<std::array<SDLUtil::RgbaImage, kVariants>, kGroundCount> ground;
+    std::vector<SDLUtil::RgbaImage> sprites; // PHYS0.SS, scaled so that 16 pixels fill a tile
+    // Free-standing forests, hills and mountains: kind, version, size.
+    // No versions = use the connected PHYS0.SS sprites.
+    std::array<std::vector<std::vector<SDLUtil::RgbaImage>>, 3> clumps;
+    Rgb sand;
+    Rgb bank;
+    Rgb shallow;
+    Rgb roadLight;
+    Rgb roadDark;
+
+    const uint8_t* texel(int type, int variant, int worldPixelX, int worldPixelY) const {
+        const auto& image = ground[static_cast<size_t>(type)][static_cast<size_t>(variant)];
+        return image.at(floorMod(worldPixelX, textureSize), floorMod(worldPixelY, textureSize));
+    }
+};
+
+std::shared_ptr<const LayeredMap::Art> makeFlatMapArt(int tilePixels) {
+    auto art = std::make_shared<LayeredMap::Art>();
+    art->tilePixels = tilePixels;
+    art->textureSize = tilePixels * kTextureTiles;
+    for (size_t type = 0; type < kGroundCount; ++type) {
+        for (auto& version : art->ground[type]) {
+            version.width = art->textureSize;
+            version.height = art->textureSize;
+            version.pixels.assign(static_cast<size_t>(art->textureSize) * static_cast<size_t>(art->textureSize) * 4,
+                                  static_cast<uint8_t>(20 * type));
+        }
+    }
+    return art;
+}
+
+namespace {
+
+using Tile = LayeredMap::Tile;
+constexpr int kStride = LayeredMap::kInputTiles;
+
+const Tile& tileAt(const LayeredMap::ChunkInput& input, int localX, int localY) {
+    return input[static_cast<size_t>((localY + LayeredMap::kMargin) * kStride + localX + LayeredMap::kMargin)];
+}
+
+/** How much the tiles before, at and after a point count, per pixel column of a tile. */
+std::vector<std::array<float, 3>> makeWeights(int tilePixels, float softness) {
+    std::vector<std::array<float, 3>> weights(static_cast<size_t>(tilePixels));
+    const auto cumulative = [&](float x) { return 0.5f * std::erfc(-x / (softness * 1.41421356f)); };
+    for (int i = 0; i < tilePixels; ++i) {
+        const float u = (static_cast<float>(i) + 0.5f) / static_cast<float>(tilePixels);
+        const float before = cumulative(-u);
+        const float after = 1.0f - cumulative(1.0f - u);
+        weights[static_cast<size_t>(i)] = {before, 1.0f - before - after, after};
+    }
+    return weights;
+}
+
+/** Same for the western (or northern) and eastern (or southern) half of the three tiles. */
+std::vector<std::array<float, 6>> makeHalfWeights(int tilePixels, float softness) {
+    std::vector<std::array<float, 6>> weights(static_cast<size_t>(tilePixels));
+    const auto cumulative = [&](float x) { return 0.5f * std::erfc(-x / (softness * 1.41421356f)); };
+    for (int i = 0; i < tilePixels; ++i) {
+        const float u = (static_cast<float>(i) + 0.5f) / static_cast<float>(tilePixels);
+        for (int half = 0; half < 6; ++half) {
+            const float from = -1.0f + 0.5f * static_cast<float>(half);
+            weights[static_cast<size_t>(i)][static_cast<size_t>(half)] = cumulative(from + 0.5f - u) - cumulative(from - u);
+        }
+    }
+    return weights;
+}
+
+/**
+ * A water tile with land on two adjacent sides and in the corner between them is a cove.
+ * The original fills that corner with a diagonal beach. Returns the half column and half row
+ * of the corner, or -1 when the tile is no cove.
+ */
+std::array<int, 2> coveCorner(const LayeredMap::ChunkInput& input, int tx, int ty) {
+    const auto land = [&](int x, int y) { return tileAt(input, x, y).isLand(); };
+    if (land(tx, ty)) return {-1, -1};
+    const bool west = land(tx - 1, ty);
+    const bool east = land(tx + 1, ty);
+    const bool north = land(tx, ty - 1);
+    const bool south = land(tx, ty + 1);
+    if (west == east || north == south) return {-1, -1};
+    if (!land(tx + (east ? 1 : -1), ty + (south ? 1 : -1))) return {-1, -1};
+    return {east ? 1 : 0, south ? 1 : 0};
+}
+
+/** Distance in tiles from every pixel to the nearest edge of the lines drawn (negative = inside). */
+class LineField {
+public:
+    explicit LineField(int tilePixels)
+        : _tilePixels(tilePixels), _size(tilePixels * LayeredMap::kChunkTiles) {}
+
+    bool empty() const { return _distance.empty(); }
+    float at(int x, int y) const {
+        return _distance[static_cast<size_t>(y) * static_cast<size_t>(_size) + static_cast<size_t>(x)];
+    }
+
+    // Curve from a to b bending towards c, in tiles relative to the chunk.
+    void addCurve(SDL_FPoint a, SDL_FPoint c, SDL_FPoint b, float widthA, float widthB) {
+        constexpr int steps = 10;
+        SDL_FPoint previous = a;
+        float previousWidth = widthA;
+        for (int i = 1; i <= steps; ++i) {
+            const float t = static_cast<float>(i) / steps;
+            const float s = 1.0f - t;
+            const SDL_FPoint point{s * s * a.x + 2.0f * s * t * c.x + t * t * b.x,
+                                   s * s * a.y + 2.0f * s * t * c.y + t * t * b.y};
+            const float width = widthA + (widthB - widthA) * t;
+            addSegment(previous, point, previousWidth, width);
+            previous = point;
+            previousWidth = width;
+        }
+    }
+
+private:
+    void addSegment(SDL_FPoint a, SDL_FPoint b, float widthA, float widthB) {
+        constexpr float reach = 0.25f; // beyond this the distance is never used
+        const float margin = std::max(widthA, widthB) * 0.5f + reach;
+        const auto pixel = [&](float v) { return static_cast<int>(std::floor(v * static_cast<float>(_tilePixels))); };
+        const int x1 = std::max(0, pixel(std::min(a.x, b.x) - margin));
+        const int y1 = std::max(0, pixel(std::min(a.y, b.y) - margin));
+        const int x2 = std::min(_size - 1, pixel(std::max(a.x, b.x) + margin));
+        const int y2 = std::min(_size - 1, pixel(std::max(a.y, b.y) + margin));
+        if (x1 > x2 || y1 > y2) return;
+        if (_distance.empty()) _distance.assign(static_cast<size_t>(_size) * static_cast<size_t>(_size), 9.0f);
+        const float dx = b.x - a.x;
+        const float dy = b.y - a.y;
+        const float lengthSquared = std::max(dx * dx + dy * dy, 1e-9f);
+        for (int y = y1; y <= y2; ++y) {
+            const float py = (static_cast<float>(y) + 0.5f) / static_cast<float>(_tilePixels);
+            float* row = _distance.data() + static_cast<size_t>(y) * static_cast<size_t>(_size);
+            for (int x = x1; x <= x2; ++x) {
+                const float px = (static_cast<float>(x) + 0.5f) / static_cast<float>(_tilePixels);
+                const float t = std::clamp(((px - a.x) * dx + (py - a.y) * dy) / lengthSquared, 0.0f, 1.0f);
+                const float ex = px - (a.x + dx * t);
+                const float ey = py - (a.y + dy * t);
+                const float distance = std::sqrt(ex * ex + ey * ey) - 0.5f * (widthA + (widthB - widthA) * t);
+                row[x] = std::min(row[x], distance);
+            }
+        }
+    }
+
+    int _tilePixels;
+    int _size;
+    std::vector<float> _distance;
+};
+
+struct Direction {
+    int dx;
+    int dy;
+    uint8_t bit;
+};
+constexpr std::array<Direction, 4> kRiverDirections = {{
+    {1, 0, Colonize::PhysConnection::East},
+    {-1, 0, Colonize::PhysConnection::West},
+    {0, 1, Colonize::PhysConnection::South},
+    {0, -1, Colonize::PhysConnection::North},
+}};
+// Same order as PhysRoad::North .. PhysRoad::NorthWest
+constexpr std::array<std::array<int, 2>, 8> kRoadDirections = {{
+    {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}}};
+
+void drawRivers(LineField& field, const LayeredMap::ChunkInput& input, int firstTileX, int firstTileY) {
+    for (int ty = -1; ty <= LayeredMap::kChunkTiles; ++ty) {
+        for (int tx = -1; tx <= LayeredMap::kChunkTiles; ++tx) {
+            const Tile& tile = tileAt(input, tx, ty);
+            if (tile.riverWidth == 0 || tile.riverLinks == 0) continue;
+            const int wx = firstTileX + tx;
+            const int wy = firstTileY + ty;
+            const float width = tile.riverWidth == 2 ? 0.40f : 0.22f;
+            const SDL_FPoint center{static_cast<float>(tx) + 0.5f + 0.14f * jitter(wx, wy, 11),
+                                    static_cast<float>(ty) + 0.5f + 0.14f * jitter(wx, wy, 12)};
+            struct Arm {
+                SDL_FPoint edge;
+                float width;
+            };
+            std::vector<Arm> arms;
+            for (const Direction& d : kRiverDirections) {
+                if ((tile.riverLinks & d.bit) == 0) continue;
+                // Both tiles at a shared edge compute the same crossing point.
+                const int ex = wx + std::min(d.dx, 0);
+                const int ey = wy + std::min(d.dy, 0);
+                const float along = 0.12f * jitter(ex, ey, d.dx != 0 ? 13 : 14);
+                const auto dx = static_cast<float>(d.dx);
+                const auto dy = static_cast<float>(d.dy);
+                const SDL_FPoint edge{static_cast<float>(tx) + 0.5f + 0.5f * dx + (d.dx != 0 ? 0.0f : along),
+                                      static_cast<float>(ty) + 0.5f + 0.5f * dy + (d.dy != 0 ? 0.0f : along)};
+                const bool mouth = (tile.riverMouths & d.bit) != 0;
+                const float edgeWidth = mouth ? width * 1.35f : width;
+                arms.push_back({edge, edgeWidth});
+                if (mouth) { // cut through the beach as well
+                    const SDL_FPoint out{edge.x + 0.25f * dx, edge.y + 0.25f * dy};
+                    field.addCurve(edge, edge, out, edgeWidth, edgeWidth * 1.25f);
+                }
+            }
+            if (arms.size() == 2) { // one sweep from edge to edge
+                field.addCurve(arms[0].edge, center, arms[1].edge, arms[0].width, arms[1].width);
+                continue;
+            }
+            for (const Arm& arm : arms) {
+                const SDL_FPoint bend{0.5f * (center.x + arm.edge.x) + 0.06f * jitter(wx, wy, 15),
+                                      0.5f * (center.y + arm.edge.y) + 0.06f * jitter(wx, wy, 16)};
+                field.addCurve(center, bend, arm.edge, arms.size() == 1 ? width * 0.35f : width, arm.width);
+            }
+        }
+    }
+}
+
+void drawRoads(LineField& field, const LayeredMap::ChunkInput& input, int firstTileX, int firstTileY) {
+    constexpr float width = 0.09f;
+    for (int ty = -1; ty <= LayeredMap::kChunkTiles; ++ty) {
+        for (int tx = -1; tx <= LayeredMap::kChunkTiles; ++tx) {
+            const Tile& tile = tileAt(input, tx, ty);
+            if (tile.hidden || (!tile.roadHub && tile.roadLinks == 0)) continue;
+            const int wx = firstTileX + tx;
+            const int wy = firstTileY + ty;
+            const SDL_FPoint center{static_cast<float>(tx) + 0.5f, static_cast<float>(ty) + 0.5f};
+            if (tile.roadLinks == 0) {
+                const SDL_FPoint a{center.x - 0.22f, center.y + 0.05f};
+                const SDL_FPoint b{center.x + 0.22f, center.y - 0.05f};
+                field.addCurve(a, center, b, width, width);
+                continue;
+            }
+            for (size_t i = 0; i < kRoadDirections.size(); ++i) {
+                if ((tile.roadLinks & (1u << i)) == 0) continue;
+                const auto dx = static_cast<float>(kRoadDirections[i][0]);
+                const auto dy = static_cast<float>(kRoadDirections[i][1]);
+                const SDL_FPoint edge{center.x + 0.5f * dx, center.y + 0.5f * dy};
+                const float bend = 0.10f * jitter(wx, wy, 20 + static_cast<int>(i));
+                const SDL_FPoint middle{center.x + 0.25f * dx - bend * dy, center.y + 0.25f * dy + bend * dx};
+                field.addCurve(center, middle, edge, width, width);
+            }
+        }
+    }
+}
+
+/** Put a straight-alpha sprite on a premultiplied canvas. With `shore`, nothing lands on water. */
+void placeSprite(SDLUtil::RgbaImage& canvas, const SDLUtil::RgbaImage& sprite, int left, int top,
+                 const std::vector<uint8_t>* shore = nullptr) {
+    const int x1 = std::max(0, left);
+    const int y1 = std::max(0, top);
+    const int x2 = std::min(canvas.width, left + sprite.width);
+    const int y2 = std::min(canvas.height, top + sprite.height);
+    if (x1 >= x2) return;
+    for (int y = y1; y < y2; ++y) {
+        const uint8_t* s = sprite.at(x1 - left, y - top);
+        uint8_t* d = canvas.at(x1, y);
+        for (int x = x1; x < x2; ++x, s += 4, d += 4) {
+            int alpha = s[3];
+            if (alpha == 0) continue;
+            if (shore) {
+                const int inland = (*shore)[static_cast<size_t>(y) * static_cast<size_t>(canvas.width) + static_cast<size_t>(x)];
+                if (inland < 140) {
+                    alpha = alpha * std::max(0, inland - 128) / 12;
+                    if (alpha == 0) continue;
+                }
+            }
+            const int rest = 255 - alpha;
+            for (int c = 0; c < 3; ++c) {
+                d[c] = static_cast<uint8_t>((s[c] * alpha + d[c] * rest + 127) / 255);
+            }
+            d[3] = static_cast<uint8_t>(alpha + (d[3] * rest + 127) / 255);
+        }
+    }
+}
+
+struct GroundSampler {
+    const LayeredMap::Art& art;
+    int worldPixelX;
+    int worldPixelY;
+    float second; // share of the second and third texture version here
+    float third;
+
+    Rgb operator()(int type) const {
+        const uint8_t* a = art.texel(type, 0, worldPixelX, worldPixelY);
+        Rgb color{static_cast<float>(a[0]), static_cast<float>(a[1]), static_cast<float>(a[2])};
+        if (second > 0.0f) {
+            const uint8_t* b = art.texel(type, 1, worldPixelX, worldPixelY);
+            color = mix(color, {static_cast<float>(b[0]), static_cast<float>(b[1]), static_cast<float>(b[2])}, second);
+        }
+        if (third > 0.0f) {
+            const uint8_t* b = art.texel(type, 2, worldPixelX, worldPixelY);
+            color = mix(color, {static_cast<float>(b[0]), static_cast<float>(b[1]), static_cast<float>(b[2])}, third);
+        }
+        return color;
+    }
+};
+
+} // namespace
+
+SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::ChunkInput& input,
+                                 int chunkX, int chunkY) {
+    constexpr int kTiles = LayeredMap::kChunkTiles;
+    const int tp = art.tilePixels;
+    const int size = tp * kTiles;
+    const int firstTileX = chunkX * kTiles;
+    const int firstTileY = chunkY * kTiles;
+    const NoiseSet& noise = noiseSet();
+    const auto weights = makeWeights(tp, kGroundSoftness);
+    const auto halfWeights = makeHalfWeights(tp, kGroundSoftness);
+    const auto fogWeights = makeWeights(tp, kFogSoftness);
+
+    LineField rivers(tp);
+    LineField roads(tp);
+    drawRivers(rivers, input, firstTileX, firstTileY);
+    drawRoads(roads, input, firstTileX, firstTileY);
+
+    // One screen pixel, in tiles. Keeps borders smooth at small sizes and crisp at large ones.
+    const float pixel = 1.0f / static_cast<float>(tp);
+    const float coastEdge = std::max(0.012f, 0.9f * pixel);
+    const float lineEdge = std::max(0.010f, 0.7f * pixel);
+
+    SDLUtil::RgbaImage canvas; // premultiplied until the end
+    canvas.width = size;
+    canvas.height = size;
+    canvas.pixels.resize(static_cast<size_t>(size) * static_cast<size_t>(size) * 4);
+
+    // How far each pixel is on land: 0 open sea, 0.5 waterline, 1 inland
+    std::vector<uint8_t> shore(static_cast<size_t>(size) * static_cast<size_t>(size), 255);
+    const auto shoreAt = [&](int x, int y) -> uint8_t& {
+        return shore[static_cast<size_t>(y) * static_cast<size_t>(size) + static_cast<size_t>(x)];
+    };
+
+    // 1. Ground, beaches and shallow water
+    for (int ty = 0; ty < kTiles; ++ty) {
+        for (int tx = 0; tx < kTiles; ++tx) {
+            std::array<const Tile*, 9> near{};
+            bool anyLand = false;
+            bool anyWater = false;
+            bool anySeaLane = false;
+            bool allHidden = true;
+            std::array<bool, kLandCount> present{};
+            for (int j = 0; j < 3; ++j) {
+                for (int i = 0; i < 3; ++i) {
+                    const Tile& t = tileAt(input, tx + i - 1, ty + j - 1);
+                    near[static_cast<size_t>(j * 3 + i)] = &t;
+                    allHidden = allHidden && t.hidden;
+                    anySeaLane = anySeaLane || t.ground == kSeaLane;
+                    if (t.isLand()) {
+                        anyLand = true;
+                        present[static_cast<size_t>(t.ground)] = true;
+                    } else {
+                        anyWater = true;
+                    }
+                }
+            }
+            if (!anyLand) {
+                for (int py = 0; py < tp; ++py) std::fill_n(&shoreAt(tx * tp, ty * tp + py), tp, uint8_t{0});
+            }
+            if (allHidden || (!anyLand && !anySeaLane)) continue; // covered later, or open sea
+            std::vector<std::array<size_t, 2>> coves; // half columns and rows filled in by a beach
+            for (int j = 0; j < 3 && anyLand && anyWater; ++j) {
+                for (int i = 0; i < 3; ++i) {
+                    const auto corner = coveCorner(input, tx + i - 1, ty + j - 1);
+                    if (corner[0] >= 0) {
+                        coves.push_back({static_cast<size_t>(i * 2 + corner[0]), static_cast<size_t>(j * 2 + corner[1])});
+                    }
+                }
+            }
+            std::array<int, kLandCount> types{};
+            int typeCount = 0;
+            for (int type = 0; type < kLandCount; ++type) {
+                if (present[static_cast<size_t>(type)]) types[static_cast<size_t>(typeCount++)] = type;
+            }
+
+            for (int py = 0; py < tp; ++py) {
+                const auto& wy = weights[static_cast<size_t>(py)];
+                uint8_t* out = canvas.at(tx * tp, ty * tp + py);
+                for (int px = 0; px < tp; ++px, out += 4) {
+                    const auto& wx = weights[static_cast<size_t>(px)];
+                    const float worldX = static_cast<float>(firstTileX + tx) + (static_cast<float>(px) + 0.5f) * pixel;
+                    const float worldY = static_cast<float>(firstTileY + ty) + (static_cast<float>(py) + 0.5f) * pixel;
+                    const NoisePoint at(worldX, worldY);
+                    const float wobble = at.sample(noise.wobble);
+                    const float broad = at.sample(noise.broad);
+                    const GroundSampler ground{art, (firstTileX + tx) * tp + px, (firstTileY + ty) * tp + py,
+                                               smoothStep(at.sample(noise.patchA), 0.1f, 0.9f),
+                                               smoothStep(at.sample(noise.patchB), 0.1f, 0.9f)};
+
+                    float land = 0.0f;
+                    float seaLane = 0.0f;
+                    std::array<float, kLandCount> share{};
+                    for (size_t j = 0; j < 3; ++j) {
+                        for (size_t i = 0; i < 3; ++i) {
+                            const float w = wx[i] * wy[j];
+                            const Tile& t = *near[j * 3 + i];
+                            if (t.isLand()) {
+                                land += w;
+                                share[static_cast<size_t>(t.ground)] += w;
+                            } else if (t.ground == kSeaLane) {
+                                seaLane += w;
+                            }
+                        }
+                    }
+
+                    float shape = land; // `land` stays the plain share, for mixing grounds
+                    for (const auto& cove : coves) {
+                        shape += halfWeights[static_cast<size_t>(px)][cove[0]] * halfWeights[static_cast<size_t>(py)][cove[1]];
+                    }
+
+                    // Transparent part: sea lanes and shallows over the moving water below
+                    Rgb under = art.shallow;
+                    float underAlpha = 0.0f;
+                    float landAlpha = 1.0f;
+                    float coast = 1.0f;
+                    if (anyWater) {
+                        coast = anyLand ? shape + (0.05f * wobble + 0.07f * broad) * std::min(1.0f, 5.0f * shape) *
+                                                      std::min(1.0f, 5.0f * std::max(0.0f, 1.0f - shape))
+                                        : 0.0f;
+                        shoreAt(tx * tp + px, ty * tp + py) = toByte(255.0f * coast);
+                        landAlpha = smoothStep(coast, 0.5f - coastEdge, 0.5f + coastEdge);
+                        underAlpha = 0.62f * smoothStep(coast, 0.10f, 0.50f);
+                        const float lane = 0.65f * smoothStep(seaLane + 0.05f * broad, 0.35f, 0.65f);
+                        if (lane > 0.0f) {
+                            const float total = lane + underAlpha * (1.0f - lane);
+                            under = mix(ground(kSeaLane), art.shallow, underAlpha / std::max(total, 1e-4f) *
+                                                                          (1.0f - lane * 0.5f));
+                            underAlpha = total;
+                        }
+                    }
+
+                    Rgb color{};
+                    if (landAlpha > 0.0f) {
+                        if (typeCount == 1) {
+                            color = ground(types[0]);
+                        } else {
+                            // Each ground pushes back the others; the irregularity moves the border.
+                            float total = 0.0f;
+                            for (int k = 0; k < typeCount; ++k) {
+                                float& s = share[static_cast<size_t>(types[static_cast<size_t>(k)])];
+                                const float sign = (types[static_cast<size_t>(k)] & 1) ? 1.0f : -1.0f;
+                                s = std::max(0.0f, s / std::max(land, 1e-4f));
+                                s = std::max(0.0f, s + sign * (0.08f * wobble + 0.07f * broad) * std::min(1.0f, 4.0f * s) *
+                                                          std::min(1.0f, 4.0f * (1.0f - s)));
+                                s = s * s;
+                                s = s * s;
+                                total += s;
+                            }
+                            for (int k = 0; k < typeCount; ++k) {
+                                const int type = types[static_cast<size_t>(k)];
+                                const float s = share[static_cast<size_t>(type)] / std::max(total, 1e-6f);
+                                if (s < 0.004f) continue;
+                                const Rgb c = ground(type);
+                                color = {color.r + c.r * s, color.g + c.g * s, color.b + c.b * s};
+                            }
+                        }
+                        if (anyWater) {
+                            const float ice = share[kArctic];
+                            const float beach = (1.0f - smoothStep(coast, 0.53f, 0.63f)) * (ice > 0.0f ? 0.0f : 0.85f);
+                            color = mix(color, art.sand, beach);
+                        }
+                    }
+
+                    const float below = underAlpha * (1.0f - landAlpha);
+                    out[0] = toByte(color.r * landAlpha + under.r * below);
+                    out[1] = toByte(color.g * landAlpha + under.g * below);
+                    out[2] = toByte(color.b * landAlpha + under.b * below);
+                    out[3] = toByte(255.0f * (landAlpha + below));
+                }
+            }
+        }
+    }
+
+    // 2. Hills, mountains and forests. Rows run from north to south, so nearer ones overlap.
+    const auto place = [&](int index, int tx, int ty, const std::vector<uint8_t>* clip) {
+        if (index < 0 || static_cast<size_t>(index) >= art.sprites.size()) return;
+        const auto& sprite = art.sprites[static_cast<size_t>(index)];
+        if (!sprite.empty()) placeSprite(canvas, sprite, tx * tp, ty * tp, clip);
+    };
+    const auto placeClumpAt = [&](size_t kind, uint32_t pick, float cx, float cy, float tiles) {
+        const auto& versions = art.clumps[kind];
+        const auto& sizes = versions[pick % versions.size()];
+        const auto step = static_cast<size_t>(std::lround((tiles - kClumpSizes.front()) / kClumpSizeStep));
+        const auto& sprite = sizes[std::min(step, sizes.size() - 1)];
+        placeSprite(canvas, sprite,
+                    static_cast<int>(std::lround(cx * static_cast<float>(tp) - 0.5f * static_cast<float>(sprite.width))),
+                    static_cast<int>(std::lround(cy * static_cast<float>(tp) - 0.5f * static_cast<float>(sprite.height))),
+                    &shore);
+    };
+    const auto placeClump = [&](size_t kind, int tx, int ty) {
+        const Tile& tile = tileAt(input, tx, ty);
+        const int wx = firstTileX + tx;
+        const int wy = firstTileY + ty;
+        // Clumps lean over neighbouring land a little, but stay clear of water.
+        const auto margin = [&](int dx, int dy) { return tileAt(input, tx + dx, ty + dy).isLand() ? -0.09f : 0.11f; };
+        const float west = margin(-1, 0);
+        const float east = margin(1, 0);
+        const float north = margin(0, -1);
+        const float south = margin(0, 1);
+        const float left = static_cast<float>(tx) + west;
+        const float top = static_cast<float>(ty) + north;
+        const float width = 1.0f - west - east;
+        const float height = 1.0f - north - south;
+        if (kind == 0 && tile.riverWidth > 0 && tile.riverLinks != 0) {
+            // Smaller groups on both banks instead of one that the river would cut through
+            const float half = tile.riverWidth == 2 ? 0.20f : 0.12f;
+            for (int j = 0; j < 2; ++j) {
+                for (int i = 0; i < 2; ++i) {
+                    const float cellW = i == 0 ? 0.5f - half - west : 0.5f - half - east;
+                    const float cellH = j == 0 ? 0.5f - half - north : 0.5f - half - south;
+                    const float x = i == 0 ? left + 0.5f * cellW : left + width - 0.5f * cellW;
+                    const float y = j == 0 ? top + 0.5f * cellH : top + height - 0.5f * cellH;
+                    placeClumpAt(kind, hash(wx * 2 + i, wy * 2 + j, 33), x, y, 0.55f);
+                }
+            }
+            return;
+        }
+        const float size = std::min({width, height, kClumpSizes.back()});
+        const float slackX = width - size + 0.10f;
+        const float slackY = height - size + 0.10f;
+        placeClumpAt(kind, hash(wx, wy, 30),
+                     left + 0.5f * width + 0.5f * slackX * jitter(wx, wy, 31) * (west < 0.0f && east < 0.0f ? 1.0f : 0.3f),
+                     top + 0.5f * height + 0.5f * slackY * jitter(wx, wy, 32) * (north < 0.0f && south < 0.0f ? 1.0f : 0.3f),
+                     size);
+    };
+    for (int ty = -1; ty <= kTiles; ++ty) {
+        for (int tx = -1; tx <= kTiles; ++tx) {
+            const Tile& tile = tileAt(input, tx, ty);
+            if (tile.hidden) continue;
+            if (tile.forest >= 0) {
+                if (art.clumps[0].empty()) place(tile.forest, tx, ty, &shore);
+                else placeClump(0, tx, ty);
+            }
+            if (tile.relief >= 0) {
+                const size_t kind = tile.relief >= Colonize::PhysBase::Hill ? 1 : 2;
+                if (art.clumps[kind].empty()) place(tile.relief, tx, ty, &shore);
+                else placeClump(kind, tx, ty);
+            }
+        }
+    }
+
+    // 3. Rivers cut through everything drawn so far, as in the original.
+    if (!rivers.empty()) {
+        for (int y = 0; y < size; ++y) {
+            const float worldY = static_cast<float>(firstTileY) + (static_cast<float>(y) + 0.5f) * pixel;
+            uint8_t* out = canvas.at(0, y);
+            for (int x = 0; x < size; ++x, out += 4) {
+                float distance = rivers.at(x, y);
+                if (distance > 0.2f) continue;
+                const float worldX = static_cast<float>(firstTileX) + (static_cast<float>(x) + 0.5f) * pixel;
+                distance += 0.014f * NoisePoint(worldX, worldY).sample(noise.wobble);
+                const float inside = 1.0f - smoothStep(distance, -lineEdge, lineEdge);
+                const float bank = (1.0f - smoothStep(distance, 0.03f, 0.075f)) * 0.75f;
+                const float alpha = static_cast<float>(out[3]);
+                const Rgb land = mix({static_cast<float>(out[0]), static_cast<float>(out[1]), static_cast<float>(out[2])},
+                                     scale(art.bank, alpha / 255.0f), alpha > 200.0f ? bank : 0.0f);
+                // Beyond the waterline the river fades into the sea that is already painted.
+                const float inland = smoothStep(static_cast<float>(shoreAt(x, y)) / 255.0f, 0.15f, 0.55f);
+                const float tint = 0.30f * smoothStep(distance, -0.12f, 0.0f) + 0.10f;
+                const Rgb mixed = mix(land, scale(art.shallow, tint), inside * inland);
+                out[0] = toByte(mixed.r);
+                out[1] = toByte(mixed.g);
+                out[2] = toByte(mixed.b);
+                out[3] = toByte(alpha + (tint * 255.0f - alpha) * inside * inland);
+            }
+        }
+    }
+
+    // 4. Fields and mines, resources and rumours
+    for (int ty = 0; ty < kTiles; ++ty) {
+        for (int tx = 0; tx < kTiles; ++tx) {
+            const Tile& tile = tileAt(input, tx, ty);
+            if (tile.hidden) continue;
+            place(tile.improvement, tx, ty, &shore);
+            place(tile.resource, tx, ty, nullptr);
+        }
+    }
+
+    // 5. Roads
+    if (!roads.empty()) {
+        for (int y = 0; y < size; ++y) {
+            const float worldY = static_cast<float>(firstTileY) + (static_cast<float>(y) + 0.5f) * pixel;
+            uint8_t* out = canvas.at(0, y);
+            for (int x = 0; x < size; ++x, out += 4) {
+                float distance = roads.at(x, y);
+                if (distance > 0.1f) continue;
+                const float worldX = static_cast<float>(firstTileX) + (static_cast<float>(x) + 0.5f) * pixel;
+                distance += 0.010f * NoisePoint(worldX, worldY).sample(noise.wobble);
+                const float alpha = 1.0f - smoothStep(distance, -lineEdge, lineEdge);
+                if (alpha <= 0.0f) continue;
+                const Rgb road = mix(art.roadLight, art.roadDark, smoothStep(distance, -0.035f, 0.0f));
+                out[0] = toByte(static_cast<float>(out[0]) * (1.0f - alpha) + road.r * alpha);
+                out[1] = toByte(static_cast<float>(out[1]) * (1.0f - alpha) + road.g * alpha);
+                out[2] = toByte(static_cast<float>(out[2]) * (1.0f - alpha) + road.b * alpha);
+                out[3] = toByte(static_cast<float>(out[3]) * (1.0f - alpha) + 255.0f * alpha);
+            }
+        }
+    }
+
+    // 6. Unexplored land
+    for (int ty = 0; ty < kTiles; ++ty) {
+        for (int tx = 0; tx < kTiles; ++tx) {
+            bool anyHidden = false;
+            for (int j = -1; j <= 1; ++j) {
+                for (int i = -1; i <= 1; ++i) anyHidden = anyHidden || tileAt(input, tx + i, ty + j).hidden;
+            }
+            if (!anyHidden) continue;
+            for (int py = 0; py < tp; ++py) {
+                uint8_t* out = canvas.at(tx * tp, ty * tp + py);
+                for (int px = 0; px < tp; ++px, out += 4) {
+                    float hidden = 0.0f;
+                    for (int j = 0; j < 3; ++j) {
+                        for (int i = 0; i < 3; ++i) {
+                            if (tileAt(input, tx + i - 1, ty + j - 1).hidden) {
+                                hidden += fogWeights[static_cast<size_t>(px)][static_cast<size_t>(i)] *
+                                          fogWeights[static_cast<size_t>(py)][static_cast<size_t>(j)];
+                            }
+                        }
+                    }
+                    const float worldX = static_cast<float>(firstTileX + tx) + (static_cast<float>(px) + 0.5f) * pixel;
+                    const float worldY = static_cast<float>(firstTileY + ty) + (static_cast<float>(py) + 0.5f) * pixel;
+                    const NoisePoint at(worldX, worldY);
+                    if (hidden < 0.999f) {
+                        hidden += (0.04f * at.sample(noise.wobble) + 0.04f * at.sample(noise.broad)) *
+                                  std::min(1.0f, 5.0f * hidden) * std::min(1.0f, 5.0f * (1.0f - hidden));
+                    }
+                    const float alpha = smoothStep(hidden, 0.38f, 0.56f);
+                    if (alpha <= 0.0f) continue;
+                    const GroundSampler ground{art, (firstTileX + tx) * tp + px, (firstTileY + ty) * tp + py,
+                                               smoothStep(at.sample(noise.patchA), 0.1f, 0.9f),
+                                               smoothStep(at.sample(noise.patchB), 0.1f, 0.9f)};
+                    const Rgb fog = ground(kUnexplored);
+                    out[0] = toByte(static_cast<float>(out[0]) * (1.0f - alpha) + fog.r * alpha);
+                    out[1] = toByte(static_cast<float>(out[1]) * (1.0f - alpha) + fog.g * alpha);
+                    out[2] = toByte(static_cast<float>(out[2]) * (1.0f - alpha) + fog.b * alpha);
+                    out[3] = toByte(static_cast<float>(out[3]) * (1.0f - alpha) + 255.0f * alpha);
+                }
+            }
+        }
+    }
+
+    // SDL blends straight alpha. Fully clear pixels get the shallow color, so filtering adds no dark rim.
+    for (size_t i = 0; i < canvas.pixels.size(); i += 4) {
+        uint8_t* p = canvas.pixels.data() + i;
+        const int alpha = p[3];
+        if (alpha == 255) continue;
+        if (alpha == 0) {
+            p[0] = toByte(art.shallow.r);
+            p[1] = toByte(art.shallow.g);
+            p[2] = toByte(art.shallow.b);
+            continue;
+        }
+        for (int c = 0; c < 3; ++c) p[c] = static_cast<uint8_t>(std::min(255, (p[c] * 255 + alpha / 2) / alpha));
+    }
+    return canvas;
+}
+
+// ---------------------------------------------------------------------------
+// Reading the map
+// ---------------------------------------------------------------------------
+
+LayeredMap::ChunkInput LayeredMap::readTiles(const GameState& gameState, int chunkX, int chunkY,
+                                             uint8_t playerMask, bool resources) {
+    ChunkInput input{};
+    const int mapW = gameState.getMapWidth();
+    const int mapH = gameState.getMapHeight();
+    const auto inside = [&](int x, int y) { return x >= 0 && x < mapW && y >= 0 && y < mapH; };
+    const auto isSea = [&](int x, int y) {
+        const uint8_t terrain = gameState.getTile(0, x, y).full;
+        return !TileRenderer::isArcticTile(terrain, y, mapH) &&
+               (terrain & Colonize::TerrainFeature::Sea) == Colonize::TerrainFeature::Sea;
+    };
+
+    for (int j = 0; j < kInputTiles; ++j) {
+        for (int i = 0; i < kInputTiles; ++i) {
+            Tile& tile = input[static_cast<size_t>(j * kInputTiles + i)];
+            const int x = chunkX * kChunkTiles + i - kMargin;
+            const int y = chunkY * kChunkTiles + j - kMargin;
+            // Beyond the edge of the map the last row or column simply continues.
+            const int nearX = std::clamp(x, 0, mapW - 1);
+            const int nearY = std::clamp(y, 0, mapH - 1);
+            const uint8_t terrain = gameState.getTile(0, nearX, nearY).full;
+            tile.ground = static_cast<int8_t>(TileRenderer::getTerrainTileIndex(terrain, nearY, mapH));
+            tile.hidden = playerMask != 0 && (gameState.getTile(3, nearX, nearY).full & playerMask) == 0 ? 1 : 0;
+            if (!inside(x, y)) continue;
+
+            for (const int index : TileRenderer::getPhysSpriteIndices(gameState, x, y)) {
+                if (index >= Colonize::PhysBase::Forest) {
+                    tile.forest = static_cast<int16_t>(index);
+                } else if (index >= Colonize::PhysBase::Mountain) {
+                    tile.relief = static_cast<int16_t>(index);
+                } else {
+                    tile.riverWidth = index < Colonize::PhysBase::SmallRiver ? 2 : 1;
+                    tile.riverLinks = static_cast<uint8_t>(index & 0x0F);
+                    for (const Direction& d : kRiverDirections) {
+                        if ((tile.riverLinks & d.bit) != 0 && inside(x + d.dx, y + d.dy) && isSea(x + d.dx, y + d.dy)) {
+                            tile.riverMouths |= d.bit;
+                        }
+                    }
+                }
+            }
+            for (const int index : RoadRenderer::getRoadSpriteIndices(gameState, x, y)) {
+                if (index == Colonize::PhysRoad::Isolated) {
+                    tile.roadHub = 1;
+                } else if (index >= Colonize::PhysRoad::North && index <= Colonize::PhysRoad::NorthWest) {
+                    tile.roadLinks |= static_cast<uint8_t>(1u << (index - Colonize::PhysRoad::North));
+                }
+            }
+            tile.improvement = static_cast<int16_t>(TileRenderer::getImprovementSpriteIndex(gameState, x, y));
+            if (resources) {
+                tile.resource = static_cast<int16_t>(TileRenderer::getResourceSpriteIndex(gameState, x, y));
+            }
+        }
+    }
+    return input;
+}
+
+// ---------------------------------------------------------------------------
+// Chunk cache
+// ---------------------------------------------------------------------------
+
+LayeredMap::LayeredMap() {
+    const int count = std::clamp(static_cast<int>(std::thread::hardware_concurrency()) - 1, 1, 8);
+    for (int i = 0; i < count; ++i) {
+        _workers.emplace_back([this] { workerLoop(); });
+    }
+}
+
+LayeredMap::~LayeredMap() {
+    {
+        const std::lock_guard lock(_mutex);
+        _stopping = true;
+        _jobs.clear();
+    }
+    _wake.notify_all();
+    for (auto& worker : _workers) worker.join();
+    clear();
+}
+
+void LayeredMap::clear() {
+    {
+        const std::lock_guard lock(_mutex);
+        _jobs.clear();
+        _results.clear();
+        ++_generation;
+    }
+    for (auto& [key, chunk] : _chunks) {
+        if (chunk.texture) SDL_DestroyTexture(chunk.texture);
+    }
+    _chunks.clear();
+    _art.clear();
+    for (SDL_Texture*& texture : _water) {
+        if (texture) SDL_DestroyTexture(texture);
+        texture = nullptr;
+    }
+    _waterTilePixels = 0;
+}
+
+void LayeredMap::workerLoop() {
+    std::unique_lock lock(_mutex);
+    while (true) {
+        _wake.wait(lock, [this] { return _stopping || !_jobs.empty(); });
+        if (_stopping) return;
+        Job job = std::move(_jobs.front());
+        _jobs.pop_front();
+        ++_running;
+        lock.unlock();
+        Result result{job.key, job.input, paintMapChunk(*job.art, job.input, job.key.x, job.key.y), job.generation};
+        lock.lock();
+        --_running;
+        if (result.generation == _generation) _results.push_back(std::move(result));
+        _finished.notify_all();
+    }
+}
+
+std::shared_ptr<const LayeredMap::Art> LayeredMap::getArt(AssetManager& assetManager, int tilePixels) {
+    if (const auto it = _art.find(tilePixels); it != _art.end()) return it->second;
+
+    const auto terrain = assetManager.loadSpriteSheet("TERRAIN.SS");
+    const auto phys = assetManager.loadSpriteSheet("PHYS0.SS");
+    if (!terrain || !terrain->data || !phys || !phys->data) return nullptr;
+    const std::string& root = assetManager.getHdArtPath();
+
+    auto art = std::make_shared<Art>();
+    art->tilePixels = tilePixels;
+    art->textureSize = tilePixels * kTextureTiles;
+
+    parallelFor(kGroundCount, [&](int type) {
+        auto& versions = art->ground[static_cast<size_t>(type)];
+        Channels first;
+        for (int v = 0; v < kVariants; ++v) {
+            auto& version = versions[static_cast<size_t>(v)];
+            if (const auto hd = HdArt::loadMapArt(root, kGroundNames[static_cast<size_t>(type)], v + 1);
+                hd && (v == 0 || !versions[0].empty())) {
+                version = makeSeamless(SDLUtil::resizeImage(*hd, art->textureSize, art->textureSize));
+                if (v == 0) first = measure(version);
+                else matchColors(version, first);
+                continue;
+            }
+            if (v > 0) {
+                version = deriveVariant(versions[0], v);
+                continue;
+            }
+            if (type == kSeaLane) {
+                if (const auto ocean = HdArt::loadMapArt(root, kGroundNames[kOcean], 1)) {
+                    // Painted sea without a painted sea lane: a lighter sea fits better than pixel art.
+                    version = makeSeamless(SDLUtil::resizeImage(*ocean, art->textureSize, art->textureSize));
+                    for (size_t i = 0; i < version.pixels.size(); ++i) {
+                        if (i % 4 != 3) version.pixels[i] = toByte(static_cast<float>(version.pixels[i]) * 1.08f + 4.0f);
+                    }
+                    first = measure(version);
+                    continue;
+                }
+            }
+            const auto tile = type == kUnexplored
+                                  ? originalSprite(assetManager, phys.get(), Colonize::PhysMisc::FogOfWar, false)
+                                  : originalSprite(assetManager, terrain.get(), static_cast<size_t>(type), false);
+            const auto enlarged = SDLUtil::resizeImageNearest(tile, tilePixels, tilePixels);
+            version.width = art->textureSize;
+            version.height = art->textureSize;
+            version.pixels.resize(static_cast<size_t>(art->textureSize) * static_cast<size_t>(art->textureSize) * 4);
+            if (!enlarged.empty()) {
+                for (int y = 0; y < version.height; ++y) {
+                    for (int x = 0; x < version.width; x += tilePixels) {
+                        std::copy_n(enlarged.at(0, y % tilePixels), static_cast<size_t>(tilePixels) * 4, version.at(x, y));
+                    }
+                }
+            }
+            first = measure(version);
+        }
+    });
+
+    art->sprites.resize(phys->data->getSpriteCount());
+    parallelFor(static_cast<int>(art->sprites.size()), [&](int i) {
+        const auto index = static_cast<size_t>(i);
+        const bool used = (i >= Colonize::PhysBase::Mountain && i < Colonize::PhysBase::Road) ||
+                          (i >= Colonize::PhysBase::Resource && i <= Colonize::PhysSpecial::LostCityRumour) ||
+                          i == Colonize::PhysMisc::PlowedField;
+        if (!used) return;
+        const auto& sprite = phys->data->getSprite(index);
+        const int width = std::max(1, sprite.getWidth() * tilePixels / 16);
+        const int height = std::max(1, sprite.getHeight() * tilePixels / 16);
+        if (const auto hd = HdArt::loadSprite(root, "PHYS0.SS", index)) {
+            art->sprites[index] = SDLUtil::resizeImage(*hd, width, height);
+        } else {
+            art->sprites[index] =
+                SDLUtil::resizeImageNearest(originalSprite(assetManager, phys.get(), index, true), width, height);
+        }
+    });
+
+    constexpr std::array<const char*, 3> clumpNames = {"forest", "hill", "mountain"};
+    for (size_t kind = 0; kind < clumpNames.size(); ++kind) {
+        for (int v = 1; v <= kVariants; ++v) {
+            const auto hd = HdArt::loadMapArt(root, clumpNames[kind], v);
+            if (!hd) continue;
+            auto& sizes = art->clumps[kind].emplace_back(kClumpSizes.size());
+            parallelFor(static_cast<int>(sizes.size()), [&](int i) {
+                const auto index = static_cast<size_t>(i);
+                const int side = std::max(1, static_cast<int>(std::lround(kClumpSizes[index] * static_cast<float>(tilePixels))));
+                sizes[index] = SDLUtil::resizeImage(*hd, side, side);
+            });
+        }
+    }
+
+    // Border colors come from the ground art itself, so they fit whatever art is installed.
+    const auto average = [&](int type) { return measure(art->ground[static_cast<size_t>(type)][0]).mean; };
+    art->sand = mix(average(1), {255.0f, 255.0f, 255.0f}, 0.06f);
+    art->bank = scale(average(4), 0.72f);
+    const auto paletteColor = [&](uint8_t index, Rgb fallback) {
+        const auto palette = assetManager.getDefaultPalette();
+        if (!palette) return fallback;
+        const auto c = palette->getColor(index);
+        return Rgb{static_cast<float>(c.r), static_cast<float>(c.g), static_cast<float>(c.b)};
+    };
+    art->shallow = paletteColor(PaletteIndex::MapShallowWater, average(kOcean));
+    art->roadLight = paletteColor(PaletteIndex::MapRoad, scale(average(1), 0.7f));
+    art->roadDark = scale(art->roadLight, 0.72f);
+
+    _art[tilePixels] = art;
+    return art;
+}
+
+void LayeredMap::request(const Key& key, const GameState& gameState, const std::shared_ptr<const Art>& art,
+                         bool urgent) {
+    Chunk& chunk = _chunks[key];
+    if (chunk.checkedRevision == _revision) return;
+    chunk.checkedRevision = _revision;
+    ChunkInput input = readTiles(gameState, key.x, key.y, key.playerMask, key.resources);
+    if (chunk.hasRequest ? input == chunk.requested : (chunk.texture && input == chunk.painted)) return;
+
+    const std::lock_guard lock(_mutex);
+    std::erase_if(_jobs, [&](const Job& job) { return job.key == key; });
+    Job job{key, input, art, _generation};
+    if (urgent) _jobs.push_front(std::move(job));
+    else _jobs.push_back(std::move(job));
+    chunk.requested = input;
+    chunk.hasRequest = true;
+    _wake.notify_one();
+}
+
+void LayeredMap::collectResults(SDL_Renderer* renderer) {
+    std::vector<Result> results;
+    {
+        const std::lock_guard lock(_mutex);
+        results.swap(_results);
+    }
+    for (Result& result : results) {
+        const auto it = _chunks.find(result.key);
+        // An older job can finish after a newer request for the same place.
+        if (it == _chunks.end() || !it->second.hasRequest || it->second.requested != result.input) continue;
+        Chunk& chunk = it->second;
+        if (chunk.texture) {
+            SDL_UpdateTexture(chunk.texture, nullptr, result.image.pixels.data(), result.image.width * 4);
+        } else {
+            chunk.texture = HdArt::createTexture(renderer, result.image);
+        }
+        chunk.painted = result.input;
+        chunk.hasRequest = false;
+    }
+}
+
+void LayeredMap::waitForJobs() {
+    std::unique_lock lock(_mutex);
+    _finished.wait(lock, [this] { return _jobs.empty() && _running == 0; });
+}
+
+void LayeredMap::evict(int currentTilePixels) {
+    constexpr size_t budget = 384u * 1024u * 1024u;
+    const auto bytes = [](const Key& key) {
+        const auto side = static_cast<size_t>(key.tilePixels * kChunkTiles);
+        return side * side * 4;
+    };
+    size_t total = 0;
+    for (const auto& [key, chunk] : _chunks) {
+        if (chunk.texture) total += bytes(key);
+    }
+    while (total > budget) {
+        auto oldest = _chunks.end();
+        for (auto it = _chunks.begin(); it != _chunks.end(); ++it) {
+            const Chunk& chunk = it->second;
+            if (!chunk.texture || chunk.hasRequest || chunk.lastUsed == _frame) continue;
+            const bool better = oldest == _chunks.end() ||
+                                std::pair(it->first.tilePixels == currentTilePixels, chunk.lastUsed) <
+                                    std::pair(oldest->first.tilePixels == currentTilePixels, oldest->second.lastUsed);
+            if (better) oldest = it;
+        }
+        if (oldest == _chunks.end()) return; // everything left is on screen
+        total -= bytes(oldest->first);
+        SDL_DestroyTexture(oldest->second.texture);
+        _chunks.erase(oldest);
+    }
+}
+
+void LayeredMap::drawWater(SDL_Renderer* renderer, AssetManager& assetManager, const View& view) {
+    const int tilePixels = std::clamp(static_cast<int>(std::lround(std::max(view.tileWidth, view.tileHeight))), 8, 256);
+    if (!_water[0] || _waterTilePixels != tilePixels) {
+        // Painted at screen size, because small ripples flicker when the texture is scaled.
+        const int level = tilePixels <= 16 ? 16 : tilePixels <= 32 ? 32 : tilePixels <= 64 ? 64 : 128;
+        const auto art = getArt(assetManager, level);
+        if (!art) return;
+        const int side = tilePixels * kTextureTiles;
+        for (size_t i = 0; i < _water.size(); ++i) {
+            if (_water[i]) SDL_DestroyTexture(_water[i]);
+            _water[i] = HdArt::createTexture(renderer, SDLUtil::resizeImage(art->ground[kOcean][i], side, side));
+        }
+        _waterTilePixels = tilePixels;
+    }
+
+    const auto fill = [&](SDL_Texture* texture, float driftX, float driftY) {
+        if (!texture) return;
+        const float left = view.scrollX + driftX;
+        const float top = view.scrollY + driftY;
+        const int firstX = static_cast<int>(std::floor(left / kTextureTiles));
+        const int firstY = static_cast<int>(std::floor(top / kTextureTiles));
+        const auto toX = [&](int i) {
+            return view.area.x + static_cast<int>(std::lround((static_cast<float>(i * kTextureTiles) - left) * view.tileWidth));
+        };
+        const auto toY = [&](int i) {
+            return view.area.y + static_cast<int>(std::lround((static_cast<float>(i * kTextureTiles) - top) * view.tileHeight));
+        };
+        for (int y = firstY; toY(y) < view.area.y + view.area.h; ++y) {
+            for (int x = firstX; toX(x) < view.area.x + view.area.w; ++x) {
+                const SDL_Rect dst{toX(x), toY(y), toX(x + 1) - toX(x), toY(y + 1) - toY(y)};
+                SDL_RenderCopy(renderer, texture, nullptr, &dst);
+            }
+        }
+    };
+
+    fill(_water[0], 0.0f, 0.0f);
+    // A second, half-clear layer that drifts slowly makes the sea move.
+    const float time = view.animateWater ? static_cast<float>(SDL_GetTicks() % 3600000u) / 1000.0f : 0.0f;
+    if (_water[1]) {
+        SDL_SetTextureAlphaMod(_water[1], 110);
+        fill(_water[1], 0.11f * time + 0.15f * std::sin(time * 0.5f), 0.05f * time);
+    }
+}
+
+bool LayeredMap::render(SDL_Renderer* renderer, AssetManager& assetManager, const GameState& gameState,
+                        const View& view) {
+    if (!renderer || view.area.w <= 0 || view.area.h <= 0 || view.tileWidth <= 0.0f || view.tileHeight <= 0.0f ||
+        gameState.getMapWidth() == 0 || gameState.getMapHeight() == 0) {
+        return false;
+    }
+    const float tileSize = std::max(view.tileWidth, view.tileHeight);
+    int tilePixels = 16;
+    while (tilePixels < 128 && static_cast<float>(tilePixels) < 0.95f * tileSize) tilePixels *= 2;
+    const auto art = getArt(assetManager, tilePixels);
+    if (!art) return false;
+    ++_frame;
+
+    const int mapW = gameState.getMapWidth();
+    const int mapH = gameState.getMapHeight();
+    const int lastX = (mapW - 1) / kChunkTiles;
+    const int lastY = (mapH - 1) / kChunkTiles;
+    const auto chunkOf = [](float tile) { return static_cast<int>(std::floor(tile / kChunkTiles)); };
+    const int x1 = std::clamp(chunkOf(view.scrollX), 0, lastX);
+    const int y1 = std::clamp(chunkOf(view.scrollY), 0, lastY);
+    const int x2 = std::clamp(chunkOf(view.scrollX + static_cast<float>(view.area.w) / view.tileWidth), 0, lastX);
+    const int y2 = std::clamp(chunkOf(view.scrollY + static_cast<float>(view.area.h) / view.tileHeight), 0, lastY);
+
+    const auto keyAt = [&](int x, int y) { return Key{x, y, tilePixels, view.playerMask, view.resources}; };
+    const auto standIn = [&](Key key) -> SDL_Texture* { // the same place painted at another size
+        for (const int other : {64, 32, 128, 16}) {
+            key.tilePixels = other;
+            if (const auto it = _chunks.find(key); it != _chunks.end() && it->second.texture) {
+                it->second.lastUsed = _frame;
+                return it->second.texture;
+            }
+        }
+        return nullptr;
+    };
+
+    collectResults(renderer);
+    bool mustWait = view.waitForAll;
+    for (int y = y1; y <= y2; ++y) {
+        for (int x = x1; x <= x2; ++x) {
+            const Key key = keyAt(x, y);
+            request(key, gameState, art, true);
+            const Chunk& chunk = _chunks[key];
+            mustWait = mustWait || (!chunk.texture && !standIn(key));
+        }
+    }
+    if (mustWait) {
+        waitForJobs();
+        collectResults(renderer);
+    } else {
+        // Paint the surroundings ahead of time, so that dragging the map does not stutter.
+        for (int y = std::max(0, y1 - 1); y <= std::min(lastY, y2 + 1); ++y) {
+            for (int x = std::max(0, x1 - 1); x <= std::min(lastX, x2 + 1); ++x) {
+                if (x < x1 || x > x2 || y < y1 || y > y2) request(keyAt(x, y), gameState, art, false);
+            }
+        }
+    }
+
+    const bool hadClip = SDL_RenderIsClipEnabled(renderer) == SDL_TRUE;
+    SDL_Rect oldClip{};
+    SDL_RenderGetClipRect(renderer, &oldClip);
+    const auto screenX = [&](int tile) {
+        return view.area.x + static_cast<int>(std::lround((static_cast<float>(tile) - view.scrollX) * view.tileWidth));
+    };
+    const auto screenY = [&](int tile) {
+        return view.area.y + static_cast<int>(std::lround((static_cast<float>(tile) - view.scrollY) * view.tileHeight));
+    };
+    const SDL_Rect mapArea{screenX(0), screenY(0), screenX(mapW) - screenX(0), screenY(mapH) - screenY(0)};
+    SDL_Rect clip = view.area;
+    if (!SDL_IntersectRect(&view.area, &mapArea, &clip) ||
+        (hadClip && !SDL_IntersectRect(&clip, &oldClip, &clip))) {
+        return true;
+    }
+    SDL_RenderSetClipRect(renderer, &clip);
+
+    drawWater(renderer, assetManager, view);
+    for (int y = y1; y <= y2; ++y) {
+        for (int x = x1; x <= x2; ++x) {
+            const Key key = keyAt(x, y);
+            Chunk& chunk = _chunks[key];
+            chunk.lastUsed = _frame;
+            SDL_Texture* texture = chunk.texture ? chunk.texture : standIn(key);
+            if (!texture) continue;
+            const int left = screenX(x * kChunkTiles);
+            const int top = screenY(y * kChunkTiles);
+            const SDL_Rect dst{left, top, screenX((x + 1) * kChunkTiles) - left, screenY((y + 1) * kChunkTiles) - top};
+            SDL_RenderCopy(renderer, texture, nullptr, &dst);
+        }
+    }
+
+    SDL_RenderSetClipRect(renderer, hadClip ? &oldClip : nullptr);
+    evict(tilePixels);
+    return true;
+}
+
+} // namespace Viceroy

@@ -66,6 +66,10 @@ constexpr uint8_t MiniMapSavannah = 69;     // RGB(52, 129, 32) - Mini-map savan
 constexpr uint8_t MiniMapMarsh = 79;        // RGB(80, 89, 48) - Mini-map marsh murky green
 constexpr uint8_t MiniMapSwamp = 70;        // RGB(28, 109, 16) - Mini-map swamp dark green
 
+// Layered map borders (LayeredMap)
+constexpr uint8_t MapShallowWater = 55;     // RGB(93, 121, 186) - Water next to the coast
+constexpr uint8_t MapRoad = 85;             // RGB(133, 80, 28) - Road surface
+
 // European Nation Palette Indices (from NAMES.TXT @COUNTRY)
 constexpr uint8_t NationEngland = 12;     // Red
 constexpr uint8_t NationFrance = 9;       // Blue

@@ -65,3 +65,16 @@ target_include_directories(colony_verifier
         ${PROJECT_SOURCE_DIR}/src/viewer/src
 )
 
+
+add_executable(export_art
+    export_art.cpp
+)
+target_link_libraries(export_art
+    PRIVATE
+        colonize
+)
+target_include_directories(export_art
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/colonize/include
+        ${PROJECT_SOURCE_DIR}/src/viewer/src
+)

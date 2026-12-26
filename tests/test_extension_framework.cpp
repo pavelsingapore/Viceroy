@@ -787,6 +787,7 @@ void test_builtin_extensions_viceroy_options() {
   assert(displayDlg->findOptionIndexById("vsync") == 5);
   assert(displayDlg->findOptionIndexById("windowed_subscreens") == 6);
   assert(displayDlg->findOptionIndexById("subscreen_scale") == 7);
+  assert(displayDlg->findOptionIndexById("hd_art") == 8);
   assert(displayDlg->getOptions()[3].isDropdown());
   assert(displayDlg->getOptions()[3].choices.size() == 2);
 
@@ -895,6 +896,7 @@ void test_client_config_roundtrip() {
   assert(cfg.isWindowedSubScreensEnabled());
   assert(cfg.getSubScreenScale() == 3);
   assert(cfg.isModernMapControlsEnabled());
+  assert(cfg.isHdArtEnabled());
   assert(!Viceroy::ClientConfig::defaultSavesDir().empty());
 
 #ifndef _WIN32
@@ -980,6 +982,7 @@ void test_client_config_roundtrip() {
   cfg.setWindowedSubScreensEnabled(true);
   cfg.setSubScreenScale(2);
   cfg.setModernMapControlsEnabled(false);
+  cfg.setHdArtEnabled(false);
   cfg.setCustomBool("custom_flag", true);
   cfg.setCustomString("theme_mode", "classic");
   assert(cfg.save());
@@ -1016,6 +1019,7 @@ void test_client_config_roundtrip() {
   assert(reloaded.isWindowedSubScreensEnabled());
   assert(reloaded.getSubScreenScale() == 2);
   assert(!reloaded.isModernMapControlsEnabled());
+  assert(!reloaded.isHdArtEnabled());
 
   // A config from before subscreen_scale hands its explicit UI scale to the
   // floating windows and returns the map to Auto

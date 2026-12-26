@@ -1,0 +1,45 @@
+# High-Resolution Art and the Layered Map
+
+Viceroy can show high-resolution PNG art in place of the original 1994 images. Every file is optional: an image without a replacement uses the original art, so old and new images can be mixed. The feature changes drawing only. Rules, map data and saved games are untouched.
+
+Never commit original game art, or art redrawn from it, to this repository.
+
+## Turning it on
+
+The option is **High-Resolution Art & Map** (`hd_art`, on by default) under **Viceroy Options -> Advanced -> Display & Scaling**. When it is off, the game draws the original map and art.
+
+The game uses the first `hd` folder that exists:
+
+1. `--hd-art=<dir>`
+2. `<folder of the program>/hd`
+3. `<folder of the program>/../hd`
+4. `<folder of the program>/../share/Viceroy/hd`
+5. `./hd`
+
+Without any `hd` folder, the layered map is still used, painted from the original terrain sprites.
+
+## Files
+
+| Path | Replaces |
+| :--- | :--- |
+| `hd/pictures/NAME.png` | `NAME.PIK`. Same proportions as the original. |
+| `hd/sprites/SHEET/NNN.png` | Sprite `NNN` (three digits, from `000`) of `SHEET.SS`. |
+| `hd/sprites/ICONS/NNN_sea.png` | The same ship while it is at sea on the map, with a waterline and wake. Falls back to `NNN.png`. |
+| `hd/map/NAME_1.png` ... `NAME_3.png` | Repeating ground texture. Names: `tundra`, `desert`, `plains`, `prairie`, `grassland`, `savannah`, `marsh`, `swamp`, `scrub`, `arctic`, `ocean`, `sealane`, `unexplored`. |
+| `hd/map/forest_1..3.png`, `hill_1..3.png`, `mountain_1..3.png` | Transparent clumps placed on top of the ground. |
+
+- A sprite must fill exactly the frame of the original sprite, transparent parts included. About 16 times the original size is enough.
+- Ground textures are square, repeat at their edges, and cover 4x4 map tiles (1024 px is a good size). Variants should differ only a little.
+- A clump is framed as one map tile. The game shrinks, moves and clips clumps beside water, so the art needs no margin.
+- The layered map does not use these `PHYS0` sprites: 000-031, 080-088, 104-147, 150-153.
+
+`export_art <game data dir> <out dir>` (in `tools/`) writes the original images under these names, as a starting point.
+
+## How it works
+
+- `ImageUtils` (`sdlutil`) reads PNG files with `stb_image.h` (public domain) and resizes them.
+- `HdArt` attaches larger textures to an original-size base texture. Layout code keeps reading the original size, and `HdArt::renderCopy`, used instead of `SDL_RenderCopy`, picks the best size. Source rectangles stay in original pixels. New drawing code should use `HdArt::renderCopy`.
+- `LayeredMap` paints the map in chunks of 8x8 tiles on worker threads, at 16 to 128 pixels per tile. Land is transparent over two water layers. Tile shapes serve only as soft masks between terrain types; rivers and roads are curves; clumps and resources go on top. A chunk is painted again only when its tiles change, and chunks not in use are dropped above a memory limit.
+- Units, villages, colonies and labels are drawn over the map each frame.
+
+`layered_map_tests` checks that each tile shows its own terrain, that hidden tiles stay hidden, that chunks join without a seam, and that replaced images keep their original size.

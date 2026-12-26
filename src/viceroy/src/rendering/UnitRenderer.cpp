@@ -34,10 +34,11 @@ void UnitRenderer::render(SDL_Renderer* renderer,
                           bool isStacked,
                           const Colonize::Palette* palette,
                           const Colonize::GameData* gameData,
-                          int humanNation) {
+                          int humanNation,
+                          bool atSea) {
     EntityRenderer::renderUnitComposite(renderer, icons, tinyFont, _glyphCache, unit,
                                         screenCellX, screenCellY, zoomFactor, scaleX, scaleY,
-                                        isStacked, palette, gameData, humanNation);
+                                        isStacked, palette, gameData, humanNation, atSea);
 }
 
 void UnitRenderer::renderVirtual(SDL_Renderer* renderer,

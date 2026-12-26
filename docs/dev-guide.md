@@ -48,7 +48,7 @@ Viceroy/
 │   └── viewer/         # Interactive SDL2 inspection viewer using Strategy Pattern:
 │       └── strategies/ # Dedicated strategy viewers (Map, Sprite, Picture, Font, Animation, Audio, Soundtrack, Palette)
 ├── tools/              # Diagnostic utilities (font_inspector, check_font, compare_sprites, find_colors, colony_verifier)
-├── tests/              # 16 CTest executables across 17 test source files (colonize_tests..extension_tests)
+├── tests/              # 17 CTest executables across 18 test source files (colonize_tests..layered_map_tests)
 ├── extensions/         # Built-in *.EXT companion text asset overlays (see extensions/README.md)
 └── docs/               # Technical references (sound effects, music tracks, architecture notes)
 ```
@@ -133,7 +133,7 @@ cmake --build build -j$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || ec
 Compiled executables are placed in `build/bin/`:
 - `build/bin/viceroy` — Main game client
 - `build/bin/viewer` — Asset inspection and export tool
-- `build/bin/colonize_tests`, `build/bin/movement_tests`, `build/bin/turn_tests`, `build/bin/colony_founding_tests`, `build/bin/congress_tests`, `build/bin/labor_adviser_tests`, `build/bin/native_tests`, `build/bin/combat_tests`, `build/bin/revolution_tests`, `build/bin/reports_tests`, `build/bin/trade_route_tests`, `build/bin/ai_tests`, `build/bin/new_game_setup_tests`, `build/bin/map_generator_tests`, `build/bin/epic12_tests`, `build/bin/extension_tests` — Automated unit test suites
+- `build/bin/colonize_tests`, `build/bin/movement_tests`, `build/bin/turn_tests`, `build/bin/colony_founding_tests`, `build/bin/congress_tests`, `build/bin/labor_adviser_tests`, `build/bin/native_tests`, `build/bin/combat_tests`, `build/bin/revolution_tests`, `build/bin/reports_tests`, `build/bin/trade_route_tests`, `build/bin/ai_tests`, `build/bin/new_game_setup_tests`, `build/bin/map_generator_tests`, `build/bin/epic12_tests`, `build/bin/extension_tests`, `build/bin/layered_map_tests` — Automated unit test suites
 - `build/bin/font_inspector`, `build/bin/check_font`, `build/bin/compare_sprites`, `build/bin/find_colors`, `build/bin/colony_verifier` — Diagnostic tools
 
 ### Installing & Packaging
@@ -265,6 +265,7 @@ Run any of the test suite binaries from the repository root:
 ./build/bin/map_generator_tests
 ./build/bin/epic12_tests
 ./build/bin/extension_tests
+./build/bin/layered_map_tests
 ```
 
 Run the game with optional user/scenario `*.EXT` overlay directories via `--ext=<dir>` (repeatable; see [extensions/README.md](../extensions/README.md)), custom user `.VSV` save directory via `--saves=<dir>` (or `VICEROY_SAVES_PATH` / `[paths] saves_path`), and optional global client config path via `--config=<path>` (defaults to platform user config directory `viceroy.cfg`).

@@ -1,4 +1,5 @@
 #include "screens/EuropeScreen.h"
+#include "rendering/HdArt.h"
 #include "PaletteConstants.h"
 #include "game/MovementSystem.h"
 #include "game/TradeRouteSystem.h"
@@ -1869,7 +1870,7 @@ void EuropeScreen::render(SDL_Renderer *renderer) {
     if (pik && pik->texture) {
       SDL_Rect dst{0, 0, static_cast<int>(320.0f * sx),
                    static_cast<int>(200.0f * sy)};
-      SDL_RenderCopy(renderer, pik->texture, nullptr, &dst);
+      HdArt::renderCopy(renderer, pik->texture, nullptr, &dst);
     }
   }
 

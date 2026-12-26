@@ -1,4 +1,5 @@
 #include "screens/MainMenuScreen.h"
+#include "rendering/HdArt.h"
 #include "game/ClientConfig.h"
 #include "game/OptionRegistry.h"
 #include "managers/AssetManager.h"
@@ -493,7 +494,7 @@ void MainMenuScreen::render(SDL_Renderer* renderer) {
         const int imgW = (_backgroundTexture->width > 0) ? _backgroundTexture->width : 320;
         const int imgH = (_backgroundTexture->height > 0) ? _backgroundTexture->height : 200;
         const SDL_Rect bgRect = computeCoverBackgroundRect(screenW, screenH, imgW, imgH, aspectY);
-        SDL_RenderCopy(renderer, _backgroundTexture->texture, nullptr, &bgRect);
+        HdArt::renderCopy(renderer, _backgroundTexture->texture, nullptr, &bgRect);
     }
 
     // Render active options dialog or UI-scaled main menu dialog (hidden while paused behind a sub-screen)

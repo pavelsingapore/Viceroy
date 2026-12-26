@@ -1,4 +1,5 @@
 #include "rendering/TileRenderer.h"
+#include "rendering/HdArt.h"
 #include "widgets/TerrainBlender.h"
 #include "widgets/RoadRenderer.h"
 #include "managers/AssetManager.h"
@@ -464,7 +465,7 @@ void TileRenderer::renderTile(SDL_Renderer* renderer,
     int baseIndex = getTerrainTileIndex(terrainByte, tileY, gameState.getMapHeight());
     SDL_Texture* baseTex = terrainSS->getSprite(static_cast<size_t>(baseIndex));
     if (baseTex) {
-        SDL_RenderCopy(renderer, baseTex, nullptr, &dstRect);
+        HdArt::renderCopy(renderer, baseTex, nullptr, &dstRect);
     }
 
     // 2. Terrain blending
@@ -484,7 +485,7 @@ void TileRenderer::renderTile(SDL_Renderer* renderer,
         for (int physIdx : getPhysSpriteIndices(gameState, tileX, tileY)) {
             SDL_Texture* tex = physSS->getSprite(static_cast<size_t>(physIdx));
             if (tex) {
-                SDL_RenderCopy(renderer, tex, nullptr, &dstRect);
+                HdArt::renderCopy(renderer, tex, nullptr, &dstRect);
             }
         }
     }
@@ -496,7 +497,7 @@ void TileRenderer::renderTile(SDL_Renderer* renderer,
             if (impIdx >= 0) {
                 SDL_Texture* tex = physSS->getSprite(static_cast<size_t>(impIdx));
                 if (tex) {
-                    SDL_RenderCopy(renderer, tex, nullptr, &dstRect);
+                    HdArt::renderCopy(renderer, tex, nullptr, &dstRect);
                 }
             }
         }
@@ -507,7 +508,7 @@ void TileRenderer::renderTile(SDL_Renderer* renderer,
                 SDL_Texture* tex = physSS->getSprite(static_cast<size_t>(resIdx));
                 if (tex) {
                     SDL_Rect resDst = computeResourceDestRect(dstRect, virtualTileSize);
-                    SDL_RenderCopy(renderer, tex, nullptr, &resDst);
+                    HdArt::renderCopy(renderer, tex, nullptr, &resDst);
                 }
             }
         }
@@ -518,7 +519,7 @@ void TileRenderer::renderTile(SDL_Renderer* renderer,
         for (int roadIdx : RoadRenderer::getRoadSpriteIndices(gameState, tileX, tileY)) {
             SDL_Texture* tex = physSS->getSprite(static_cast<size_t>(roadIdx));
             if (tex) {
-                SDL_RenderCopy(renderer, tex, nullptr, &dstRect);
+                HdArt::renderCopy(renderer, tex, nullptr, &dstRect);
             }
         }
     }

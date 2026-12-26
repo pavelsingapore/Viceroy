@@ -1,4 +1,5 @@
 #include "RenderUtils.h"
+#include "rendering/HdArt.h"
 
 #include <algorithm>
 #include <cassert>
@@ -158,7 +159,7 @@ bool fillTiledTexture(SDL_Renderer* renderer,
                 std::max(1, srcW),
                 std::max(1, srcH)
             };
-            SDL_RenderCopy(renderer, texture, &src, &dst);
+            HdArt::renderCopy(renderer, texture, &src, &dst);
         }
     }
     return true;
@@ -225,7 +226,7 @@ bool drawSprite(SDL_Renderer* renderer,
         static_cast<int>(std::lround(sw * scaleX)),
         static_cast<int>(std::lround(sh * scaleY))
     };
-    SDL_RenderCopy(renderer, tex, nullptr, &r);
+    HdArt::renderCopy(renderer, tex, nullptr, &r);
     return true;
 }
 
@@ -249,7 +250,7 @@ bool drawSpriteScaled(SDL_Renderer* renderer,
         static_cast<int>(std::lround(vw * scaleX)),
         static_cast<int>(std::lround(vh * scaleY))
     };
-    SDL_RenderCopy(renderer, tex, nullptr, &r);
+    HdArt::renderCopy(renderer, tex, nullptr, &r);
     return true;
 }
 
@@ -283,7 +284,7 @@ bool drawSpriteShadow(SDL_Renderer* renderer,
         static_cast<int>(std::lround(sh * scaleY))
     };
     SDL_SetTextureColorMod(tex, 0, 0, 0);
-    SDL_RenderCopy(renderer, tex, nullptr, &shadowR);
+    HdArt::renderCopy(renderer, tex, nullptr, &shadowR);
     SDL_SetTextureColorMod(tex, 255, 255, 255);
 
     SDL_Rect r{
@@ -292,7 +293,7 @@ bool drawSpriteShadow(SDL_Renderer* renderer,
         static_cast<int>(std::lround(sw * scaleX)),
         static_cast<int>(std::lround(sh * scaleY))
     };
-    SDL_RenderCopy(renderer, tex, nullptr, &r);
+    HdArt::renderCopy(renderer, tex, nullptr, &r);
     return true;
 }
 
@@ -365,7 +366,7 @@ int drawText(SDL_Renderer* renderer,
         }
 
         SDL_Rect dstRect = {startX, y, cached->width, cached->height};
-        SDL_RenderCopy(renderer, cached->texture, nullptr, &dstRect);
+        HdArt::renderCopy(renderer, cached->texture, nullptr, &dstRect);
         return cached->height;
     }
 
@@ -397,7 +398,7 @@ int drawText(SDL_Renderer* renderer,
     }
 
     SDL_Rect dstRect = {startX, y, scaledTextWidth, scaledTextHeight};
-    SDL_RenderCopy(renderer, texture, nullptr, &dstRect);
+    HdArt::renderCopy(renderer, texture, nullptr, &dstRect);
 
     if (textCache) {
         CachedTextEntry entry;

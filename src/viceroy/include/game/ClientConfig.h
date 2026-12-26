@@ -116,6 +116,10 @@ public:
     bool isModernMapControlsEnabled() const { return _modernMapControls; }
     void setModernMapControlsEnabled(bool enabled) { _modernMapControls = enabled; }
 
+    // High-resolution replacement art and the layered map (off = original tiles and sprites)
+    bool isHdArtEnabled() const { return _hdArt; }
+    void setHdArtEnabled(bool enabled) { _hdArt = enabled; }
+
     // Volume percentages 0..100
     int getMasterVolumePercent() const { return _masterVolume; }
     void setMasterVolumePercent(int percent);
@@ -175,6 +179,7 @@ private:
     bool _windowedSubScreens = true;
     int _subScreenScale = kDefaultSubScreenScale;
     bool _modernMapControls = true;
+    bool _hdArt = true;
     int _masterVolume = 100;
     int _musicVolume = 75;
     int _sfxVolume = 75;
