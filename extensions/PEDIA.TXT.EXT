@@ -1,0 +1,125 @@
+;
+;       Viceroy Built-in Colonizopedia Extensions
+;       Non-destructive overlay for PEDIA.TXT (never modifies original PEDIA.TXT)
+;
+;       The original file lists twelve Miscellaneous topics without articles.
+;       MISC0 to MISC11 follow the order of that list.
+;
+
+@MISC0
+^{Disband}
+Disbanding a unit removes it from the game for good. You get nothing back for
+it, so it is a last resort for units that you can no longer use.
+^
+{Select a unit and press Shift and D, or choose Disband Unit in the Orders
+menu. The game asks before it removes the unit.}
+
+@MISC1
+^{Fortify}
+A fortified unit digs in and waits for the enemy. It keeps its place, and the
+game no longer asks you for its orders. Ships cannot fortify.
+^
+{Select a unit and press F. From the next turn on it defends with a bonus of
+50%. In a colony, a stockade, fort or fortress adds a much larger bonus of its
+own.}
+
+@MISC2
+^{Plowing}
+Pioneers can improve the land around a colony. Forest has to be cleared before
+the land can be plowed, and mountains cannot be plowed at all.
+^
+Plowed land gives more food, sugar, tobacco and cotton. Clearing a forest also
+sends 20 lumber to your nearest colony.
+^
+{Select a pioneer and press P. Clearing takes 8 turns and plowing takes 5. A
+hardy pioneer needs about half the time. Each job uses up 20 tools.}
+
+@MISC3
+^{Roads}
+Units travel quickly along roads: a step from one road or colony to the next
+costs only a third of a move. Wagon trains need a road to cross mountains.
+^
+A road also helps those who work on the land. It raises the yield of furs,
+lumber, ore and silver.
+^
+{Select a pioneer and press R. A road takes 3 turns, or 2 for a hardy pioneer,
+and uses up 20 tools.}
+
+@MISC4
+^{Sentry}
+A unit on sentry duty rests where it stands, and the game no longer asks you
+for its orders. Unlike a fortified unit, it gets no bonus when it is attacked.
+^
+Units on sentry duty in a colony go aboard when a ship leaves port, as long as
+the ship has room for them.
+^
+{Select a unit and press S. Select it again when you need it.}
+
+@MISC5
+^{Trade Route}
+Wagon trains and ships can carry goods between your colonies on their own. A
+trade route tells them where to stop, and what to load and unload there.
+^
+{Create the route in the Trade menu. Then select a wagon train or a ship and
+choose Begin Trade Route in the Orders menu.}
+
+@MISC6
+^{Veteran Units}
+Veteran soldiers and dragoons fight better than others: they get a bonus of 50%
+both when they attack and when they defend.
+^
+{With George Washington in the Continental Congress, every soldier or dragoon
+who wins a battle becomes a veteran. In the War of Independence, veterans who
+win a battle join the Continental Army or the Continental Cavalry.}
+
+@MISC7
+^{Prices}
+European prices follow your trade. When you sell a lot of one kind of goods,
+its price falls. When you buy a lot of it, its price rises.
+^
+{Sell several kinds of goods instead of a single one. The Dutch can sell twice
+as much as others before a price falls. The Economic Adviser shows all prices.}
+
+@MISC8
+^{Taxes}
+The King takes a share of everything that you sell in Europe, and from time to
+time he asks for a larger one.
+^
+You can refuse with a party that throws goods into the sea. The tax then stays
+as it was, but those goods are boycotted: Europe no longer trades them with you.
+^
+{To end a boycott, pay the back taxes. Jakob Fugger in the Continental Congress
+ends all boycotts at once. After independence there is no tax at all.}
+
+@MISC9
+^{Liberty Bells}
+Liberty bells stand for the wish to be free. They come from the town hall,
+where elder statesmen do the best work. A printing press and a newspaper
+increase their number.
+^
+Bells bring founding fathers into the Continental Congress, and they make
+colonists join the Sons of Liberty.
+^
+{Every worker in a colony produces more when half of its people are Sons of
+Liberty, and more again when all of them are.}
+
+@MISC10
+^{Crosses}
+Crosses stand for religious freedom, which draws people from Europe to the New
+World. Every colony makes a few. A church, a cathedral and the preachers who
+work there make more.
+^
+{When you have enough crosses, a new colonist waits for you on the docks in
+Europe. The more people you have, the more crosses the next one takes. The
+English need a third fewer.}
+
+@MISC11
+^{Hammers}
+Hammers measure the work on a building, a ship or another project in a colony.
+Carpenters make them out of lumber, one hammer for each lumber.
+^
+{Put colonists in the carpenter's shop and keep it supplied with lumber. Larger
+projects also need tools. If you cannot wait, you can pay for the rest of the
+work with gold.}
+
+@END
