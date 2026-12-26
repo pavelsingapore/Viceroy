@@ -1688,7 +1688,7 @@ void test_option_registry_dialog_sync() {
   assert(dlg->isOptionCheckedById("enforce_classic_limits") == true);
   assert(dlg->isOptionCheckedById("allow_river_navigation") == false);
   assert(dlg->isOptionCheckedById("smooth_zoom") == false);
-  assert(dlg->isOptionCheckedById("windowed_subscreens") == false);
+  assert(dlg->isOptionCheckedById("windowed_subscreens") == true);
 
   // Toggle only campaign options -> globalConfigChanged must remain false
   dlg->activateOption(0); // uncheck enforce_classic_limits
@@ -1702,17 +1702,17 @@ void test_option_registry_dialog_sync() {
   // Toggle global options -> globalConfigChanged must be true and persist to
   // ClientConfig
   dlg->activateOption(2); // check smooth_zoom
-  dlg->activateOption(3); // check windowed_subscreens
+  dlg->activateOption(3); // uncheck windowed_subscreens
   registry.saveDialogStates(*dlg, ctx, &globalChanged);
   assert(globalChanged == true);
   assert(cfg.isSmoothMouseWheelZoomEnabled() == true);
-  assert(cfg.isWindowedSubScreensEnabled() == true);
+  assert(cfg.isWindowedSubScreensEnabled() == false);
   assert(cfg.save());
 
   Viceroy::ClientConfig reloadedCfg;
   assert(reloadedCfg.load(cfgPath));
   assert(reloadedCfg.isSmoothMouseWheelZoomEnabled() == true);
-  assert(reloadedCfg.isWindowedSubScreensEnabled() == true);
+  assert(reloadedCfg.isWindowedSubScreensEnabled() == false);
 }
 
 void test_dropdown_ext_parsing_and_dialog_interaction() {
@@ -2708,6 +2708,7 @@ void test_main_menu_viceroy_options_and_campaign_disable() {
     assert(ngFullVp.w == 1130 && ngFullVp.h == 706);
 
     mmCfg.setWindowedSubScreensEnabled(true);
+    mmCfg.setSubScreenScale(0); // same as the menu's UI scale
     mmSm.applyDisplayConfig();
     assert(mmSm.isScreenWindowed(*ngScreen));
     const SDL_Rect ngWinVp = mmSm.getViewportForScreen(*ngScreen);
