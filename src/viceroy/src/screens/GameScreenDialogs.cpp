@@ -626,7 +626,7 @@ void GameScreen::promptLandfallDialog(int shipUnitIndex, int targetX, int target
                 if (const auto* ship = gameState().getUnit(shipUnitIndex)) {
                     gameState().setActiveUnitMapPosition(ship->x, ship->y);
                     _mapViewport.setSelectedTile(ship->x, ship->y);
-                    _mapViewport.centerOnSelectedTile();
+                    followMovingUnit();
 
                     startUnitMoveAnimation(firstUnit, ship->x, ship->y, targetX, targetY, {}, false);
                 }
@@ -1539,6 +1539,13 @@ void GameScreen::closeActiveDialog() {
             const auto* loadedUnit = (loadedActive >= 0) ? _gameState->getUnit(loadedActive) : nullptr;
             if (!loadedUnit || loadedUnit->type == 0xFF || loadedUnit->isInEuropeOrTransit()) {
                 UnitActionSystem::focusNextMovableUnit(*_gameState);
+            }
+            if (isModernMapControls()) {
+                if (const auto* u = _gameState->getUnit(_gameState->getActiveUnitIndex())) {
+                    _mapViewport.setSelectedTile(u->x, u->y);
+                    _mapViewport.centerOnSelectedTile();
+                }
+                _gameState->setActiveUnitIndex(-1);
             }
             if (_aiTurnManager && _gameState && getGameData()) {
                 _aiTurnManager->initializeDefaults(*_gameState, *getGameData());

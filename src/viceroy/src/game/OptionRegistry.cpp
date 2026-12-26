@@ -736,6 +736,45 @@ void OptionRegistry::registerBuiltinViceroyOptions() {
         {},
         {}
     });
+
+    registerChoiceOption(ChoiceOptionBinding{
+        "subscreen_scale",
+        OptionScope::GlobalConfig,
+        {},
+        [](const OptionContext& ctx, const std::vector<std::string>& choices) {
+            if (!ctx.clientConfig || choices.empty()) {
+                return 0;
+            }
+            return std::clamp(ctx.clientConfig->getSubScreenScale(),
+                              0, static_cast<int>(choices.size()) - 1);
+        },
+        [](OptionContext& ctx, int idx, const std::string&) {
+            if (ctx.clientConfig) {
+                ctx.clientConfig->setSubScreenScale(idx);
+            }
+        },
+        [](OptionContext& ctx, int, const std::string&) {
+            if (ctx.onDisplayConfigChanged) {
+                ctx.onDisplayConfigChanged();
+            }
+        },
+        {}
+    });
+
+    registerBoolOption(BooleanOptionBinding{
+        "modern_map_controls",
+        OptionScope::GlobalConfig,
+        [](const OptionContext& ctx) {
+            return ctx.clientConfig ? ctx.clientConfig->isModernMapControlsEnabled() : false;
+        },
+        [](OptionContext& ctx, bool val) {
+            if (ctx.clientConfig) {
+                ctx.clientConfig->setModernMapControlsEnabled(val);
+            }
+        },
+        {},
+        {}
+    });
 }
 
 bool OptionRegistry::hasRegisteredOptions(const Dialog& dialog) const {

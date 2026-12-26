@@ -281,7 +281,9 @@ bool ClientConfig::load(const std::string& path) {
     _unitFastMoveSpeedMs = 250;
     _skipOpeningCinematic = false;
     _smoothMouseWheelZoom = false;
-    _windowedSubScreens = false;
+    _windowedSubScreens = true;
+    _subScreenScale = kDefaultSubScreenScale;
+    _modernMapControls = true;
     _masterVolume = 100;
     _musicVolume = 75;
     _sfxVolume = 75;
@@ -304,6 +306,7 @@ bool ClientConfig::load(const std::string& path) {
     }
 
     bool sawUseCustomSoundFont = false;
+    bool sawSubScreenScale = false;
     std::string line;
     while (std::getline(in, line)) {
         if (!line.empty() && line.back() == '\r') {
@@ -419,6 +422,16 @@ bool ClientConfig::load(const std::string& path) {
             if (auto b = parseBool(val)) {
                 _windowedSubScreens = *b;
             }
+        } else if (key == "subscreen_scale") {
+            sawSubScreenScale = true;
+            try {
+                setSubScreenScale(std::stoi(val));
+            } catch (...) {
+            }
+        } else if (key == "modern_map_controls") {
+            if (auto b = parseBool(val)) {
+                _modernMapControls = *b;
+            }
         } else if (auto b = parseBool(val)) {
             _customBools[key] = *b;
         } else {
@@ -428,6 +441,16 @@ bool ClientConfig::load(const std::string& path) {
 
     if (!sawUseCustomSoundFont && !_soundFontPath.empty()) {
         _useCustomSoundFont = true;
+    }
+
+    // Files written before sub-screens had their own scale: ui_scale was the only way to size the
+    // floating windows, so hand that size to the windows and return the map to Auto.
+    if (!sawSubScreenScale) {
+        _windowedSubScreens = true;
+        if (_uiScale > 0) {
+            setSubScreenScale(_uiScale);
+            _uiScale = 0;
+        }
     }
 
     return true;
@@ -468,7 +491,9 @@ bool ClientConfig::save(const std::string& path) const {
             << "scaling_filter = " << scalingFilterToString(_scalingFilter) << "\n"
             << "vsync = " << (_vsync ? "true" : "false") << "\n"
             << "windowed_subscreens = " << (_windowedSubScreens ? "true" : "false") << "\n"
+            << "subscreen_scale = " << _subScreenScale << "\n"
             << "\n[controls]\n"
+            << "modern_map_controls = " << (_modernMapControls ? "true" : "false") << "\n"
             << "edge_scroll = " << edgeScrollModeToString(_edgeScrollMode) << "\n"
             << "edge_scroll_speed = " << edgeScrollSpeedToString(_edgeScrollSpeed) << "\n"
             << "animation_speed = " << unitAnimationSpeedToString(_animationSpeed) << "\n"
@@ -519,6 +544,10 @@ bool ClientConfig::save(const std::string& path) const {
 
 void ClientConfig::setUiScale(int scale) {
     _uiScale = std::clamp(scale, 0, 8);
+}
+
+void ClientConfig::setSubScreenScale(int scale) {
+    _subScreenScale = std::clamp(scale, 0, 4);
 }
 
 void ClientConfig::setWindowSize(int width, int height) {

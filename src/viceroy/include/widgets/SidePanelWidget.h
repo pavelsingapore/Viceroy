@@ -70,6 +70,7 @@ public:
     static constexpr int kSettlementClickTopOffsetY = 63;
     static constexpr int kSettlementClickBottomOffsetY = 153;
     static constexpr int kForeignTurnStripeHeight = 8;
+    static constexpr int kUnitsAwaitingHintHeight = 18;
 
     struct PanelLayout {
         int screenX = kVirtualX;
@@ -108,6 +109,11 @@ public:
 
     void setAwaitingEndOfTurn(bool awaiting) { _awaitingEndOfTurn = awaiting; }
     bool isAwaitingEndOfTurn() const { return _awaitingEndOfTurn; }
+
+    // Units still waiting for orders while none is selected (modern map controls); 0 hides the hint.
+    void setUnitsAwaitingOrders(int count) { _unitsAwaitingOrders = count; }
+    int getUnitsAwaitingOrders() const { return _unitsAwaitingOrders; }
+    bool isPointInUnitsAwaitingHint(int screenX, int screenY) const;
 
     void setForeignTurnOwner(int owner) { _foreignTurnOwner = owner; }
     void clearForeignTurnOwner() { _foreignTurnOwner = -1; }
@@ -166,6 +172,8 @@ public:
     static uint8_t getEndOfTurnBlinkColorIndex(bool blinkVisible);
     static std::string getWaitingForTurnLabel(const LabelManager* labels, const Colonize::GameData* gameData);
     static std::string getPressSpaceToSkipLabel(const LabelManager* labels, const Colonize::GameData* gameData);
+    static std::string getUnitsAwaitingOrdersLabel(int count, const LabelManager* labels, const Colonize::GameData* gameData);
+    static std::string getNextUnitHintLabel(const LabelManager* labels, const Colonize::GameData* gameData);
     static std::string getForeignTurnFactionName(int owner, const Colonize::GameData* gameData);
     static uint8_t getForeignTurnColorIndex(int owner, const Colonize::GameData* gameData);
     static uint8_t getForeignTurnDarkColorIndex(int owner, const Colonize::GameData* gameData);
@@ -225,6 +233,7 @@ private:
     float _cachedTextScaleX = 0.0f;
     float _cachedTextScaleY = 0.0f;
     bool _awaitingEndOfTurn = false;
+    int _unitsAwaitingOrders = 0;
     int _foreignTurnOwner = -1;
     bool _canSkipForeignTurn = false;
 };

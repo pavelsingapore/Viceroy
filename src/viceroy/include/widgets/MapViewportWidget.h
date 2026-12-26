@@ -51,6 +51,7 @@ public:
     void handleMouseClick(int screenX, int screenY);
     void handleRightClick(int screenX, int screenY);
     void nudgeScroll(int nativePixelsX, int nativePixelsY);
+    void panByScreenPixels(int screenDeltaX, int screenDeltaY);
     void updateAutoScroll(float deltaTime);
     void updateZoom(float deltaTime);
 

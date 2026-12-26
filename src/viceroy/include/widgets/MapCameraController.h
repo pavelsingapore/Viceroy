@@ -52,6 +52,7 @@ public:
     void clampScrollFloat(float zoomLevel, int mapWidth, int mapHeight);
     void nudgeScroll(int nativePixelsX, int nativePixelsY, int zoomLevel, int mapWidth, int mapHeight);
     void nudgeScrollFloat(int nativePixelsX, int nativePixelsY, float zoomLevel, int mapWidth, int mapHeight);
+    void panByScreenPixels(int screenDeltaX, int screenDeltaY, float zoomLevel, int mapWidth, int mapHeight);
     void centerOnTile(int tileX, int tileY, int zoomLevel, int mapWidth, int mapHeight);
     void centerOnTileFloat(int tileX, int tileY, float zoomLevel, int mapWidth, int mapHeight);
     void centerOnSelectedTile(int zoomLevel, int mapWidth, int mapHeight);

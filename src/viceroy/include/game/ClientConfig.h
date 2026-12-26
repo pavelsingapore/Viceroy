@@ -40,6 +40,8 @@ enum class UnitAnimationSpeed {
  */
 class ClientConfig {
 public:
+    static constexpr int kDefaultSubScreenScale = 3;
+
     ClientConfig() = default;
 
     static std::string defaultConfigPath();
@@ -106,6 +108,14 @@ public:
     bool isWindowedSubScreensEnabled() const { return _windowedSubScreens; }
     void setWindowedSubScreensEnabled(bool enabled) { _windowedSubScreens = enabled; }
 
+    // Scale of floating windowed sub-screens: 0 = same as the map's UI scale, 1..4 = explicit multiplier
+    int getSubScreenScale() const { return _subScreenScale; }
+    void setSubScreenScale(int scale);
+
+    // Drag-to-pan map, click-to-select units, right-click to move (off = classic DOS behaviour)
+    bool isModernMapControlsEnabled() const { return _modernMapControls; }
+    void setModernMapControlsEnabled(bool enabled) { _modernMapControls = enabled; }
+
     // Volume percentages 0..100
     int getMasterVolumePercent() const { return _masterVolume; }
     void setMasterVolumePercent(int percent);
@@ -162,7 +172,9 @@ private:
     int _unitFastMoveSpeedMs = 250;
     bool _skipOpeningCinematic = false;
     bool _smoothMouseWheelZoom = false;
-    bool _windowedSubScreens = false;
+    bool _windowedSubScreens = true;
+    int _subScreenScale = kDefaultSubScreenScale;
+    bool _modernMapControls = true;
     int _masterVolume = 100;
     int _musicVolume = 75;
     int _sfxVolume = 75;

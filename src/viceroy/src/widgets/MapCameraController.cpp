@@ -95,6 +95,13 @@ void MapCameraController::nudgeScrollFloat(int nativePixelsX, int nativePixelsY,
     clampScrollFloat(zoomLevel, mapWidth, mapHeight);
 }
 
+void MapCameraController::panByScreenPixels(int screenDeltaX, int screenDeltaY, float zoomLevel, int mapWidth, int mapHeight) {
+    const float tileSize = getNativeTileSizeFloat(zoomLevel);
+    _scrollTileX += static_cast<float>(screenDeltaX) / (tileSize * std::max(_mapScaleX, 0.001f));
+    _scrollTileY += static_cast<float>(screenDeltaY) / (tileSize * std::max(_mapScaleY, 0.001f));
+    clampScrollFloat(zoomLevel, mapWidth, mapHeight);
+}
+
 void MapCameraController::centerOnTile(int tileX, int tileY, int zoomLevel, int mapWidth, int mapHeight) {
     centerOnTileFloat(tileX, tileY, static_cast<float>(std::clamp(zoomLevel, 0, 3)), mapWidth, mapHeight);
 }

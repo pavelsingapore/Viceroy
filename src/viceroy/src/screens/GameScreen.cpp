@@ -100,6 +100,16 @@ void GameScreen::onEnter() {
     UnitActionSystem::focusNextMovableUnit(gameState());
   }
 
+  // Start looking at that unit, but leave selecting it to the player.
+  const int openingUnit = gameState().getActiveUnitIndex();
+  if (isModernMapControls() && openingUnit >= 0) {
+    if (const auto *u = gameState().getUnit(openingUnit)) {
+      _mapViewport.setSelectedTile(u->x, u->y);
+      _mapViewport.centerOnSelectedTile();
+    }
+    gameState().setActiveUnitIndex(-1);
+  }
+
   if (gameState().getActiveUnitIndex() >= 0) {
     _canAutoEndTurn = UnitActionSystem::isUnitMovable(
         gameState(), gameState().getActiveUnitIndex());
@@ -119,7 +129,7 @@ void GameScreen::onEnter() {
 
   if (gameState().getTurn() == 1 && getGameData()) {
     std::string shipName;
-    if (const auto *u = gameState().getUnit(gameState().getActiveUnitIndex())) {
+    if (const auto *u = gameState().getUnit(openingUnit)) {
       if (const auto *ut = getGameData()->getUnitByIndex(u->type)) {
         shipName = ut->name;
       }
@@ -158,6 +168,7 @@ void GameScreen::onExit() {
   _processingAutoMoves = false;
   cancelAITurnPhase();
   cancelUnitMoveAnimation();
+  endMapPan();
   cleanupCursors();
   _sidePanel.getMiniMap().cancelDrag();
   unregisterDialogCallbacks();
@@ -180,6 +191,11 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
     }
     _dragActive = false;
     _dragArmed = false;
+    endMapPan();
+  }
+
+  if (_mapPan.armed && (_activeDialog || _aiPlayback.active)) {
+    endMapPan();
   }
 
   if (_activeDialog && _activeDialog->getName() == "COMBAT ANALYSIS") {
@@ -415,6 +431,10 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
     return ScreenResult::Continue;
   }
 
+  if (_mapPan.armed && handleMapPanEvent(event)) {
+    return ScreenResult::Continue;
+  }
+
   auto menuResult = _menu.handleEvent(event);
   if (menuResult.action.has_value()) {
     dispatch(Action::fromMenu(*menuResult.action));
@@ -461,6 +481,30 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
       updateMenuItemState();
     }
     return ScreenResult::Continue;
+  }
+
+  if (event.type == SDL_MOUSEBUTTONDOWN && isLocalTurn() &&
+      isModernMapControls()) {
+    const uint8_t button = event.button.button;
+    int tileX = 0;
+    int tileY = 0;
+    if (_mapViewport.screenPointToMapTile(event.button.x, event.button.y, tileX,
+                                          tileY)) {
+      if (button == SDL_BUTTON_LEFT || button == SDL_BUTTON_MIDDLE) {
+        _mapPan = MapPanState{true, false, button, event.button.x,
+                              event.button.y, event.button.x, event.button.y};
+      } else if (button == SDL_BUTTON_RIGHT && !isUnitMoveAnimating()) {
+        handleModernMapRightClick(event.button.x, event.button.y);
+        updateMenuItemState();
+      }
+      return ScreenResult::Continue;
+    }
+    if (button == SDL_BUTTON_LEFT && !isUnitMoveAnimating() &&
+        _sidePanel.isPointInUnitsAwaitingHint(event.button.x, event.button.y)) {
+      activateNextMovableUnit();
+      updateMenuItemState();
+      return ScreenResult::Continue;
+    }
   }
 
   if (event.type == SDL_MOUSEBUTTONDOWN && isLocalTurn()) {
@@ -924,7 +968,9 @@ ScreenResult GameScreen::update(float deltaTime) {
     }
   }
 
-  _mapViewport.updateAutoScroll(deltaTime);
+  if (!_mapPan.armed) {
+    _mapViewport.updateAutoScroll(deltaTime);
+  }
   _mapViewport.updateZoom(deltaTime);
 
   if (!_activeStatusMessage.empty()) {
@@ -950,6 +996,17 @@ void GameScreen::render(SDL_Renderer *renderer) {
   int screenHeight = 200;
   getScreenSize(screenWidth, screenHeight);
   _mapViewport.render(renderer);
+
+  int unitsAwaitingOrders = 0;
+  if (isModernMapControls() && isLocalTurn() && !_aiPlayback.active &&
+      !_processingAutoMoves && gameState().getActiveUnitIndex() < 0) {
+    const int unitCount = static_cast<int>(gameState().getUnits().size());
+    for (int i = 0; i < unitCount; ++i) {
+      unitsAwaitingOrders +=
+          UnitActionSystem::isUnitMovable(gameState(), i) ? 1 : 0;
+    }
+  }
+  _sidePanel.setUnitsAwaitingOrders(unitsAwaitingOrders);
 
   if (_combatAnim.active && _combatAnim.elapsed >= 0.08f &&
       _combatAnim.elapsed <= 0.22f) {
@@ -1141,11 +1198,11 @@ void GameScreen::reduce(const Action &action) {
     _mapViewport.centerOnSelectedTile();
     break;
   case ActionId::FocusNextMovableUnit: {
-    focusNextMovableUnit();
+    activateNextMovableUnit();
     break;
   }
   case ActionId::WaitForNextUnit: {
-    focusNextMovableUnit();
+    activateNextMovableUnit();
     break;
   }
   case ActionId::NoOrders: {
@@ -1157,7 +1214,7 @@ void GameScreen::reduce(const Action &action) {
     } else if (_awaitingEndOfTurn) {
       endTurn();
     } else {
-      focusNextMovableUnit();
+      activateNextMovableUnit();
     }
     break;
   }
@@ -1780,6 +1837,9 @@ void GameScreen::initCursors() {
     return;
   }
   _defaultCursor = SDL_GetDefaultCursor();
+  if (!_panCursor) {
+    _panCursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_SIZEALL);
+  }
 
   if (!getAssetManager() || !getPalette()) {
     return;
@@ -1832,10 +1892,136 @@ void GameScreen::cleanupCursors() {
   _dragActive = false;
   _dragArmed = false;
 
+  if (_panCursor) {
+    SDL_FreeCursor(_panCursor);
+    _panCursor = nullptr;
+  }
   if (_dragMoveCursor) {
     SDL_FreeCursor(_dragMoveCursor);
     _dragMoveCursor = nullptr;
   }
+}
+
+bool GameScreen::isModernMapControls() const {
+  const auto *cfg = getClientConfig();
+  return cfg && cfg->isModernMapControlsEnabled();
+}
+
+void GameScreen::followMovingUnit() {
+  if (isModernMapControls()) {
+    // Leave the player's view alone unless the unit is about to leave it.
+    const SDL_Point tile = _mapViewport.getSelectedTile();
+    _mapViewport.ensureMoveVisibleInViewport(tile.x, tile.y, tile.x, tile.y);
+  } else {
+    _mapViewport.centerOnSelectedTile();
+  }
+}
+
+void GameScreen::endMapPan() {
+  if (_mapPan.panning) {
+    SDL_CaptureMouse(SDL_FALSE);
+    if (_defaultCursor) {
+      SDL_SetCursor(_defaultCursor);
+    }
+  }
+  _mapPan = MapPanState{};
+}
+
+bool GameScreen::handleMapPanEvent(const SDL_Event &event) {
+  if (event.type == SDL_MOUSEMOTION) {
+    if ((event.motion.state & SDL_BUTTON(_mapPan.button)) == 0) {
+      endMapPan(); // The release was delivered elsewhere.
+      return false;
+    }
+    _mapViewport.handleMouseMotion(event.motion.x, event.motion.y);
+    if (!_mapPan.panning) {
+      const int threshold =
+          std::max(5, static_cast<int>(std::lround(2.0f * getScaleX())));
+      const int dx = event.motion.x - _mapPan.downX;
+      const int dy = event.motion.y - _mapPan.downY;
+      if (dx * dx + dy * dy < threshold * threshold) {
+        return true;
+      }
+      _mapPan.panning = true;
+      SDL_CaptureMouse(SDL_TRUE);
+      if (_panCursor) {
+        SDL_SetCursor(_panCursor);
+      }
+    }
+    _mapViewport.panByScreenPixels(_mapPan.lastX - event.motion.x,
+                                   _mapPan.lastY - event.motion.y);
+    _mapPan.lastX = event.motion.x;
+    _mapPan.lastY = event.motion.y;
+    return true;
+  }
+  if (event.type == SDL_MOUSEBUTTONUP &&
+      event.button.button == _mapPan.button) {
+    const bool isClick =
+        !_mapPan.panning && event.button.button == SDL_BUTTON_LEFT;
+    const int x = _mapPan.downX;
+    const int y = _mapPan.downY;
+    endMapPan();
+    if (isClick && isLocalTurn() && !isUnitMoveAnimating()) {
+      handleModernMapClick(x, y);
+      updateMenuItemState();
+    }
+    return true;
+  }
+  return event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP;
+}
+
+void GameScreen::handleModernMapClick(int screenX, int screenY) {
+  int tileX = 0;
+  int tileY = 0;
+  const int humanNation = gameState().getHumanPlayerIndex();
+  if (humanNation >= 0 &&
+      _mapViewport.screenPointToMapTile(screenX, screenY, tileX, tileY)) {
+    const auto &colonies = gameState().getColonies();
+    for (int i = 0; i < static_cast<int>(colonies.size()); ++i) {
+      if (colonies[i].x == tileX && colonies[i].y == tileY &&
+          colonies[i].nation == static_cast<uint8_t>(humanNation)) {
+        openColonyScreen(i);
+        return;
+      }
+    }
+    const auto playerUnits =
+        getPlayerUnitsAtTile(gameState(), humanNation, tileX, tileY);
+    if (!playerUnits.empty()) {
+      gameState().getHeader().viewMode = 0;
+    }
+    if (playerUnits.size() > 1) {
+      _mapViewport.setSelectedTile(tileX, tileY);
+      openTileUnitSelectionDialog(tileX, tileY, playerUnits);
+      return;
+    }
+  }
+
+  _mapViewport.handleMouseClick(screenX, screenY);
+  syncEndOfTurnState();
+  if (gameState().getActiveUnitIndex() >= 0) {
+    checkContextualTutorials(gameState().getActiveUnitIndex());
+  }
+}
+
+void GameScreen::handleModernMapRightClick(int screenX, int screenY) {
+  int tileX = 0;
+  int tileY = 0;
+  if (!_mapViewport.screenPointToMapTile(screenX, screenY, tileX, tileY)) {
+    return;
+  }
+  const int active = gameState().getActiveUnitIndex();
+  const auto *u = (active >= 0) ? gameState().getUnit(active) : nullptr;
+  if (u && u->type != 0xFF && !u->isInEuropeOrTransit() &&
+      gameState().getHeader().viewMode == 0) {
+    executeDragMove(tileX, tileY);
+    return;
+  }
+
+  // Nothing to order: pick a unit here. This is also how a unit inside a colony is selected, since
+  // a left click there opens the colony.
+  _mapViewport.setSelectedTile(tileX, tileY);
+  dispatch(Action::fromShortcut(ActionId::ActivateUnitAtSelection));
+  syncEndOfTurnState();
 }
 
 void GameScreen::executeDragMove(int targetX, int targetY, bool goToEurope) {
@@ -2338,7 +2524,7 @@ void GameScreen::updateUnitMoveAnimation(float deltaTime) {
           res.status == MoveResultStatus::LostCityDiscovered) {
 
         _mapViewport.setSelectedTile(_moveAnim.toX, _moveAnim.toY);
-        _mapViewport.centerOnSelectedTile();
+        followMovingUnit();
 
         const bool destroyedByRumor =
             (res.status == MoveResultStatus::LostCityDiscovered &&
@@ -2469,7 +2655,7 @@ void GameScreen::updateUnitMoveAnimation(float deltaTime) {
         }
       } else if (res.status == MoveResultStatus::DamagedByBombardment) {
         _mapViewport.setSelectedTile(_moveAnim.toX, _moveAnim.toY);
-        _mapViewport.centerOnSelectedTile();
+        followMovingUnit();
         if (res.wasBombarded && res.bombardResult.has_value()) {
           _moveAnim.pendingBombardment = true;
           _moveAnim.pendingBombardResult = *res.bombardResult;
@@ -3015,7 +3201,7 @@ bool GameScreen::startTradeRouteUnitMove(int unitIndex, bool forceUpdateTarget,
     gameState().setActiveUnitIndex(unitIndex);
     gameState().setActiveUnitMapPosition(u->x, u->y);
     _mapViewport.setSelectedTile(u->x, u->y);
-    _mapViewport.centerOnSelectedTile();
+    followMovingUnit();
     setAwaitingEndOfTurn(false);
     _mapViewport.markMapDirty();
 
@@ -3102,7 +3288,7 @@ void GameScreen::processNextAutoMoveUnit() {
       gameState().setActiveUnitIndex(static_cast<int>(i));
       gameState().setActiveUnitMapPosition(u->x, u->y);
       _mapViewport.setSelectedTile(u->x, u->y);
-      _mapViewport.centerOnSelectedTile();
+      followMovingUnit();
       setAwaitingEndOfTurn(false);
       _mapViewport.markMapDirty();
 
@@ -3131,6 +3317,9 @@ void GameScreen::processNextAutoMoveUnit() {
   }
 
   _processingAutoMoves = false;
+  if (isModernMapControls()) {
+    gameState().setActiveUnitIndex(-1);
+  }
   const int curActive = gameState().getActiveUnitIndex();
   if (curActive >= 0 &&
       UnitActionSystem::isUnitMovable(gameState(), curActive)) {
@@ -3148,6 +3337,34 @@ void GameScreen::processNextAutoMoveUnit() {
 }
 
 void GameScreen::focusNextMovableUnit() {
+  if (_processingAutoMoves) {
+    processNextAutoMoveUnit();
+    return;
+  }
+  if (isModernMapControls()) {
+    releaseFinishedUnit();
+    return;
+  }
+  activateNextMovableUnit();
+}
+
+void GameScreen::releaseFinishedUnit() {
+  const int active = gameState().getActiveUnitIndex();
+  if (active >= 0 && !UnitActionSystem::isUnitMovable(gameState(), active)) {
+    gameState().setActiveUnitIndex(-1);
+  }
+  if (_canAutoEndTurn && !gameState().isEndOfTurnEnabled() &&
+      !TurnSystem::hasMovableUnits(gameState(), getGameData().get())) {
+    _canAutoEndTurn = false;
+    setAwaitingEndOfTurn(false);
+    endTurn();
+    return;
+  }
+  syncEndOfTurnState();
+  _mapViewport.markMapDirty();
+}
+
+void GameScreen::activateNextMovableUnit() {
   if (_processingAutoMoves) {
     processNextAutoMoveUnit();
     return;

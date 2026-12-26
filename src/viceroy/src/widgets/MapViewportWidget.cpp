@@ -260,6 +260,12 @@ void MapViewportWidget::nudgeScroll(int nativePixelsX, int nativePixelsY) {
     syncViewportState();
 }
 
+void MapViewportWidget::panByScreenPixels(int screenDeltaX, int screenDeltaY) {
+    syncCameraViewportMetrics();
+    _camera.panByScreenPixels(screenDeltaX, screenDeltaY, getEffectiveZoom(), gameState().getMapWidth(), gameState().getMapHeight());
+    syncViewportState();
+}
+
 void MapViewportWidget::updateZoom(float deltaTime) {
     if (!_gameState) {
         return;
@@ -1378,8 +1384,8 @@ void MapViewportWidget::renderImpl(SDL_Renderer* renderer, AssetManager& assetMa
     SDL_Rect srcRect{
         static_cast<int>(std::floor(scrollX * 16.0f)),
         static_cast<int>(std::floor(scrollY * 16.0f)),
-        static_cast<int>(std::ceil(visibleTilesW * 16.0f)),
-        static_cast<int>(std::ceil(visibleTilesH * 16.0f))
+        static_cast<int>(std::ceil(visibleTilesW * 16.0f)) + 1,
+        static_cast<int>(std::ceil(visibleTilesH * 16.0f)) + 1
     };
 
     if (srcRect.x < 0) srcRect.x = 0;
@@ -1399,9 +1405,10 @@ void MapViewportWidget::renderImpl(SDL_Renderer* renderer, AssetManager& assetMa
     drawFilledRect(renderer, blackColor, viewportRect);
     SDL_RenderSetClipRect(renderer, &viewportRect);
 
+    // srcRect starts on a whole texture pixel; shift by the remainder so terrain pans in step with units.
     const SDL_Rect dstMapRect{
-        viewportRect.x,
-        viewportRect.y,
+        viewportRect.x + static_cast<int>(std::lround((static_cast<float>(srcRect.x) / 16.0f - scrollX) * nativeTileSize * scaleX)),
+        viewportRect.y + static_cast<int>(std::lround((static_cast<float>(srcRect.y) / 16.0f - scrollY) * nativeTileSize * scaleY)),
         std::max(1, static_cast<int>(std::lround((static_cast<float>(srcRect.w) / 16.0f) * nativeTileSize * scaleX))),
         std::max(1, static_cast<int>(std::lround((static_cast<float>(srcRect.h) / 16.0f) * nativeTileSize * scaleY)))
     };

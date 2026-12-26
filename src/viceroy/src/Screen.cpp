@@ -1392,9 +1392,14 @@ SDL_Rect ScreenManager::getViewportForScreen(const Screen& screen) const {
         return SDL_Rect{0, 0, _displayMetrics.outputWidth, _displayMetrics.outputHeight};
     }
     if (isScreenWindowed(screen)) {
-        const float baseScaleX = std::max(0.5f, _displayMetrics.uiScale);
-        const float baseScaleY = std::max(0.5f, _displayMetrics.uiScaleY);
-        const int menuBarH = static_cast<int>(std::lround(7.0f * baseScaleY));
+        // The menu bar belongs to the map underneath, so it keeps the map's UI scale.
+        const int menuBarH = static_cast<int>(
+            std::lround(7.0f * std::max(0.5f, _displayMetrics.uiScaleY)));
+        const float aspectY = _displayMetrics.uiScaleY / std::max(0.001f, _displayMetrics.uiScale);
+        const int configuredScale = _clientConfig->getSubScreenScale();
+        const float baseScaleX = std::max(
+            0.5f, configuredScale > 0 ? static_cast<float>(configuredScale) : _displayMetrics.uiScale);
+        const float baseScaleY = baseScaleX * aspectY;
         const int marginX = std::max(2, static_cast<int>(std::lround(2.0f * baseScaleX)));
         const int marginY = std::max(2, static_cast<int>(std::lround(2.0f * baseScaleY)));
         const int availW = std::max(1, _displayMetrics.outputWidth - marginX * 2);

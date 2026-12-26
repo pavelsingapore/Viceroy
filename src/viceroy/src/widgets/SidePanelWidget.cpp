@@ -238,6 +238,15 @@ bool SidePanelWidget::isPointInInfoArea(int screenX, int screenY) const {
     return isPointInInfoArea(screenX, screenY, getPanelLayout());
 }
 
+bool SidePanelWidget::isPointInUnitsAwaitingHint(int screenX, int screenY) const {
+    if (_unitsAwaitingOrders <= 0) {
+        return false;
+    }
+    const PanelLayout layout = getPanelLayout();
+    return isPointInInfoArea(screenX, screenY, layout) &&
+           layout.screenToLocalY(screenY) >= layout.virtualHeight - kUnitsAwaitingHintHeight;
+}
+
 bool SidePanelWidget::handleEvent(const SDL_Event& event) {
     const PanelLayout layout = getPanelLayout();
     return _miniMap.handleEventAt(event,
@@ -1005,6 +1014,23 @@ std::string SidePanelWidget::getPressSpaceToSkipLabel(const LabelManager* labels
     return resolveSectionLabel(labels, gameData, "MISC", kMiscPressSpaceToSkipIndex, "");
 }
 
+std::string SidePanelWidget::getUnitsAwaitingOrdersLabel(int count, const LabelManager* labels, const Colonize::GameData* gameData) {
+    constexpr size_t kMiscUnitsToMoveIndex = 224;
+    std::string label = resolveSectionLabel(labels, gameData, "MISC", kMiscUnitsToMoveIndex, "");
+    if (label.empty()) {
+        return "";
+    }
+    if (label.back() != ' ') {
+        label.push_back(' ');
+    }
+    return label + std::to_string(count);
+}
+
+std::string SidePanelWidget::getNextUnitHintLabel(const LabelManager* labels, const Colonize::GameData* gameData) {
+    constexpr size_t kMiscNextUnitIndex = 225;
+    return resolveSectionLabel(labels, gameData, "MISC", kMiscNextUnitIndex, "");
+}
+
 std::string SidePanelWidget::getForeignTurnFactionName(int owner, const Colonize::GameData* gameData) {
     if (owner >= 0 && owner < 4) {
         if (gameData && owner < static_cast<int>(gameData->getCountries().size())) {
@@ -1609,7 +1635,9 @@ void SidePanelWidget::renderTileUnitList(SDL_Renderer* renderer, AssetManager* a
     const auto& units = _gameState->getUnits();
     const int humanNation = _gameState->getHumanPlayerIndex();
     const int fontH = tinyFont ? static_cast<int>(tinyFont->getMaxHeight()) : 6;
-    const int effectiveBottom = _awaitingEndOfTurn ? (layout.virtualHeight - 2 - fontH - 2) : layout.virtualHeight;
+    const int effectiveBottom = _awaitingEndOfTurn ? (layout.virtualHeight - 2 - fontH - 2)
+                              : (_unitsAwaitingOrders > 0) ? (layout.virtualHeight - kUnitsAwaitingHintHeight)
+                                                           : layout.virtualHeight;
 
     std::vector<int> tileUnitIndices;
     for (int i = 0; i < static_cast<int>(units.size()); ++i) {
@@ -1919,6 +1947,13 @@ void SidePanelWidget::renderImpl(SDL_Renderer* renderer, AssetManager* assetMana
                 const SDL_Color blinkCol = getPaletteColor(assetManager, fontManager, blinkColorIdx);
                 drawPanelText(renderer, tinyFont, endOfTurnStr, layout, kContentLeftPad, endOfTurnLocalY, blinkCol, true);
             }
+        } else if (_unitsAwaitingOrders > 0) {
+            const SDL_Color hintCol = getPaletteColor(assetManager, fontManager, PaletteIndex::GoldEmphasis);
+            const int hintY = layout.virtualHeight - kUnitsAwaitingHintHeight + 2;
+            drawPanelText(renderer, tinyFont, getUnitsAwaitingOrdersLabel(_unitsAwaitingOrders, labelManager, gameData),
+                          layout, kContentLeftPad, hintY, hintCol);
+            drawPanelText(renderer, tinyFont, getNextUnitHintLabel(labelManager, gameData),
+                          layout, kContentLeftPad, hintY + kUnitsAwaitingHintHeight / 2 - 1, hintCol);
         }
     }
 }

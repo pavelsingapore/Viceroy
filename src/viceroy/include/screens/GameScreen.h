@@ -283,7 +283,18 @@ private:
     void applyAIPlaybackMoveUpdate(int idx, const AI::AIMoveEvent& moveEv);
     void cancelAITurnPhase();
     void skipAITurnAnimations();
+    // Automatic focus advance after a unit finishes; with modern map controls it only releases the
+    // finished unit, because units become active solely when the player picks them.
     void focusNextMovableUnit();
+    // Explicit player request (Space / W / F / side panel) to jump to the next unit awaiting orders.
+    void activateNextMovableUnit();
+    void releaseFinishedUnit();
+    bool isModernMapControls() const;
+    void handleModernMapClick(int screenX, int screenY);
+    void handleModernMapRightClick(int screenX, int screenY);
+    bool handleMapPanEvent(const SDL_Event &event);
+    void endMapPan();
+    void followMovingUnit();
     void advanceFocusAfterVillageAction();
     void setAwaitingEndOfTurn(bool awaiting);
     void syncEndOfTurnState();
@@ -358,6 +369,7 @@ private:
     std::unique_ptr<GameState> _pendingLoadedGameState;
 
     SDL_Cursor* _dragMoveCursor = nullptr;
+    SDL_Cursor* _panCursor = nullptr;
     SDL_Cursor* _defaultCursor = nullptr;
     bool _dragArmed = false;
     bool _dragActive = false;
@@ -407,6 +419,18 @@ private:
     bool _processingAutoMoves = false;
     bool _canAutoEndTurn = false;
     bool _awaitingEndOfTurn = false;
+
+    // Modern map controls: a press on the map is a click until it travels past the drag threshold.
+    struct MapPanState {
+        bool armed = false;
+        bool panning = false;
+        uint8_t button = 0;
+        int downX = 0;
+        int downY = 0;
+        int lastX = 0;
+        int lastY = 0;
+    };
+    MapPanState _mapPan;
     bool _preserveActiveFocusOnResume = false;
     bool _shouldExitApp = false;
 };
