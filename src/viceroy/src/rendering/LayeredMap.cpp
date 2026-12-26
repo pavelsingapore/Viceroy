@@ -32,6 +32,7 @@ constexpr int kUnexplored = 12;
 constexpr int kBeach = 13; // has no original sprite
 constexpr int kTextureTiles = 4; // a ground texture shows 4x4 map tiles
 constexpr int kVariants = 3;
+constexpr int kTreeVariants = 8; // at most, for each kind of forest
 constexpr std::array<const char*, kGroundCount> kGroundNames = {
     "tundra", "desert", "plains", "prairie", "grassland", "savannah", "marsh",
     "swamp", "scrub", "arctic", "ocean", "sealane", "unexplored", "beach"};
@@ -356,6 +357,14 @@ struct LayeredMap::Art {
         bool pine = false;
     };
     std::vector<Tree> trees;
+    // Indices in `trees`: the kinds that grow on each ground, and the common mix for the other grounds
+    std::array<std::vector<size_t>, kGroundCount> treesOnGround;
+    std::vector<size_t> commonTrees;
+
+    const std::vector<size_t>& treesFor(int type) const {
+        const auto& own = treesOnGround[static_cast<size_t>(type)];
+        return own.empty() ? commonTrees : own;
+    }
     std::vector<SDLUtil::RgbaImage> cactus; // stands on scrub, which is plain desert then
     std::array<std::vector<SDLUtil::RgbaImage>, 3> shoreDetails; // rocks, boulders, tufts of grass
     Rgb bank;
@@ -1204,16 +1213,19 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
             tree.scale = 0.0f;
             return tree;
         };
-        // Leafy trees and pines each gather in groves, with some of the other kind among them
+        const int type = tileAt(input, tx, ty).ground;
+        const auto& kinds = art.treesFor(type);
+        // In the common mix, leafy trees and pines each gather in groves, with some of the other kind among them
         const float grove = NoisePoint(0.31f * static_cast<float>(wx), 0.31f * static_cast<float>(wy)).sample(noise.broad);
         const auto pick = [&](int n) {
+            const size_t first = hash(wx, wy, 330) % kinds.size() + static_cast<size_t>(n);
+            if (&kinds != &art.commonTrees) return kinds[first % kinds.size()]; // all kinds in turn: an even mix
             const bool pine = grove + 0.9f * jitter(wx, wy, 320 + n) > 0.0f;
-            const size_t first = hash(wx, wy, 330 + n) % art.trees.size();
-            for (size_t k = 0; k < art.trees.size(); ++k) {
-                const size_t index = (first + k) % art.trees.size();
+            for (size_t k = 0; k < kinds.size(); ++k) {
+                const size_t index = kinds[(first + k) % kinds.size()];
                 if (art.trees[index].pine == pine) return index;
             }
-            return first;
+            return kinds[first % kinds.size()];
         };
         const auto& points = treePattern()[static_cast<size_t>(floorMod(wy, kTreePatternTiles) * kTreePatternTiles +
                                                                floorMod(wx, kTreePatternTiles))];
@@ -1253,8 +1265,9 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
             const Tile& tile = tileAt(input, tx, ty);
             if (tile.hidden) continue;
             const float row = static_cast<float>(ty) + 0.95f; // where hills and mountains stand
-            if (tile.forest >= 0 && (tile.relief < 0 || art.trees.empty())) { // a hill or mountain hides the trees
-                if (art.trees.empty()) standing.push_back({row, [&, tx, ty] {
+            const bool singleTrees = !art.treesFor(tile.ground).empty();
+            if (tile.forest >= 0 && (tile.relief < 0 || !singleTrees)) { // a hill or mountain hides the trees
+                if (!singleTrees) standing.push_back({row, [&, tx, ty] {
                                                                if (art.clumps[0].empty()) place(tile.forest, tx, ty, &shore);
                                                                else placeClump(0, tx, ty);
                                                            }});
@@ -1669,10 +1682,11 @@ std::shared_ptr<const LayeredMap::Art> LayeredMap::getArt(AssetManager& assetMan
         }
     });
 
-    for (const bool pine : {false, true}) {
-        for (int v = 1; v <= kVariants; ++v) {
-            const auto hd = HdArt::loadMapArt(root, pine ? "pine" : "leafy", v);
+    const auto loadTrees = [&](const std::string& name, bool pine, std::vector<size_t>& kinds) {
+        for (int v = 1; v <= kTreeVariants; ++v) {
+            const auto hd = HdArt::loadMapArt(root, name, v);
             if (!hd) continue;
+            kinds.push_back(art->trees.size());
             auto& tree = art->trees.emplace_back();
             tree.pine = pine;
             tree.width = static_cast<float>(hd->width) / kClumpPixels;
@@ -1685,6 +1699,11 @@ std::shared_ptr<const LayeredMap::Art> LayeredMap::getArt(AssetManager& assetMan
                                                          std::max(1, static_cast<int>(std::lround(tree.height * pixels))));
             });
         }
+    };
+    loadTrees("leafy", false, art->commonTrees);
+    loadTrees("pine", true, art->commonTrees);
+    for (size_t type = 0; type < static_cast<size_t>(kLandCount); ++type) {
+        loadTrees(std::string("tree_") + kGroundNames[type], false, art->treesOnGround[type]);
     }
 
     constexpr std::array<const char*, 3> clumpNames = {"forest", "hill", "mountain"};

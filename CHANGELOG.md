@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 - Added **High-Resolution Art & Map** (`hd_art`, on by default, **Viceroy Options -> Advanced -> Display & Scaling**): sprites, pictures and map textures are replaced by PNG files from an `hd` folder when present (`--hd-art=<dir>`), one image at a time, with the original art as fallback. See `docs/hd-art.md`.
 - Added a layered map renderer (`LayeredMap`): repeating ground and water textures with soft borders, sand beaches with surf, winding rivers, and free-standing forests and mountains that stay off the water. The classic tile map returns when `hd_art` is off.
-- Forests on the layered map are planted tree by tree, without rows (`hd/map/leafy_N.png`, `hd/map/pine_N.png`).
+- Forests on the layered map are planted tree by tree, without rows (`hd/map/leafy_N.png`, `hd/map/pine_N.png`), and each ground can have its own trees (`hd/map/tree_<ground>_N.png`).
 - Units with replacement art cast a soft shadow on the ground.
 - Added the `export_art` tool, which writes the original images in the `hd` folder layout.
 - Added **Modern Map Controls** (`modern_map_controls`, on by default, **Viceroy Options -> Advanced -> Controls & Camera**): dragging with the left or middle button pans the map, units become active only when the player picks them (click, `Space` / `W` / `F`, or right-click on a colony to pick a unit inside it), a left click never moves a unit, and a right click sends the active unit to that tile. The side panel shows how many units still wait for orders. Turning the option off restores the classic behaviour.

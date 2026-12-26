@@ -27,7 +27,8 @@ Without any `hd` folder, the layered map is still used, painted from the origina
 | `hd/sprites/ICONS/NNN_sea.png` | The same ship while it is at sea on the map, with a waterline and wake. Falls back to `NNN.png`. |
 | `hd/map/NAME_1.png` ... `NAME_3.png` | Repeating ground texture. Names: `tundra`, `desert`, `plains`, `prairie`, `grassland`, `savannah`, `marsh`, `swamp`, `scrub`, `arctic`, `ocean`, `sealane`, `unexplored`, and `beach` for the sand along the coast. |
 | `hd/map/forest_1..3.png`, `hill_1..3.png`, `mountain_1..3.png` | Transparent clumps placed on top of the ground. |
-| `hd/map/leafy_1..3.png`, `hd/map/pine_1..3.png` | Single transparent trees, drawn to the scale of a clump of 896 pixels. With these files, forests are planted tree by tree without a visible pattern, and the `forest` clumps are not used. |
+| `hd/map/leafy_1..3.png`, `hd/map/pine_1..3.png` | Single transparent trees, drawn to the scale of a clump of 896 pixels. With these files, forests are planted tree by tree without a visible pattern, and the `forest` clumps are not used. Up to 8 of each. |
+| `hd/map/tree_<ground>_1..8.png` | Trees for the forests on one ground (`tree_swamp_1.png`), drawn to the same scale, with the foot at the bottom edge. A ground without them gets the `leafy` and `pine` mix. |
 | `hd/map/cactus_1..6.png` | A transparent cactus or desert bush, drawn for a tile of 256 pixels. With these files, scrub is drawn as plain `desert` with cactus standing on it. |
 | `hd/map/rock_1..3.png`, `boulder_1..3.png`, `tuft_1..3.png` | Small transparent pieces scattered along the coast. Left out when missing. |
 
