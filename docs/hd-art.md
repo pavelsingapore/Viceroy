@@ -32,6 +32,7 @@ The original `.FF` fonts still decide the line height, the colors and the greate
 | `hd/pictures/OPENMENU_TITLE.png` | The title of the main menu as a transparent picture in the frame of `OPENMENU.png`, drawn over it. Left out when missing, for a menu picture that contains the title. |
 | `hd/sprites/SHEET/NNN.png` | Sprite `NNN` (three digits, from `000`) of `SHEET.SS`. |
 | `hd/sprites/ICONS/NNN_sea.png` | The same ship in the water (at sea on the map, in the European harbor and in a colony's port), with a waterline and wake. Falls back to `NNN.png`. |
+| `hd/sprites/ICONS/010_tribe.png` (also `011` to `013`) | Pennants of a village in shades of grey, in the frame of the village. The game colors them for the tribe. Without the file, camps and longhouses get the colored pixels of the original. |
 | `hd/map/NAME_1.png` ... `NAME_3.png` | Repeating ground texture. Names: `tundra`, `desert`, `plains`, `prairie`, `grassland`, `savannah`, `marsh`, `swamp`, `scrub`, `arctic`, `ocean`, `sealane`, `unexplored`, and `beach` for the sand along the coast. |
 | `hd/map/forest_1..3.png`, `hill_1..3.png`, `mountain_1..3.png` | Transparent clumps placed on top of the ground. |
 | `hd/map/leafy_1..3.png`, `hd/map/pine_1..3.png` | Single transparent trees, drawn to the scale of a clump of 896 pixels. With these files, forests are planted tree by tree without a visible pattern, and the `forest` clumps are not used. Up to 8 of each. |

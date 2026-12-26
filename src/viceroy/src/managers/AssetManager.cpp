@@ -236,16 +236,20 @@ std::shared_ptr<const CachedSpriteSheet> AssetManager::loadSpriteSheet(const std
             }
             cached->sprites.push_back(std::move(spriteTexture));
 
-            if (const auto sea = HdArt::loadSprite(getHdArtPath(), filename, i, "_sea")) {
-                CachedTexture seaTexture;
-                seaTexture.texture = HdArt::createTexture(_renderer, SDLUtil::resizeImage(*sea, width, height));
-                seaTexture.width = width;
-                seaTexture.height = height;
-                if (seaTexture.texture) {
-                    HdArt::attach(_renderer, seaTexture.texture, *sea);
-                    cached->seaSprites.emplace(i, std::move(seaTexture));
+            const auto loadVersion = [&](const char* suffix, std::unordered_map<size_t, CachedTexture>& versions) {
+                const auto art = HdArt::loadSprite(getHdArtPath(), filename, i, suffix);
+                if (!art) return;
+                CachedTexture version;
+                version.texture = HdArt::createTexture(_renderer, SDLUtil::resizeImage(*art, width, height));
+                version.width = width;
+                version.height = height;
+                if (version.texture) {
+                    HdArt::attach(_renderer, version.texture, *art);
+                    versions.emplace(i, std::move(version));
                 }
-            }
+            };
+            loadVersion("_sea", cached->seaSprites);
+            loadVersion("_tribe", cached->tribeSprites);
         }
         
         _spriteSheets[filename] = cached;
