@@ -93,7 +93,8 @@ public:
                                            bool isStacked = false,
                                            const Colonize::Palette* palette = nullptr,
                                            const Colonize::GameData* gameData = nullptr,
-                                           int humanNation = -1);
+                                           int humanNation = -1,
+                                           bool atSea = false);
 
     static void clearOrderGlyphCache(std::unordered_map<uint32_t, SDL_Texture*>& glyphCache);
 

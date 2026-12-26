@@ -64,7 +64,8 @@ public:
                        bool isStacked = false,
                        const Colonize::Palette* palette = nullptr,
                        const Colonize::GameData* gameData = nullptr,
-                       int humanNation = -1);
+                       int humanNation = -1,
+                       bool atSea = false);
 
     /**
      * Access underlying glyph cache.

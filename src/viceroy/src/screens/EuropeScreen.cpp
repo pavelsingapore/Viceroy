@@ -2001,7 +2001,7 @@ void EuropeScreen::renderTransitBoxes(SDL_Renderer *renderer, float sx,
                                 : (boxX + boxW);
       if (icons) {
         _unitRenderer.renderVirtual(renderer, *icons, tinyFont, *s, shipX, 146,
-                                    sx, sy, false, pal, gameData, humanNation);
+                                    sx, sy, false, pal, gameData, humanNation, true);
       }
 
       int curX = shipX + 14;
@@ -2124,7 +2124,7 @@ void EuropeScreen::renderHarborBasin(SDL_Renderer *renderer, float sx,
 
         if (icons) {
             _unitRenderer.renderVirtual(renderer, *icons, tinyFont,
-                                        *s, sxPos, syPos, sx, sy, false, pal, &gd, humanNation);
+                                        *s, sxPos, syPos, sx, sy, false, pal, &gd, humanNation, true);
         }
 
         // Selected ship is surrounded by rectangle (MS-DOS VICEROY.EXE 0x3151f..0x31576:

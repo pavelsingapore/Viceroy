@@ -50,10 +50,11 @@ void UnitRenderer::renderVirtual(SDL_Renderer* renderer,
                                  bool isStacked,
                                  const Colonize::Palette* palette,
                                  const Colonize::GameData* gameData,
-                                 int humanNation) {
+                                 int humanNation,
+                                 bool atSea) {
     EntityRenderer::renderUnitCompositeVirtual(renderer, icons, tinyFont, _glyphCache, unit,
                                                virtualX, virtualY, scaleX, scaleY,
-                                               isStacked, palette, gameData, humanNation);
+                                               isStacked, palette, gameData, humanNation, atSea);
 }
 
 } // namespace Viceroy

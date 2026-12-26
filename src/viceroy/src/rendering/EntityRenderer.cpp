@@ -528,12 +528,13 @@ void EntityRenderer::renderUnitCompositeVirtual(SDL_Renderer* renderer,
                                                bool isStacked,
                                                const Colonize::Palette* palette,
                                                const Colonize::GameData* gameData,
-                                               int humanNation) {
+                                               int humanNation,
+                                               bool atSea) {
     const int screenCellX = static_cast<int>(std::lround(virtualX * scaleX));
     const int screenCellY = static_cast<int>(std::lround(virtualY * scaleY));
     renderUnitComposite(renderer, icons, tinyFont, glyphCache, unit,
                         screenCellX, screenCellY, 1.0f, scaleX, scaleY,
-                        isStacked, palette, gameData, humanNation);
+                        isStacked, palette, gameData, humanNation, atSea);
 }
 
 // ============================================================================

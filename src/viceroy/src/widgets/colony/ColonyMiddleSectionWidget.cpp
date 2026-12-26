@@ -405,9 +405,17 @@ void ColonyMiddleSectionWidget::renderHarborPier(
       const int badgeH = 9;
       const SDL_Rect badgeRect{badgeX, badgeY, badgeW, badgeH};
 
+      // Replacement art has ships lying in the water, with foam and no shadow
+      SDL_Texture *seaTexture =
+          iconsSS && spriteIdx >= 0
+              ? iconsSS->getSeaSprite(static_cast<size_t>(spriteIdx))
+              : nullptr;
+
       // 1. Draw unit sprite 2px drop-shadow
-      _screen.drawSpriteShadow(renderer, "ICONS.SS", spriteIdx, unitSpriteX,
-                               unitSpriteY, 2, scaleX, scaleY);
+      if (!seaTexture) {
+        _screen.drawSpriteShadow(renderer, "ICONS.SS", spriteIdx, unitSpriteX,
+                                 unitSpriteY, 2, scaleX, scaleY);
+      }
 
       // 2. Draw unit order badge behind sprite
       _screen.drawFilledRect(badgeRect, blackCol);
@@ -431,8 +439,17 @@ void ColonyMiddleSectionWidget::renderHarborPier(
                               TextAlign::Center);
 
       // 3. Draw unit sprite on top of badge
-      _screen.drawSprite(renderer, "ICONS.SS", spriteIdx, unitSpriteX,
-                         unitSpriteY, scaleX, scaleY);
+      if (seaTexture) {
+        const SDL_Rect shipRect{
+            static_cast<int>(std::lround(unitSpriteX * scaleX)),
+            static_cast<int>(std::lround(unitSpriteY * scaleY)),
+            static_cast<int>(std::lround(spriteW * scaleX)),
+            static_cast<int>(std::lround(spriteH * scaleY))};
+        HdArt::renderCopy(renderer, seaTexture, nullptr, &shipRect);
+      } else {
+        _screen.drawSprite(renderer, "ICONS.SS", spriteIdx, unitSpriteX,
+                           unitSpriteY, scaleX, scaleY);
+      }
 
       // 4. Flashing selection border if selected
       if (i == _screen._selectedDockUnitIndex) {
