@@ -2675,16 +2675,49 @@ static void test_colony_keyboard_shortcuts_and_howmuch() {
     assert(uShip->getCargoItem(1) == static_cast<int>(Colonize::CargoType::Furs));
     assert(state.getColonies()[colIdx].stock[static_cast<int>(Colonize::CargoType::Furs)] == 0);
 
-    // 3. Test U hotkey (Unload all cargo from selected carrier)
+    // 3. Test U hotkey (each press unloads the last filled hold of the selected carrier, as in 1994)
     SDL_Event uKey{};
     uKey.type = SDL_KEYDOWN;
     uKey.key.keysym.sym = SDLK_u;
+    screen.handleEvent(uKey);
+    assert(uShip->cargoHold[0] == 80);
+    assert(uShip->cargoHold[1] == 0);
     screen.handleEvent(uKey);
 
     assert(uShip->cargoHold[0] == 0);
     assert(uShip->cargoHold[1] == 0);
     assert(state.getColonies()[colIdx].stock[static_cast<int>(Colonize::CargoType::Silver)] == 80);
     assert(state.getColonies()[colIdx].stock[static_cast<int>(Colonize::CargoType::Furs)] == 60);
+
+    // Tab goes from view to view, arrows move within a view, Enter acts on the selection
+    {
+        const auto press = [&screen](SDL_Keycode code) {
+            SDL_Event event{};
+            event.type = SDL_KEYDOWN;
+            event.key.keysym.sym = code;
+            return screen.handleEvent(event);
+        };
+        using Focus = ColonyScreen::FocusTarget;
+        const int shownColony = screen.getColonyIndex();
+        screen.setFocusTarget(Focus::GrassCitizen);
+        press(SDLK_TAB);
+        assert(screen.getFocusTarget() == Focus::DockCarrier);
+        for (int i = 0; i < 3 && screen.getFocusTarget() != Focus::WarehouseBin; ++i) press(SDLK_TAB);
+        assert(screen.getFocusTarget() == Focus::WarehouseBin);
+        screen.setSelectedCargoBin(0);
+        press(SDLK_LEFT);
+        assert(screen.getSelectedCargoBin() == 0);
+        press(SDLK_RIGHT);
+        assert(screen.getSelectedCargoBin() == 1);
+        press(SDLK_TAB);
+        assert(screen.getFocusTarget() == Focus::AreaCursor);
+        press(SDLK_TAB);
+        assert(screen.getFocusTarget() == Focus::GrassCitizen);
+        assert(press(SDLK_RETURN) == ScreenResult::Continue);
+        assert(screen.getActiveDialog() != nullptr);
+        screen.closeActiveDialog();
+        assert(screen.getColonyIndex() == shownColony);
+    }
 
     // 4. Test [=] hotkey (Load all of selected cargo bin into carrier)
     screen.setSelectedCargoBin(static_cast<int>(Colonize::CargoType::Furs));

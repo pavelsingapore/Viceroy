@@ -39,6 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 - The letters on the map have the meaning of the 1994 manual again: `A` activates the unit at the cursor, `C` centers on the active unit, `H` shows the hidden terrain, `V` and `M` switch between view and move mode, `P` also pillages, `R` also sends a ship home, and only `Shift`+`D` disbands. Letters no longer scroll the map.
+- The colony and Europe screens can be played with the keys of the 1994 manual: `Tab` goes from view to view, the arrows move within a view, `Enter` acts on the selected item (job, orders, or a work square on the area map), `F1` explains it. In a colony `C` always opens the construction list; in Europe `1`, `2` and `3` recruit, purchase and train. `U` unloads one hold with each press. The arrows and `Tab` no longer switch to another colony, the arrows in the title bar do.
 - Buttons on windows and reports (**Load**, **Save**, **Delete**, **Continue**, **More**, **Back**) have the orange of the window frame for their frame and text, with a dark brown line inside the frame and behind the letters.
 - With Modern Map Controls the turn no longer ends by itself after the last unit, and a click on the text of the side panel no longer ends it; the turn button, `Space` and `Enter` do. The classic controls keep the behaviour of the **End of Turn** option.
 - Of several equally fast routes, units on a **Go To** order take the one with the fewest diagonal steps.

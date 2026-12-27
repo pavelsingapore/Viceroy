@@ -173,6 +173,7 @@ ColonizopediaScreen::ColonizopediaScreen(
     : _gameData(gameData)
     , _currentCategory(initialCategory)
     , _currentTopicIndex(initialTopicIndex)
+    , _openedAsArticle(initialTopicIndex >= 0)
     , _showColonialGovernment(gameState.isColonialGovernmentEnabled()) {
     assert(_gameData != nullptr && "ColonizopediaScreen requires loaded GameData");
 }
@@ -568,7 +569,7 @@ ScreenResult ColonizopediaScreen::handleEvent(const SDL_Event& event) {
         clearPressedButton();
         SDL_Keycode key = event.key.keysym.sym;
         if (key == SDLK_ESCAPE) {
-            if (_currentTopicIndex >= 0) {
+            if (_currentTopicIndex >= 0 && !_openedAsArticle) {
                 _currentTopicIndex = -1;
                 return ScreenResult::Continue;
             }
@@ -576,6 +577,7 @@ ScreenResult ColonizopediaScreen::handleEvent(const SDL_Event& event) {
         }
         if (key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE) {
             if (_currentTopicIndex >= 0) {
+                if (_openedAsArticle) return ScreenResult::PopScreen;
                 _currentTopicIndex = -1;
                 return ScreenResult::Continue;
             }
@@ -670,6 +672,7 @@ ScreenResult ColonizopediaScreen::handleEvent(const SDL_Event& event) {
         switch (btn) {
             case PressedButton::ArticleBack:
                 _currentTopicIndex = -1;
+                _openedAsArticle = false;
                 return ScreenResult::Continue;
             case PressedButton::PrevArticle:
                 if (_currentTopicIndex > 0) {

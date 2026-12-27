@@ -356,10 +356,9 @@ void ColonyMiddleSectionWidget::renderHarborPier(
     _screen.drawTextVirtual(loadingText, 163, 132, titleCol, FontType::Tiny,
                             TextAlign::Center);
 
-    // Flashing selection rectangle (White <-> SelectionGreen every second)
-    uint32_t ticks = SDL_GetTicks();
-    bool flashWhite = ((ticks / 500) % 2) == 0;
-    SDL_Color flashColor = flashWhite ? whiteCol : greenBorder;
+    // Flashing selection rectangle (White <-> SelectionGreen every second) while the carriers have the focus
+    const SDL_Color flashColor =
+        _screen._focusTarget == ColonyScreen::FocusTarget::DockCarrier ? _screen.getFlashColor() : greenBorder;
 
     // Render large dock icons (up to 4)
     int curShipX = kDockStartX;

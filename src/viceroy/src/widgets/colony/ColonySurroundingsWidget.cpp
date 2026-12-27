@@ -210,6 +210,12 @@ void ColonySurroundingsWidget::render(SDL_Renderer *renderer,
       }
     }
   }
+
+  if (_screen._focusTarget == ColonyScreen::FocusTarget::AreaCursor && ((SDL_GetTicks() / 500) % 2) == 0) {
+    _screen.drawStrokedRect(
+        SDL_Rect{224 + _screen._areaCursor.x * 24, 32 + _screen._areaCursor.y * 24, 24, 24},
+        _screen.getColor(PaletteIndex::White), 1, true);
+  }
 }
 
 } // namespace Viceroy

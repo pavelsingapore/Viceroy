@@ -13,6 +13,8 @@
 #include "game/UnitActionSystem.h"
 #include "models/Colony.h"
 #include "rendering/TileRenderer.h"
+#include "screens/ColonizopediaScreen.h"
+#include "screens/TerrainInfoScreen.h"
 #include "widgets/Dialog.h"
 #include "widgets/SidePanelWidget.h"
 
@@ -983,7 +985,7 @@ void ColonyScreen::loadMostValuableCargo() {
   }
 }
 
-void ColonyScreen::unloadAllFromSelectedCarrier() {
+void ColonyScreen::unloadLastHoldFromSelectedCarrier() {
   if (!_gameState || _colonyIndex < 0 ||
       _colonyIndex >= static_cast<int>(_gameState->getColonies().size()))
     return;
@@ -1001,6 +1003,7 @@ void ColonyScreen::unloadAllFromSelectedCarrier() {
   for (int slot = s->getActiveCommodityHoldCount() - 1; slot >= 0; --slot) {
     if (s->cargoHold[slot] > 0) {
       tryUnloadCargoFromCarrier(col, carrierIdx, slot);
+      return;
     }
   }
 }
@@ -1809,17 +1812,32 @@ int ColonyScreen::getCitizenSpriteIndex(uint8_t profession) const {
 ScreenResult ColonyScreen::handleKeyDown(const SDL_KeyboardEvent &keyEvent) {
   switch (keyEvent.keysym.sym) {
   case SDLK_ESCAPE:
-  case SDLK_RETURN:
-  case SDLK_KP_ENTER:
     return ScreenResult::PopScreen;
 
-  case SDLK_LEFT:
-    previousColony();
+  case SDLK_TAB:
+    focusNextView();
     return ScreenResult::Continue;
 
+  case SDLK_LEFT:
+    moveKeyCursor(-1, 0);
+    return ScreenResult::Continue;
   case SDLK_RIGHT:
-  case SDLK_TAB:
-    nextColony();
+    moveKeyCursor(1, 0);
+    return ScreenResult::Continue;
+  case SDLK_UP:
+    moveKeyCursor(0, -1);
+    return ScreenResult::Continue;
+  case SDLK_DOWN:
+    moveKeyCursor(0, 1);
+    return ScreenResult::Continue;
+
+  case SDLK_RETURN:
+  case SDLK_KP_ENTER:
+    activateKeyCursor();
+    return ScreenResult::Continue;
+
+  case SDLK_F1:
+    openSelectedItemInfo();
     return ScreenResult::Continue;
 
   case SDLK_1:
@@ -1838,12 +1856,7 @@ ScreenResult ColonyScreen::handleKeyDown(const SDL_KeyboardEvent &keyEvent) {
     return ScreenResult::Continue;
 
   case SDLK_c:
-    if (_activeUnitType == ActiveUnitType::Citizen &&
-        _selectedCitizenIndex >= 0) {
-      promptClearSpecialtyDialog(_selectedCitizenIndex);
-    } else {
-      openConstructionDialog();
-    }
+    openConstructionDialog();
     return ScreenResult::Continue;
 
   case SDLK_n:
@@ -1859,7 +1872,7 @@ ScreenResult ColonyScreen::handleKeyDown(const SDL_KeyboardEvent &keyEvent) {
     return ScreenResult::Continue;
 
   case SDLK_u:
-    unloadAllFromSelectedCarrier();
+    unloadLastHoldFromSelectedCarrier();
     return ScreenResult::Continue;
 
   case SDLK_EQUALS: {
@@ -2047,6 +2060,169 @@ ScreenResult ColonyScreen::handleKeyDown(const SDL_KeyboardEvent &keyEvent) {
   return ScreenResult::Continue;
 }
 
+Colonize::ColonyData *ColonyScreen::getShownColony() const {
+  if (!_gameState || _colonyIndex < 0 ||
+      _colonyIndex >= static_cast<int>(_gameState->getColonies().size()))
+    return nullptr;
+  return &_gameState->getColonies()[_colonyIndex];
+}
+
+void ColonyScreen::focusNextView() {
+  const auto *colony = getShownColony();
+  if (!colony)
+    return;
+
+  // People, ships, units, warehouse, area map, as in 1994; empty views are skipped
+  switch (_focusTarget) {
+  case FocusTarget::AreaCursor:
+    _focusTarget = FocusTarget::GrassCitizen;
+    _activeUnitType = ActiveUnitType::Citizen;
+    if (_selectedCitizenIndex < 0 && colony->population > 0)
+      _selectedCitizenIndex = 0;
+    return;
+  case FocusTarget::WarehouseBin:
+    _focusTarget = FocusTarget::AreaCursor;
+    return;
+  case FocusTarget::None:
+  case FocusTarget::GrassCitizen:
+  case FocusTarget::MiniMapTile:
+  case FocusTarget::SettlementBuilding:
+    if (const auto carriers = getColonyDockUnitIndices(*colony); !carriers.empty()) {
+      _focusTarget = FocusTarget::DockCarrier;
+      _selectedDockUnitIndex = std::clamp(_selectedDockUnitIndex, 0, static_cast<int>(carriers.size()) - 1);
+      return;
+    }
+    [[fallthrough]];
+  case FocusTarget::DockCarrier:
+    if (const auto units = getColonyMilitaryUnitIndices(*colony); !units.empty()) {
+      _focusTarget = FocusTarget::MilitaryTabUnit;
+      _activeUnitType = ActiveUnitType::MilitaryUnit;
+      _activeViewMode = 1;
+      _selectedMilitaryUnitIndex = std::clamp(_selectedMilitaryUnitIndex, 0, static_cast<int>(units.size()) - 1);
+      return;
+    }
+    [[fallthrough]];
+  case FocusTarget::GrassSoldier:
+  case FocusTarget::SettlementSentry:
+  case FocusTarget::MilitaryTabUnit:
+    _focusTarget = FocusTarget::WarehouseBin;
+    // The colonist is the one who takes a job on the area map or a tool from the warehouse
+    _activeUnitType = ActiveUnitType::Citizen;
+    return;
+  }
+}
+
+void ColonyScreen::moveKeyCursor(int stepX, int stepY) {
+  const auto *colony = getShownColony();
+  if (!colony)
+    return;
+
+  const int step = stepX + stepY;
+  const auto moveWithin = [step](int &index, int count) {
+    if (count > 0)
+      index = std::clamp(index + step, 0, count - 1);
+  };
+
+  switch (_focusTarget) {
+  case FocusTarget::AreaCursor:
+    _areaCursor.x = std::clamp(_areaCursor.x + stepX, 0, 2);
+    _areaCursor.y = std::clamp(_areaCursor.y + stepY, 0, 2);
+    break;
+  case FocusTarget::WarehouseBin:
+    moveWithin(_selectedCargoBin, GoodsBar::kCellCount);
+    break;
+  case FocusTarget::DockCarrier:
+    moveWithin(_selectedDockUnitIndex, static_cast<int>(getColonyDockUnitIndices(*colony).size()));
+    break;
+  case FocusTarget::GrassSoldier:
+  case FocusTarget::SettlementSentry:
+  case FocusTarget::MilitaryTabUnit:
+    moveWithin(_selectedMilitaryUnitIndex, static_cast<int>(getColonyMilitaryUnitIndices(*colony).size()));
+    break;
+  case FocusTarget::None:
+  case FocusTarget::GrassCitizen:
+  case FocusTarget::MiniMapTile:
+  case FocusTarget::SettlementBuilding:
+    _focusTarget = FocusTarget::GrassCitizen;
+    _activeUnitType = ActiveUnitType::Citizen;
+    moveWithin(_selectedCitizenIndex, colony->population);
+    break;
+  }
+}
+
+int ColonyScreen::getKeyCursorUnitIndex() const {
+  const auto *colony = getShownColony();
+  if (!colony)
+    return -1;
+  const auto pick = [](const std::vector<int> &units, int index) {
+    return index >= 0 && index < static_cast<int>(units.size()) ? units[static_cast<size_t>(index)] : -1;
+  };
+  switch (_focusTarget) {
+  case FocusTarget::DockCarrier:
+    return pick(getColonyDockUnitIndices(*colony), _selectedDockUnitIndex);
+  case FocusTarget::GrassSoldier:
+  case FocusTarget::SettlementSentry:
+  case FocusTarget::MilitaryTabUnit:
+    return pick(getColonyMilitaryUnitIndices(*colony), _selectedMilitaryUnitIndex);
+  default:
+    return -1;
+  }
+}
+
+void ColonyScreen::activateKeyCursor() {
+  auto *colony = getShownColony();
+  if (!colony)
+    return;
+
+  if (const int unitIndex = getKeyCursorUnitIndex(); unitIndex >= 0) {
+    if (_focusTarget == FocusTarget::DockCarrier) {
+      promptShipOrdersDialog(unitIndex);
+    } else {
+      promptColonyUnitOrdersDialog(unitIndex);
+    }
+    return;
+  }
+  if (_focusTarget == FocusTarget::WarehouseBin ||
+      _selectedCitizenIndex < 0 || _selectedCitizenIndex >= colony->population)
+    return;
+
+  if (_focusTarget == FocusTarget::AreaCursor) {
+    // The same as dropping the colonist on this square with the mouse
+    if (_areaCursor.x != 1 || _areaCursor.y != 1) {
+      constexpr int kTileSize = 24;
+      handleCitizenDrop(224 + _areaCursor.x * kTileSize + kTileSize / 2,
+                        32 + _areaCursor.y * kTileSize + kTileSize / 2, _selectedCitizenIndex,
+                        *colony, getColonyBuildingLayout(_colonyIndex, *colony));
+      _focusTarget = FocusTarget::AreaCursor;
+    }
+    return;
+  }
+  openSelectProfessionDialog(_selectedCitizenIndex);
+}
+
+void ColonyScreen::openSelectedItemInfo() {
+  const auto *colony = getShownColony();
+  if (!colony || !_gameData)
+    return;
+
+  const auto openArticle = [this](ColonizopediaCategory category, int topic) {
+    pushScreen(std::make_unique<ColonizopediaScreen>(*_gameState, _gameData.get(), category, topic));
+  };
+  if (_focusTarget == FocusTarget::AreaCursor) {
+    pushScreen(std::make_unique<TerrainInfoScreen>(*_gameState, _gameData.get(), colony->x + _areaCursor.x - 1,
+                                                   colony->y + _areaCursor.y - 1));
+  } else if (_focusTarget == FocusTarget::WarehouseBin) {
+    openArticle(ColonizopediaCategory::Cargo, _selectedCargoBin);
+  } else if (const auto *unit = _gameState->getUnit(getKeyCursorUnitIndex())) {
+    openArticle(ColonizopediaCategory::Units, unit->type);
+  } else if (_selectedCitizenIndex >= 0 && _selectedCitizenIndex < colony->population) {
+    // The Colonizopedia has no article for students
+    const int profession = colony->profession[_selectedCitizenIndex];
+    openArticle(ColonizopediaCategory::Skills,
+                profession >= static_cast<int>(Colonize::Profession::Student) ? profession - 1 : profession);
+  }
+}
+
 ScreenResult ColonyScreen::handleMouseDown(int vx, int vy, uint8_t button) {
   if (button == SDL_BUTTON_RIGHT) {
     if (_activeUnitType == ActiveUnitType::Citizen &&
@@ -2101,6 +2277,7 @@ ScreenResult ColonyScreen::handleMouseDown(int vx, int vy, uint8_t button) {
     // 5. Click / start drag on warehouse cargo bins 
     if (const int bin = GoodsBar::cellAt(vx, vy); bin >= 0) {
       _selectedCargoBin = bin;
+      _focusTarget = FocusTarget::WarehouseBin;
 
       if (_gameState && _colonyIndex >= 0 &&
           _colonyIndex < static_cast<int>(_gameState->getColonies().size())) {

@@ -2033,9 +2033,8 @@ static void test_save07_europe_galleon_and_ore_miner() {
 
     // Verify authentic EuropeScreen selection borders against palette colors:
     // 1) No NationSpain yellow highlight on cargo hold slot 0
-    // 2) SelectionGreen border on inactive selected commodity bin 0
-    // 3) Docked Galleon active border flashes White <-> SelectionGreen (never
-    // yellow)
+    // 2) Commodity bin 0 has the focus: its border flashes StockYellow <-> SelectionGreen
+    // 3) Docked Galleon is selected without the focus: SelectionGreen border
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     screen.render(renderer);
@@ -2062,7 +2061,7 @@ static void test_save07_europe_galleon_and_ore_miner() {
         screen.getColor(Viceroy::PaletteIndex::NationSpain);
     const SDL_Color greenCol =
         screen.getColor(Viceroy::PaletteIndex::SelectionGreen);
-    const SDL_Color whiteCol = screen.getColor(Viceroy::PaletteIndex::White);
+    const SDL_Color stockYellowCol = screen.getColor(Viceroy::PaletteIndex::StockYellow);
 
     const SDL_Color holdTopLeft = samplePixel(294, 330);
     const SDL_Color holdTopMid = samplePixel(304, 330);
@@ -2075,13 +2074,11 @@ static void test_save07_europe_galleon_and_ore_miner() {
            !colorsEqual(holdBottomLeft, greenCol));
 
     const SDL_Color binTopLeft = samplePixel(0, 358);
-    assert(colorsEqual(binTopLeft, greenCol));
-    assert(!colorsEqual(binTopLeft, yellowCol));
+    assert(colorsEqual(binTopLeft, greenCol) ||
+           colorsEqual(binTopLeft, stockYellowCol));
 
     const SDL_Color shipBorder = samplePixel(290, 290);
-    assert(colorsEqual(shipBorder, whiteCol) ||
-           colorsEqual(shipBorder, greenCol));
-    assert(!colorsEqual(shipBorder, yellowCol));
+    assert(colorsEqual(shipBorder, greenCol));
 
     auto docked = screen.getDockedShipIndices();
     assert(docked.size() == 1 && docked[0] == 90);

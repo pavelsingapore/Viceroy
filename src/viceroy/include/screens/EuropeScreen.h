@@ -28,7 +28,8 @@ enum class EuropeDragSource {
 
 enum class EuropeFocusArea {
     Ship,
-    DockColonist
+    DockColonist,
+    Warehouse
 };
 
 enum class EuropeActionButton {
@@ -103,6 +104,7 @@ public:
     bool buyCommodity(int cargoIndex, int amount);
     bool sellCommodity(int holdSlot, int amount);
     void sellAllCargo();
+    void sellLastHold();
     void loadFullCommodity(int cargoIndex);
 
     // Queries
@@ -145,7 +147,7 @@ private:
     GameState* _gameState = nullptr;
     std::function<void()> _onClose;
 
-    EuropeFocusArea _focusArea = EuropeFocusArea::Ship;
+    EuropeFocusArea _focusArea = EuropeFocusArea::Warehouse;
     int _selectedShipIndex = -1;
     int _selectedCargoHold = 0;
     int _selectedCargoBin = 0;
@@ -180,6 +182,12 @@ private:
 
     ScreenResult handleKeyDown(const SDL_KeyboardEvent& key);
     ScreenResult handleMouseDown(int vx, int vy, uint8_t button);
+
+    // Keyboard play as in 1994, see ColonyScreen
+    void focusNextArea();
+    void moveKeyCursor(int step);
+    void openSelectedItemInfo();
+
     ScreenResult handleMouseUp(int vx, int vy, uint8_t button);
 
     void renderHeader(SDL_Renderer* renderer, float sx, float sy);

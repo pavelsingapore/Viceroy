@@ -9,6 +9,7 @@
 #include "managers/AssetManager.h"
 #include "rendering/EntityRenderer.h"
 #include "rendering/LabelManager.h"
+#include "screens/ColonizopediaScreen.h"
 #include "screens/WoodcutScreen.h"
 #include <colonize/SpriteIndex.h>
 
@@ -447,6 +448,21 @@ bool EuropeScreen::sellCommodity(int holdSlot, int amount) {
   return true;
 }
 
+void EuropeScreen::sellLastHold() {
+  const auto *ship = _gameState ? _gameState->getUnit(_selectedShipIndex) : nullptr;
+  if (!ship)
+    return;
+  for (int slot = ship->getActiveCommodityHoldCount() - 1; slot >= 0; --slot) {
+    if (ship->cargoHold[slot] > 0 &&
+        !isBoycotted(static_cast<Colonize::CargoType>(ship->getCargoItem(slot)))) {
+      sellCommodity(slot, ship->cargoHold[slot]);
+      return;
+    }
+  }
+  // Nothing can be sold: this tells the player about boycotted goods on board
+  sellAllCargo();
+}
+
 void EuropeScreen::sellAllCargo() {
   if (!_gameState || _selectedShipIndex < 0)
     return;
@@ -596,19 +612,22 @@ ScreenResult EuropeScreen::handleKeyDown(const SDL_KeyboardEvent &key) {
     return ScreenResult::PopScreen;
 
   case SDLK_r:
+  case SDLK_1:
     openRecruitDialog();
     break;
 
   case SDLK_p:
+  case SDLK_2:
     openPurchaseDialog();
     break;
 
   case SDLK_t:
+  case SDLK_3:
     openTrainDialog();
     break;
 
   case SDLK_u:
-    sellAllCargo();
+    sellLastHold();
     break;
 
   case SDLK_l:
@@ -647,14 +666,22 @@ ScreenResult EuropeScreen::handleKeyDown(const SDL_KeyboardEvent &key) {
     }
     break;
 
+  case SDLK_TAB:
+    focusNextArea();
+    break;
+
   case SDLK_LEFT:
-    if (_selectedCargoBin > 0)
-      _selectedCargoBin--;
+  case SDLK_UP:
+    moveKeyCursor(-1);
     break;
 
   case SDLK_RIGHT:
-    if (_selectedCargoBin < 15)
-      _selectedCargoBin++;
+  case SDLK_DOWN:
+    moveKeyCursor(1);
+    break;
+
+  case SDLK_F1:
+    openSelectedItemInfo();
     break;
 
   default:
@@ -662,6 +689,71 @@ ScreenResult EuropeScreen::handleKeyDown(const SDL_KeyboardEvent &key) {
   }
 
   return ScreenResult::Continue;
+}
+
+void EuropeScreen::focusNextArea() {
+  const auto ships = getDockedShipIndices();
+  const auto colonists = getDockColonistIndices();
+
+  // Warehouse, ships, docks, as in 1994; empty areas are skipped
+  if (_focusArea == EuropeFocusArea::Warehouse && !ships.empty()) {
+    if (std::find(ships.begin(), ships.end(), _selectedShipIndex) == ships.end()) {
+      _selectedShipIndex = ships.front();
+      _selectedCargoHold = 0;
+    }
+    _focusArea = EuropeFocusArea::Ship;
+  } else if (_focusArea != EuropeFocusArea::DockColonist && !colonists.empty()) {
+    if (std::find(colonists.begin(), colonists.end(), _selectedDockColonist) == colonists.end()) {
+      _selectedDockColonist = colonists.front();
+    }
+    _focusArea = EuropeFocusArea::DockColonist;
+  } else {
+    _focusArea = EuropeFocusArea::Warehouse;
+  }
+}
+
+void EuropeScreen::moveKeyCursor(int step) {
+  const auto moveWithin = [step](const std::vector<int> &indices, int &selected) {
+    if (indices.empty())
+      return false;
+    const auto it = std::find(indices.begin(), indices.end(), selected);
+    const int position = it == indices.end() ? 0 : static_cast<int>(it - indices.begin()) + step;
+    selected = indices[static_cast<size_t>(std::clamp(position, 0, static_cast<int>(indices.size()) - 1))];
+    return true;
+  };
+
+  if (_focusArea == EuropeFocusArea::Ship) {
+    const int previousShip = _selectedShipIndex;
+    if (moveWithin(getDockedShipIndices(), _selectedShipIndex)) {
+      if (_selectedShipIndex != previousShip)
+        _selectedCargoHold = 0;
+      return;
+    }
+  } else if (_focusArea == EuropeFocusArea::DockColonist &&
+             moveWithin(getDockColonistIndices(), _selectedDockColonist)) {
+    return;
+  }
+  _focusArea = EuropeFocusArea::Warehouse;
+  _selectedCargoBin = std::clamp(_selectedCargoBin + step, 0, GoodsBar::kCellCount - 1);
+}
+
+void EuropeScreen::openSelectedItemInfo() {
+  if (!_gameState)
+    return;
+  const auto &gameData = resolveGameData();
+  const Colonize::UnitData *unit = nullptr;
+  if (_focusArea == EuropeFocusArea::Ship) {
+    unit = _gameState->getUnit(_selectedShipIndex);
+  } else if (_focusArea == EuropeFocusArea::DockColonist) {
+    unit = _gameState->getUnit(_selectedDockColonist);
+  }
+  if (unit) {
+    pushScreen(std::make_unique<ColonizopediaScreen>(
+        *_gameState, &gameData, ColonizopediaCategory::Units, unit->type));
+  } else {
+    pushScreen(std::make_unique<ColonizopediaScreen>(
+        *_gameState, &gameData, ColonizopediaCategory::Cargo, _selectedCargoBin));
+  }
 }
 
 ScreenResult EuropeScreen::handleMouseDown(int vx, int vy, uint8_t button) {
@@ -701,6 +793,7 @@ ScreenResult EuropeScreen::handleMouseDown(int vx, int vy, uint8_t button) {
     int bin = GoodsBar::cellAt(vx, vy);
     if (bin >= 0) {
       _selectedCargoBin = bin;
+      _focusArea = EuropeFocusArea::Warehouse;
       auto cargo = static_cast<Colonize::CargoType>(bin);
       if (isBoycotted(cargo)) {
         openBoycottBackTaxesDialog(cargo);
@@ -2318,7 +2411,8 @@ void EuropeScreen::renderWarehouseBins() {
 
     // Highlight selected bin (MS-DOS VICEROY.EXE 0x310bf draws SelectionGreen when inactive)
     if (i == _selectedCargoBin) {
-      drawStrokedRect(getCommodityBinRect(i), greenBorder, 1, true);
+      const bool flash = _focusArea == EuropeFocusArea::Warehouse && ((SDL_GetTicks() / 500) % 2) == 0;
+      drawStrokedRect(getCommodityBinRect(i), flash ? getColor(PaletteIndex::StockYellow) : greenBorder, 1, true);
     }
 
     drawGoodsIcon(i, static_cast<size_t>(22 + i));
