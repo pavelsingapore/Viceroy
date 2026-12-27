@@ -655,8 +655,8 @@ int UnitActionSystem::executeFoundColony(
         col.profession[i] = static_cast<uint8_t>(Colonize::Profession::FreeColonist);
         col.occupation[i] = 255;
     }
-    for (int t = 0; t < 8; ++t) {
-        col.tiles[t] = -1;
+    for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
+        col.setTileWorker(t, -1);
     }
     for (int s = 0; s < 3; ++s) {
         col.schoolSlots[s].teacherIdx = 255;

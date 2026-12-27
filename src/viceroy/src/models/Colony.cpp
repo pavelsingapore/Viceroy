@@ -3,13 +3,15 @@
 #include "colonize/SpriteIndex.h"
 #include "game/GameState.h"
 #include "game/MovementSystem.h"
+#include "game/NativeSystem.h"
 #include "game/UnitActionSystem.h"
 #include "rendering/TileRenderer.h"
 #include <algorithm>
 
 namespace Viceroy {
 
-static const int kSurroundingTileOffsets[8][2] = {
+// The order of VICEROY.EXE (tables at DS:0x00c8 and DS:0x00de)
+static const int kSurroundingTileOffsets[Colonize::ColonyData::kMaxWorkTiles][2] = {
     {0, -1},  // 0: North
     {1, 0},   // 1: East
     {0, 1},   // 2: South
@@ -17,7 +19,11 @@ static const int kSurroundingTileOffsets[8][2] = {
     {-1, -1}, // 4: NorthWest
     {1, -1},  // 5: NorthEast
     {1, 1},   // 6: SouthEast
-    {-1, 1}   // 7: SouthWest
+    {-1, 1},  // 7: SouthWest
+    {0, -2},  // 8: two squares North (8..11 need a large town hall)
+    {2, 0},   // 9: two squares East
+    {0, 2},   // 10: two squares South
+    {-2, 0}   // 11: two squares West
 };
 
 Colony::Colony(Colonize::ColonyData &data, const GameState &gameState,
@@ -25,7 +31,7 @@ Colony::Colony(Colonize::ColonyData &data, const GameState &gameState,
     : _data(data), _gameState(gameState), _gameData(gameData) {}
 
 int Colony::getTileIndexFromOffset(int dx, int dy) {
-  for (int i = 0; i < 8; ++i) {
+  for (int i = 0; i < Colonize::ColonyData::kMaxWorkTiles; ++i) {
     if (kSurroundingTileOffsets[i][0] == dx &&
         kSurroundingTileOffsets[i][1] == dy) {
       return i;
@@ -35,7 +41,7 @@ int Colony::getTileIndexFromOffset(int dx, int dy) {
 }
 
 void Colony::getOffsetFromTileIndex(int index, int &outDx, int &outDy) {
-  if (index >= 0 && index < 8) {
+  if (index >= 0 && index < Colonize::ColonyData::kMaxWorkTiles) {
     outDx = kSurroundingTileOffsets[index][0];
     outDy = kSurroundingTileOffsets[index][1];
   } else {
@@ -64,12 +70,26 @@ bool Colony::isCoastal(const Colonize::ColonyData &colony,
   return false;
 }
 
+bool Colony::hasWaterToWork(const Colonize::ColonyData &colony,
+                            const GameState &gameState) {
+  for (int t = 0; t < getWorkTileCount(colony); ++t) {
+    int dx = 0, dy = 0;
+    getOffsetFromTileIndex(t, dx, dy);
+    const int tx = colony.x + dx;
+    const int ty = colony.y + dy;
+    if (tx >= 0 && tx < gameState.getMapWidth() && ty >= 0 && ty < gameState.getMapHeight() &&
+        Colonize::isWaterTile(gameState.getTile(0, tx, ty).full))
+      return true;
+  }
+  return false;
+}
+
 bool Colony::isTileWorked(int offsetIdx) const {
-  return offsetIdx >= 0 && offsetIdx < 8 && _data.tiles[offsetIdx] >= 0;
+  return _data.getTileWorker(offsetIdx) >= 0;
 }
 
 int Colony::getWorkerCitizenIndex(int offsetIdx) const {
-  return (offsetIdx >= 0 && offsetIdx < 8) ? _data.tiles[offsetIdx] : -1;
+  return _data.getTileWorker(offsetIdx);
 }
 
 static const Colonize::TerrainType *
@@ -369,10 +389,10 @@ TileYield Colony::calculateWorkedTileYield(const Colonize::ColonyData &colony,
                                            int offsetIdx,
                                            const GameState &gameState,
                                            const Colonize::GameData *gameData) {
-  if (offsetIdx < 0 || offsetIdx >= 8) {
+  if (offsetIdx < 0 || offsetIdx >= Colonize::ColonyData::kMaxWorkTiles) {
     return {0, Colonize::CargoType::Food, 22};
   }
-  int citizenIdx = colony.tiles[offsetIdx];
+  int citizenIdx = colony.getTileWorker(offsetIdx);
   if (citizenIdx < 0 || citizenIdx >= 32) {
     return {0, Colonize::CargoType::Food, 22};
   }
@@ -386,7 +406,7 @@ TileYield Colony::calculatePotentialWorkedTileYield(
     const Colonize::ColonyData &colony, int offsetIdx, uint8_t job,
     uint8_t citizenProfession, const GameState &gameState,
     const Colonize::GameData *gameData) {
-  if (offsetIdx < 0 || offsetIdx >= 8 || job > 8) {
+  if (offsetIdx < 0 || offsetIdx >= Colonize::ColonyData::kMaxWorkTiles || job > 8) {
     return {0, Colonize::CargoType::Food, 22};
   }
 
@@ -730,9 +750,9 @@ Colony::calculateTurnProduction(const Colonize::ColonyData &colony,
     }
   }
 
-  // 2. Outdoor worked tiles (0..7)
-  for (int offsetIdx = 0; offsetIdx < 8; ++offsetIdx) {
-    if (colony.tiles[offsetIdx] >= 0) {
+  // 2. Outdoor worked tiles
+  for (int offsetIdx = 0; offsetIdx < Colonize::ColonyData::kMaxWorkTiles; ++offsetIdx) {
+    if (colony.getTileWorker(offsetIdx) >= 0) {
       auto y = calculateWorkedTileYield(colony, offsetIdx, gameState, gameData);
       if (y.count > 0) {
         int c = static_cast<int>(y.cargo);
@@ -840,9 +860,9 @@ int Colony::calculateHammerProduction(const Colonize::ColonyData &colony,
   int lumberIdx = static_cast<int>(Colonize::CargoType::Lumber);
   int availableLumber = colony.stock[lumberIdx];
   // Include outdoor lumber harvest
-  for (int t = 0; t < 8; ++t) {
-    if (colony.tiles[t] >= 0) {
-      int cIdx = colony.tiles[t];
+  for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
+    if (colony.getTileWorker(t) >= 0) {
+      int cIdx = colony.getTileWorker(t);
       if (colony.occupation[cIdx] == 5) {
         auto y = calculateWorkedTileYield(colony, t, gameState, gameData);
         if (y.cargo == Colonize::CargoType::Lumber)
@@ -928,7 +948,7 @@ int Colony::getGovernmentBuilding(const Colonize::ColonyData &colony,
   if (townHall <= 0)
     return -1;
   if (!gameState.isColonialGovernmentEnabled())
-    return 9;
+    return townHall >= 2 ? 10 : 9;
   const int capitol = std::min(2, getBuildingTier(colony.buildings.capitol));
   return capitol > 0 ? 29 + capitol : 8 + townHall;
 }
@@ -936,8 +956,6 @@ int Colony::getGovernmentBuilding(const Colonize::ColonyData &colony,
 int Colony::getGovernmentBellBonus(const Colonize::ColonyData &colony,
                                    const GameState &gameState) {
   switch (getGovernmentBuilding(colony, gameState)) {
-  case 10:
-    return 25;
   case 11:
     return 50;
   case 30:
@@ -1011,8 +1029,8 @@ int Colony::calculateBuildingProduction(const Colonize::ColonyData &colony,
   for (int i = 0; i < colony.population; ++i) {
     if (colony.occupation[i] == occupation) {
       bool outdoor = false;
-      for (int t = 0; t < 8; ++t) {
-        if (colony.tiles[t] == i) {
+      for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
+        if (colony.getTileWorker(t) == i) {
           outdoor = true;
           break;
         }
@@ -1036,8 +1054,8 @@ int Colony::calculateGrossFoodProduction(const Colonize::ColonyData &colony,
       totalFood += y.count;
     }
   }
-  for (int t = 0; t < 8; ++t) {
-    if (t >= 0 && t < 8 && colony.tiles[t] >= 0) {
+  for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
+    if (colony.getTileWorker(t) >= 0) {
       auto y = calculateWorkedTileYield(colony, t, gameState, gameData);
       if (y.cargo == Colonize::CargoType::Food) {
         totalFood += y.count;
@@ -1051,8 +1069,8 @@ int Colony::calculateGrossFishProduction(const Colonize::ColonyData &colony,
                                          const GameState &gameState,
                                          const Colonize::GameData *gameData) {
   int totalFish = 0;
-  for (int t = 0; t < 8; ++t) {
-    int citizenIdx = colony.tiles[t];
+  for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
+    int citizenIdx = colony.getTileWorker(t);
     if (citizenIdx >= 0 && citizenIdx < 32 &&
         colony.occupation[citizenIdx] == 8) {
       auto y = calculateWorkedTileYield(colony, t, gameState, gameData);
@@ -1472,12 +1490,78 @@ int Colony::downgradeBuilding(Colonize::ColonyData &colony, int family) {
   return -1;
 }
 
+int Colony::getWorkTileCount(const Colonize::ColonyData &colony) {
+  return getBuildingTier(colony.buildings.townHall) >= 2 ? Colonize::ColonyData::kMaxWorkTiles
+                                                         : Colonize::ColonyData::kInnerWorkTiles;
+}
+
+bool Colony::isWorkTileTaken(const Colonize::ColonyData &colony, int offsetIdx,
+                             const GameState &gameState) {
+  const bool outer = offsetIdx >= Colonize::ColonyData::kInnerWorkTiles;
+  int dx = 0, dy = 0;
+  getOffsetFromTileIndex(offsetIdx, dx, dy);
+  const int tx = colony.x + dx;
+  const int ty = colony.y + dy;
+  if (tx < 0 || tx >= gameState.getMapWidth() || ty < 0 || ty >= gameState.getMapHeight())
+    return true;
+
+  if (outer) {
+    if (colony.nation < 4 &&
+        (gameState.getTile(3, tx, ty).full & (0x10 << colony.nation)) == 0)
+      return true; // not explored yet
+    const auto *village = NativeSystem::getVillageAt(gameState, tx, ty);
+    if (village && village->population > 0)
+      return true;
+  }
+  for (const auto &other : gameState.getColonies()) {
+    if (other.x == colony.x && other.y == colony.y)
+      continue;
+    if (outer && other.x == tx && other.y == ty)
+      return true;
+    const int slot = getTileIndexFromOffset(tx - other.x, ty - other.y);
+    // Two colonies meet on a square of their inner rings only through an outer square of one of them
+    if (other.getTileWorker(slot) >= 0 && (outer || slot >= Colonize::ColonyData::kInnerWorkTiles))
+      return true;
+  }
+  return false;
+}
+
+void Colony::releaseLostWorkTiles(Colonize::ColonyData &colony,
+                                  const GameState &gameState) {
+  for (int t = Colonize::ColonyData::kInnerWorkTiles; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
+    const int citizen = colony.getTileWorker(t);
+    if (citizen < 0)
+      continue;
+    bool valid = citizen < colony.population && t < getWorkTileCount(colony) &&
+                 !isWorkTileTaken(colony, t, gameState);
+    bool elsewhere = false;
+    for (int i = 0; i < t; ++i)
+      elsewhere = elsewhere || colony.getTileWorker(i) == citizen;
+    if (valid && !elsewhere)
+      continue;
+    colony.setTileWorker(t, -1);
+    if (elsewhere || citizen >= colony.population)
+      continue;
+    int freeTile = 0;
+    while (freeTile < Colonize::ColonyData::kInnerWorkTiles &&
+           (colony.getTileWorker(freeTile) >= 0 ||
+            !canAssignToTile(colony, freeTile, citizen, gameState, nullptr)))
+      ++freeTile;
+    if (freeTile < Colonize::ColonyData::kInnerWorkTiles)
+      assignToTile(colony, freeTile, citizen, gameState, nullptr);
+    else
+      assignToGrass(colony, citizen);
+  }
+}
+
 bool Colony::canAssignToTile(const Colonize::ColonyData &colony, int offsetIdx,
                              int citizenIdx, const GameState &gameState,
                              const Colonize::GameData * /*gameData*/) {
-  if (offsetIdx < 0 || offsetIdx >= 8)
+  if (offsetIdx < 0 || offsetIdx >= getWorkTileCount(colony))
     return false;
   if (citizenIdx < 0 || citizenIdx >= colony.population)
+    return false;
+  if (isWorkTileTaken(colony, offsetIdx, gameState))
     return false;
 
   int dx = 0, dy = 0;
@@ -1504,14 +1588,14 @@ void Colony::assignToTile(Colonize::ColonyData &colony, int offsetIdx,
     return;
 
   int prevTile = -1;
-  for (int t = 0; t < 8; ++t) {
-    if (colony.tiles[t] == citizenIdx) {
+  for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
+    if (colony.getTileWorker(t) == citizenIdx) {
       prevTile = t;
-      colony.tiles[t] = -1;
+      colony.setTileWorker(t, -1);
     }
   }
 
-  int prevWorker = colony.tiles[offsetIdx];
+  int prevWorker = colony.getTileWorker(offsetIdx);
   if (prevWorker >= 0 && prevWorker < colony.population &&
       prevWorker != citizenIdx) {
     if (prevTile >= 0) {
@@ -1523,7 +1607,7 @@ void Colony::assignToTile(Colonize::ColonyData &colony, int offsetIdx,
     }
   }
 
-  colony.tiles[offsetIdx] = static_cast<int8_t>(citizenIdx);
+  colony.setTileWorker(offsetIdx, citizenIdx);
 
   int dx = 0, dy = 0;
   getOffsetFromTileIndex(offsetIdx, dx, dy);
@@ -1570,8 +1654,8 @@ bool Colony::canAssignToBuilding(const Colonize::ColonyData &colony,
   for (int i = 0; i < colony.population; ++i) {
     if (colony.occupation[i] == occupation) {
       bool outdoor = false;
-      for (int t = 0; t < 8; ++t) {
-        if (colony.tiles[t] == i) {
+      for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
+        if (colony.getTileWorker(t) == i) {
           outdoor = true;
           break;
         }
@@ -1660,9 +1744,9 @@ void Colony::assignToBuilding(Colonize::ColonyData &colony, int citizenIdx,
   if (!canAssignToBuilding(colony, occupation))
     return;
 
-  for (int t = 0; t < 8; ++t) {
-    if (colony.tiles[t] == citizenIdx) {
-      colony.tiles[t] = -1;
+  for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
+    if (colony.getTileWorker(t) == citizenIdx) {
+      colony.setTileWorker(t, -1);
     }
   }
   colony.occupation[citizenIdx] = occupation;
@@ -1671,9 +1755,9 @@ void Colony::assignToBuilding(Colonize::ColonyData &colony, int citizenIdx,
 void Colony::assignToGrass(Colonize::ColonyData &colony, int citizenIdx) {
   if (citizenIdx < 0 || citizenIdx >= colony.population)
     return;
-  for (int t = 0; t < 8; ++t) {
-    if (colony.tiles[t] == citizenIdx) {
-      colony.tiles[t] = -1;
+  for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
+    if (colony.getTileWorker(t) == citizenIdx) {
+      colony.setTileWorker(t, -1);
     }
   }
   colony.occupation[citizenIdx] = 19;
@@ -1714,7 +1798,8 @@ Colony::getAvailableConstructionProjects(const Colonize::ColonyData &colony,
       continue;
 
     const auto &def = kBuildingDefs[bIdx];
-    if (def.requiresCoastal && !coastal)
+    // Docks only need water on a square that can be worked (VICEROY.EXE 0xb998..0xba1d)
+    if (def.requiresCoastal && !coastal && !(bIdx == 6 && hasWaterToWork(colony, gameState)))
       continue;
     if (def.requiresAdamSmith && !hasAdamSmith)
       continue;
@@ -1723,9 +1808,9 @@ Colony::getAvailableConstructionProjects(const Colonize::ColonyData &colony,
             colony.nation, Colonize::FoundingFatherId::PeterStuyvesant))
       continue;
 
-    // The larger town halls and the Capitol are an option; the Capitol follows the Colonial Assembly
+    // The Colonial Assembly and the Capitol are an option; the Capitol follows the Colonial Assembly
     const bool isCapitol = def.family == BuildingFamily::Capitol;
-    if ((isCapitol || (def.family == BuildingFamily::TownHall && def.tier > 1)) &&
+    if ((isCapitol || (def.family == BuildingFamily::TownHall && def.tier > 2)) &&
         !gameState.isColonialGovernmentEnabled())
       continue;
     if (isCapitol && getBuildingTier(colony.buildings.townHall) < 3)
@@ -1936,11 +2021,11 @@ static void removeCitizenFromColonyInternal(Colonize::ColonyData &colony,
     Colony::setSchoolSlot(colony, s, slot);
   }
 
-  for (int t = 0; t < 8; ++t) {
-    if (colony.tiles[t] == citizenIdx)
-      colony.tiles[t] = -1;
-    else if (colony.tiles[t] > citizenIdx)
-      colony.tiles[t]--;
+  for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
+    if (colony.getTileWorker(t) == citizenIdx)
+      colony.setTileWorker(t, -1);
+    else if (colony.getTileWorker(t) > citizenIdx)
+      colony.setTileWorker(t, colony.getTileWorker(t) - 1);
   }
   for (int i = citizenIdx; i < colony.population - 1; ++i) {
     colony.occupation[i] = colony.occupation[i + 1];
@@ -2686,11 +2771,11 @@ void Colony::autoAssignFoundingCitizen(Colonize::ColonyData &colony,
   int bestOffset = -1;
   int bestScore = -1;
 
-  for (int t = 0; t < 8; ++t) {
+  for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
     if (!canAssignToTile(colony, t, 0, gameState, gameData))
       continue;
 
-    colony.tiles[t] = 0;
+    colony.setTileWorker(t, 0);
     int dx = 0, dy = 0;
     getOffsetFromTileIndex(t, dx, dy);
     int tx = colony.x + dx;
@@ -2726,7 +2811,7 @@ void Colony::autoAssignFoundingCitizen(Colonize::ColonyData &colony,
     colony.occupation[0] = tempJob;
 
     TileYield y = calculateWorkedTileYield(colony, t, gameState, gameData);
-    colony.tiles[t] = -1;
+    colony.setTileWorker(t, -1);
 
     int score = 0;
     if (prof <= 8) {

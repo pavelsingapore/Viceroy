@@ -27,9 +27,8 @@ void ColonyLotWidget::render(SDL_Renderer *renderer,
   const BuildingLayout layout =
       _screen.getColonyBuildingLayout(_screen._colonyIndex, colony);
 
-  const bool governmentEnabled =
-      _screen._gameState && _screen._gameState->isColonialGovernmentEnabled() &&
-      _screen._assetManager && _screen._assetManager->loadSpriteSheet(kSecondBuildingSet);
+  const bool hasSecondSet =
+      _screen._gameState && _screen._assetManager && _screen._assetManager->loadSpriteSheet(kSecondBuildingSet);
 
   // 2. Scenery elements: empty building lot tree clusters or fallback hills
   if (layout.hasDynamicSlots) {
@@ -138,7 +137,7 @@ void ColonyLotWidget::render(SDL_Renderer *renderer,
   }
 
   // 3. River and Docks in bottom right corner (x=123, y=56, 75x48)
-  if (_screen.isCoastalColony(colony)) {
+  if (_screen.isCoastalColony(colony) || colony.buildings.docks > 0) {
     _screen.drawSprite(renderer, "BUILDING.SS", 45, layout.docks.x,
                        layout.docks.y, scaleX, scaleY);
     if (colony.buildings.docks > 0) {
@@ -152,11 +151,11 @@ void ColonyLotWidget::render(SDL_Renderer *renderer,
   }
 
   // 4. Buildings from BUILDING.SS
-  // Town Hall (53x37): sprite 9, or the four steps of the second building set
+  // Town Hall (53x37): the steps of the second building set, or sprite 9 without it
   if (colony.buildings.townHall > 0) {
     const int government =
-        governmentEnabled ? Colony::getGovernmentBuilding(colony, *_screen._gameState) : 9;
-    _screen.drawSprite(renderer, governmentEnabled ? kSecondBuildingSet : "BUILDING.SS",
+        hasSecondSet ? Colony::getGovernmentBuilding(colony, *_screen._gameState) : 9;
+    _screen.drawSprite(renderer, hasSecondSet ? kSecondBuildingSet : "BUILDING.SS",
                        static_cast<size_t>(std::min(30, government)), layout.townHall.x,
                        layout.townHall.y, scaleX, scaleY);
     // Liberty Bell production icons (drawn at cupola x+4, y+3, tightly packed

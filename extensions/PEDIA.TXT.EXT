@@ -14,7 +14,8 @@ A growing town needs more room for its meetings. The large town hall has an
 open arcade for the market and a tower with a bell that calls the people
 together.
 ^
-{It increases the Liberty Bells of the colony by 25%.}
+{Colonists can also work the four squares that lie two steps north, east, south
+and west of the colony: 12 squares instead of 8.}
 
 @BUILDING11
 @OVERRIDE

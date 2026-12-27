@@ -359,12 +359,12 @@ Building data format: `Name, HammerCost, ToolsRequired×10, Size, MinPopulation,
 | Index | Building | Hammers | Tools | Min Pop | Upkeep | Liberty Bells |
 |-------|----------|---------|-------|---------|--------|---------------|
 | 9 | Town Hall (L1) | 64 | 0 | 1 | 0 | — |
-| 10 | Town Hall (L2) | 64 | 50 | 4 | 10 | +25% |
+| 10 | Town Hall (L2) | 64 | 50 | 4 | 10 | — (12 work squares) |
 | 11 | Town Hall (L3, Colonial Assembly) | 120 | 100 | 8 | 15 | +50% |
 | 30 | Capitol | 400 | 100 | 16 | 20 | +75% |
 | 31 | Capitol Expansion | 400 | 100 | 16 | 10 | +100% |
 
-The original program refuses to build 10, 11 and 30 (`VICEROY.EXE` 0xba58..0xba74), 31 needs 30, and its encyclopedia skips all four (0x6b2ec..0x6b302). The bonuses are Viceroy's own; the Capitol needs the Colonial Assembly. The campaign option `colonial_government` (off by default) turns them on for a trial.
+The original program refuses to build 10, 11 and 30 (`VICEROY.EXE` 0xba58..0xba74), 31 needs 30, and its encyclopedia skips all four (0x6b2ec..0x6b302). It still holds the effect of the larger halls: 0x8720 counts the levels from building 10 on (at most 2), and the table at DS:0x0329 gives 8, 12 or 20 work squares for 0, 1 or 2 of them; the offsets are at DS:0x00c8 (x) and DS:0x00de (y). The production code gives no Liberty Bells for them. Viceroy always offers building 10, with 12 squares (`Colony::getWorkTileCount`). The bonuses of 11, 30 and 31 are Viceroy's own; the Capitol needs the Colonial Assembly. The campaign option `colonial_government` (off by default) turns these three on for a trial.
 
 ### Education (Size 1)
 

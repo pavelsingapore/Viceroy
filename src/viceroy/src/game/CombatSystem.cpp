@@ -1443,9 +1443,9 @@ CombatResult CombatSystem::resolveCombat(
                     if (removedIdx >= 1 && removedIdx < 32) {
                         col.occupation[removedIdx] = 0xFF;
                         col.profession[removedIdx] = 0xFF;
-                        for (int t = 0; t < 8; ++t) {
-                            if (col.tiles[t] == removedIdx) {
-                                col.tiles[t] = -1;
+                        for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
+                            if (col.getTileWorker(t) == removedIdx) {
+                                col.setTileWorker(t, -1);
                             }
                         }
                         for (int s = 0; s < 3; ++s) {

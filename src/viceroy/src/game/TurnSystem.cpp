@@ -282,6 +282,7 @@ TurnExecutionResult TurnSystem::advanceTurn(
         // Save pre-turn stock and deltas for food & cargo-ready checks
         int16_t prevStock[16];
         std::memcpy(prevStock, col.stock, sizeof(prevStock));
+        Colony::releaseLostWorkTiles(col, state);
         auto deltas = Colony::calculateTurnProduction(col, state, &gameData);
 
         // Apply turn production to cargo stocks, hammers, and bell accumulation
@@ -296,8 +297,8 @@ TurnExecutionResult TurnSystem::advanceTurn(
         }
         if (col.colonyTickAccum >= 50) {
             col.colonyTickAccum = static_cast<uint8_t>(col.colonyTickAccum - 50);
-            for (int dir = 0; dir < 8; ++dir) {
-                const int8_t workerIdx = col.tiles[dir];
+            for (int dir = 0; dir < Colonize::ColonyData::kMaxWorkTiles; ++dir) {
+                const int8_t workerIdx = col.getTileWorker(dir);
                 if (workerIdx >= 0 && workerIdx < 32 &&
                     (col.occupation[workerIdx] == 6 || col.occupation[workerIdx] == 7)) {
                     int dx = 0, dy = 0;
@@ -752,9 +753,9 @@ TurnExecutionResult TurnSystem::advanceTurn(
                     col.occupation[removedIdx] = 255;
                     col.profession[removedIdx] = static_cast<uint8_t>(Colonize::Profession::FreeColonist);
                 }
-                for (int t = 0; t < 8; ++t) {
-                    if (col.tiles[t] == removedIdx) {
-                        col.tiles[t] = -1;
+                for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
+                    if (col.getTileWorker(t) == removedIdx) {
+                        col.setTileWorker(t, -1);
                     }
                 }
                 for (int s = 0; s < 3; ++s) {

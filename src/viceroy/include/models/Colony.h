@@ -59,6 +59,15 @@ public:
     static void getOffsetFromTileIndex(int index, int& outDx, int& outDy);
     static Colonize::CargoType getCargoForJob(uint8_t job);
     static bool isCoastal(const Colonize::ColonyData& colony, const GameState& gameState);
+
+    /// Squares the colony can work: 8, or 12 with a large town hall (VICEROY.EXE 0x8720, counts at DS:0x0329)
+    static int getWorkTileCount(const Colonize::ColonyData& colony);
+    /// Whether another colony or a village keeps this colony from working a square
+    static bool isWorkTileTaken(const Colonize::ColonyData& colony, int offsetIdx, const GameState& gameState);
+    /// Whether one of the squares the colony can work is water
+    static bool hasWaterToWork(const Colonize::ColonyData& colony, const GameState& gameState);
+    /// Brings colonists home from outer squares that the colony can no longer work
+    static void releaseLostWorkTiles(Colonize::ColonyData& colony, const GameState& gameState);
     static int getPrimeResourceAtTile(int tx, int ty, const GameState& gameState, const Colonize::GameData* gameData = nullptr);
 
     // --- Static Yield Calculation Helpers ---
