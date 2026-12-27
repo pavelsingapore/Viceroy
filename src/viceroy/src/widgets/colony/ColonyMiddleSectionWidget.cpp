@@ -418,10 +418,10 @@ void ColonyMiddleSectionWidget::renderHarborPier(
       }
 
       // 2. Draw unit order badge behind sprite
-      _screen.drawFilledRect(badgeRect, blackCol);
-      _screen.drawFilledRect(
-          SDL_Rect{badgeX + 1, badgeY + 1, badgeW - 2, badgeH - 2},
-          nationColor);
+      EntityRenderer::drawBadge(
+          renderer, _screen.scaleRect(badgeRect), std::max(1, static_cast<int>(std::lround(scaleX))),
+          std::max(1, static_cast<int>(std::lround(scaleY))), nationColor,
+          EntityRenderer::getUnitOrderTextColor(u, pal, _screen._gameData.get(), humanNation));
 
       const bool isForeignPrivateer =
           (uType == Colonize::UnitType::Privateer &&
@@ -517,15 +517,13 @@ void ColonyMiddleSectionWidget::renderHarborPier(
           uint8_t qty = activeUnit.cargoHold[s];
           uint8_t cargoType = activeUnit.getCargoItem(s);
           size_t resSprite = (qty >= 100) ? (22 + cargoType) : (38 + cargoType);
-          _screen.drawSprite(renderer, "ICONS.SS", resSprite, slotX + 1, slotY,
-                             scaleX, scaleY);
+          _screen.drawIconCentered(resSprite, slotX + 5.0f, slotY + 6.0f, 8.5f, 9.5f);
         } else if (passengerIdx < contained.size()) {
           int pUnitIdx = contained[passengerIdx++];
           const auto &pu = _screen._gameState->getUnits()[pUnitIdx];
           int spriteIdx = EntityRenderer::getUnitSpriteIndex(pu);
           if (spriteIdx >= 0) {
-            _screen.drawSprite(renderer, "ICONS.SS", spriteIdx, slotX + 1,
-                               slotY, scaleX, scaleY);
+            _screen.drawIconCentered(static_cast<size_t>(spriteIdx), slotX + 5.0f, slotY + 6.0f, 8.5f, 10.5f);
           }
         }
       }
@@ -955,9 +953,10 @@ void ColonyMiddleSectionWidget::renderUnitsPresentTab(
     _screen.drawSpriteShadow(renderer, "ICONS.SS", spriteIdx, unitSpriteX,
                              unitSpriteY, 2, scaleX, scaleY);
 
-    _screen.drawFilledRect(badgeRect, blackCol);
-    _screen.drawFilledRect(
-        SDL_Rect{badgeX + 1, badgeY + 1, badgeW - 2, badgeH - 2}, nationColor);
+    EntityRenderer::drawBadge(
+        renderer, _screen.scaleRect(badgeRect), std::max(1, static_cast<int>(std::lround(scaleX))),
+        std::max(1, static_cast<int>(std::lround(scaleY))), nationColor,
+        EntityRenderer::getUnitOrderTextColor(u, pal, _screen._gameData.get(), humanNation));
 
     const bool isForeignPrivateer =
         (static_cast<Colonize::UnitType>(u.type) ==

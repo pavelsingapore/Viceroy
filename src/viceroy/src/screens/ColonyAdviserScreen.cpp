@@ -296,10 +296,11 @@ void ColonyAdviserScreen::render(SDL_Renderer *renderer) {
           // The same badge as on the map
           const auto &unit = _gameState.getUnits()[static_cast<size_t>(g.unitIndex)];
           const SDL_Rect badge{gx - 5, rowY + 1, 6, 8};
-          drawFilledRect(badge, getColor(PaletteIndex::Black), true);
-          drawFilledRect(SDL_Rect{badge.x + 1, badge.y + 1, badge.w - 2, badge.h - 2},
-                         EntityRenderer::getUnitNationColor(unit), true);
-          drawTextVirtual("F", badge.x + 3, badge.y + 1, getColor(PaletteIndex::Black),
+          const SDL_Color letter = getColor(PaletteIndex::Black);
+          EntityRenderer::drawBadge(_renderer, scaleRect(badge), std::max(1, static_cast<int>(std::lround(getScaleX()))),
+                                    std::max(1, static_cast<int>(std::lround(getScaleY()))),
+                                    EntityRenderer::getUnitNationColor(unit), letter);
+          drawTextVirtual("F", badge.x + 3, badge.y + 1, letter,
                           FontType::BookTiny, TextAlign::Center);
         }
         gx += 22;

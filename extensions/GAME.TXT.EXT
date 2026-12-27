@@ -11,8 +11,6 @@
 @options
 @before=View Hall of Fame
 Viceroy ~Options @id=viceroy_options @dialog=VICEROYOPTIONS
-@append
-~Exit Game @id=exit_game
 
 @DOS
 @INHERIT
@@ -70,7 +68,7 @@ Controls & Camera Options
 @choices=3 tiles/s|6 tiles/s|12 tiles/s
 Edge Scroll ~Speed @id=edge_scroll_speed @type=dropdown
 Unit ~Animation Speed @id=animation_speed @type=dropdown @choices=Classic|Fast|Instant
-Smooth Mouse-Wheel ~Zoom @id=smooth_zoom
+Smooth ~Zoom @id=smooth_zoom
 Skip ~Opening Cinematic @id=skip_intro
 ~Modern Map Controls @id=modern_map_controls
 

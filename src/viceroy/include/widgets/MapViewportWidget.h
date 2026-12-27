@@ -48,7 +48,6 @@ public:
     void initialize();
     void handleMouseMotion(int screenX, int screenY);
     void handleMouseLeave();
-    void handleMouseWheel(int wheelDelta);
     void handleMouseClick(int screenX, int screenY);
     void handleRightClick(int screenX, int screenY);
     void nudgeScroll(int nativePixelsX, int nativePixelsY);

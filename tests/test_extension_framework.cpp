@@ -720,8 +720,7 @@ void test_builtin_extensions_viceroy_options() {
   dm.loadFromTextFile(gd.getGameText());
   auto beginMenuDlg = dm.createDialog("BEGINMENU");
   assert(beginMenuDlg != nullptr);
-  assert(beginMenuDlg->getOptions().size() == 7);
-  assert(beginMenuDlg->getOptions()[6].id == "exit_game");
+  assert(beginMenuDlg->getOptions().size() == 6);
   assert(beginMenuDlg->getOptions()[4].id == "viceroy_options");
   assert(beginMenuDlg->getOptions()[4].dialog == "VICEROYOPTIONS");
   assert(beginMenuDlg->findOptionIndexById("viceroy_options") == 4);

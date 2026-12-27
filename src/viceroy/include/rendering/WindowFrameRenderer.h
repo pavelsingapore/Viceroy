@@ -30,6 +30,13 @@ public:
                                int offsetX = 3, int offsetY = 3,
                                uint8_t alpha = 160);
 
+    /**
+     * The shadow of every popup: a soft one all around, a little lower than the window, with smooth letters
+     * and replacement art; otherwise the solid shadow at the bottom right of the original look.
+     * Draw it before the window. `scale` is the number of screen pixels per original pixel.
+     */
+    static void drawPopupShadow(SDL_Renderer* renderer, const SDL_Rect& rect, float scale);
+
     static void drawBevelBox(SDL_Renderer* renderer,
                              const SDL_Rect& rect,
                              SDL_Color highlightCol,

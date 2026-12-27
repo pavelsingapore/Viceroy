@@ -39,8 +39,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Digits in menus and windows are as tall as capitals (OpenType `lnum` in the outline font), so that a 0 no longer looks like the letter o; the dark green of the original texts is lighter in smooth letters.
 - The trade route editor has a wooden background; tables in the reports stand in the middle; the text of the side panel stands clear of its frame; Colonizopedia articles have arrows to the previous and the next article.
 - New game: a **Continue** button and the closing cross on every page, the page for your name included, which had no way on for the mouse; the labels on the pictures of difficulty, nation and world stand on a dark strip.
+- The mouse wheel no longer zooms the map; `Z` and `X` do, as the View menu says. The number pad and `Home`, `End`, `Page Up` and `Page Down` only move units and never the map. The arrow keys scroll the map only while no unit is selected.
+- **Exit Game** is gone from the title menu; the window's own cross or `Esc` closes the game.
+- With smooth letters, every window, dialog and menu has the same soft shadow in place of a black frame or a solid black shadow, and unit labels have a frame in the color of their letter and a slight gradient.
+- Goods and passengers in the ship's hold are reduced to the size of its slots (Europe and colony).
 - Colony screen: amounts in stock are black and empty cells dark blue; the headings of the lower panels are darker.
-- **Exit to DOS** in the GAME menu (and `Esc`) is now **Exit to Menu** and returns to the title screen, whose menu has a new **Exit Game** entry.
+- **Exit to DOS** in the GAME menu (and `Esc`) is now **Exit to Menu** and returns to the title screen.
 - `Windowed Adviser/Colony Screens` is now on by default. The first launch with an older `viceroy.cfg` turns it on, and moves an explicit `ui_scale` to `subscreen_scale` with the map back on `Auto`.
 - **Viceroy Options** is now a short dialog with the everyday settings; the five settings categories moved under **Advanced...** (`@VICEROY_ADVANCED`).
 - The map pans in step with units instead of snapping to whole source pixels.

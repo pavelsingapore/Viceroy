@@ -176,7 +176,7 @@ void WoodcutScreen::render(SDL_Renderer* renderer) {
                        originY + static_cast<int>(frameY * scale),
                        static_cast<int>(frameW * scale),
                        static_cast<int>(frameH * scale)};
-    WindowFrameRenderer::drawDropShadow(_renderer, frameRect, static_cast<int>(3 * scale), static_cast<int>(3 * scale), 160);
+    WindowFrameRenderer::drawPopupShadow(_renderer, frameRect, static_cast<float>(scale));
     
     // 1. Render the woodcut illustration (Sprite 0, 192x115) positioned inside the frame cutout
     // In WOODFRAM.SS, the transparent cutout window is located at relative (40, 24)

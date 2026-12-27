@@ -3802,7 +3802,7 @@ void GameScreen::renderCombatAnalysisDialog(SDL_Renderer* renderer, const Dialog
 
     // 2. Drop Shadow & Wood Background
     SDL_Rect screenRect{screenX, screenY, screenW, screenH};
-    WindowFrameRenderer::drawDropShadow(renderer, screenRect, static_cast<int>(std::lround(3 * sX)), static_cast<int>(std::lround(3 * sY)));
+    WindowFrameRenderer::drawPopupShadow(renderer, screenRect, sX);
 
     fillTiledRect({dialogX, dialogY, dialogWidth, dialogHeight}, "WOODTILE.SS", 0);
 

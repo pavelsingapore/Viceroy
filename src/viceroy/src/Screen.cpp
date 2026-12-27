@@ -2,6 +2,7 @@
 #include "rendering/SmoothText.h"
 #include "Screen.h"
 #include "rendering/HdArt.h"
+#include "rendering/WindowFrameRenderer.h"
 #include "AssetManager.h"
 #include "NativeFileDialog.h"
 #include "RenderedTextTexture.h"
@@ -851,13 +852,17 @@ int Screen::drawTextVirtual(const std::string& text, int vx, int vy,
 }
 
 void Screen::drawIconCentered(size_t spriteIdx, float centerX, float centerY, float maxSize) {
+    drawIconCentered(spriteIdx, centerX, centerY, maxSize, maxSize);
+}
+
+void Screen::drawIconCentered(size_t spriteIdx, float centerX, float centerY, float maxWidth, float maxHeight) {
     const auto sheet = _assetManager ? _assetManager->loadSpriteSheet("ICONS.SS") : nullptr;
     if (!sheet || spriteIdx >= sheet->getSpriteCount()) {
         return;
     }
     const float width = static_cast<float>(sheet->sprites[spriteIdx].width);
     const float height = static_cast<float>(sheet->sprites[spriteIdx].height);
-    const float zoom = std::min(1.0f, maxSize / std::max({1.0f, width, height}));
+    const float zoom = std::min({1.0f, maxWidth / std::max(1.0f, width), maxHeight / std::max(1.0f, height)});
     Viceroy::drawSprite(_renderer, _assetManager, "ICONS.SS", spriteIdx, centerX / zoom - width * 0.5f,
                         centerY / zoom - height * 0.5f, getScaleX() * zoom, getScaleY() * zoom);
 }
@@ -1701,11 +1706,7 @@ void ScreenManager::render(SDL_Renderer* renderer) {
             SDL_RenderSetViewport(renderer, nullptr);
             const SDL_Rect frameRect = getWindowFrameRect(s);
             const int border = vp.x - frameRect.x;
-            const int shadow = std::max(2, static_cast<int>(std::lround(3.0f * getScaleXForScreen(s))));
-            const SDL_Color shadowCol = getColor(PaletteIndex::Black);
-            SDL_SetRenderDrawColor(renderer, shadowCol.r, shadowCol.g, shadowCol.b, 255);
-            const SDL_Rect dropRect{frameRect.x + shadow, frameRect.y + shadow, frameRect.w, frameRect.h};
-            SDL_RenderFillRect(renderer, &dropRect);
+            WindowFrameRenderer::drawPopupShadow(renderer, frameRect, getScaleXForScreen(s));
 
             const SDL_Color woodOuter = getColor(PaletteIndex::BrownBorder);
             SDL_SetRenderDrawColor(renderer, woodOuter.r, woodOuter.g, woodOuter.b, 255);

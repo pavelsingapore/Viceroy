@@ -8,6 +8,8 @@
 #include "AssetManager.h"
 #include "RenderUtils.h"
 #include "Screen.h"
+#include "rendering/SmoothText.h"
+#include "rendering/WindowFrameRenderer.h"
 
 namespace Viceroy {
 
@@ -403,8 +405,15 @@ void GameMenu::render(SDL_Renderer* renderer) const {
             continue;
         }
 
+        // The menu hangs from the bar, so its shadow stays below the bar.
+        SDL_Rect belowBar{0, underlineY + lineThickness, screenW, screenH};
+        SDL_RenderSetClipRect(renderer, &belowBar);
+        WindowFrameRenderer::drawPopupShadow(renderer, layout.dropdownRect, scaleX);
+        SDL_RenderSetClipRect(renderer, nullptr);
+
         fillTiledRect(renderer, _screen.getAssetManager(), layout.dropdownRect, "WOODTILE.SS", 0, scaleX, scaleY, false);
-        drawStrokedRect(renderer, menuBorder, std::max(1, static_cast<int>(std::min(scaleX, scaleY))), layout.dropdownRect);
+        drawStrokedRect(renderer, SmoothText::isActive() ? _screen.getColor(PaletteIndex::BrownBorder) : menuBorder,
+                        std::max(1, static_cast<int>(std::min(scaleX, scaleY))), layout.dropdownRect);
 
         for (size_t itemIndex = 0; itemIndex < section.items.size(); ++itemIndex) {
             const auto& item = section.items[itemIndex];
