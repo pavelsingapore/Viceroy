@@ -100,6 +100,7 @@ Allow ~Abandoning Fortified Colonies @id=allow_abandon_fortified_colony
 ~Fast Move Speed @id=unit_fast_move_speed_ms @type=dropdown
 @choices=1 tile|2 tiles|3 tiles|4 tiles|5 tiles|8 tiles|12 tiles
 Foreign Move ~Sight Radius @id=foreign_move_sight_radius @type=dropdown
+~Turn Report instead of single messages @id=turn_report
 
 @VICEROY_PATHS
 @width=280
@@ -151,5 +152,122 @@ Play Animated Sequence
 ~Opening Cinematic @id=seq_opening_cinematic
 ~Declaration of Independence @id=seq_declaration
 ~Closing Celebration @id=seq_closing_celebration
+
+; Lines of the turn report, one for each dialog it stands in for (REPORT_<dialog>).
+; A dialog without one appears with its full text.
+
+@REPORT_BUILT
+{%STRING1} completed.
+
+@REPORT_NEWCOLONIST
+A new colonist is ready.
+
+@REPORT_STARVE1
+No food left: a colonist has starved!
+
+@REPORT_FOODLOW
+Food is running out: only %NUMBER0 left.
+
+@REPORT_SPOIL1
+Warehouse full: %NUMBER0 {%STRING1} thrown away.
+
+@REPORT_SPOIL2
+Warehouse full: several goods thrown away.
+
+@REPORT_SPOIL3
+Warehouse full: %NUMBER0 {%STRING1} thrown away.
+
+@REPORT_SPOIL4
+Warehouse full: several goods thrown away.
+
+@REPORT_CARGOREADY0
+A full load of {%STRING1} is ready.
+
+@REPORT_CARGOREADY1
+Warehouse full of {%STRING1} (%NUMBER0).
+
+@REPORT_CARGOREADY2
+Warehouse full of {%STRING1} (%NUMBER0).
+
+@REPORT_CLEARCUT
+Forest cleared nearby: %NUMBER0 lumber added.
+
+@REPORT_SONSUP
+Sons of Liberty up to %NUMBER0%%.
+
+@REPORT_SONSDOWN
+Sons of Liberty down to %NUMBER0%%.
+
+@REPORT_TORYMINORITY
+Sons of Liberty down to %NUMBER0%%: smaller production bonus.
+
+@REPORT_TORYMAJORITY
+Sons of Liberty down to %NUMBER0%%: no production bonus.
+
+@REPORT_INEFFICIENT
+Too many Tories (%NUMBER0 or more): production suffers.
+
+@REPORT_EFFICIENT
+Few enough Tories again: production recovers.
+
+@REPORT_TRAINCRIMINAL
+A criminal has become an indentured servant.
+
+@REPORT_TRAININDENTURED
+An indentured servant has become a free colonist.
+
+@REPORT_TRAINPROFESSION
+A colonist has learned a profession: {%STRING1}.
+
+@REPORT_NEEDTOOLS
+{%STRING1} needs %NUMBER0 more tools.
+
+@REPORT_NEEDTOOLS0
+{%STRING1} needs %NUMBER0 tools.
+
+@REPORT_ALREADYHAVE
+{%STRING1} already stands: choose another project.
+
+@REPORT_NOMOREWAGONS
+No more wagon trains than colonies (%NUMBER0): choose another project.
+
+@REPORT_TOOMANYUNITS
+The game has reached its limit of units: no new one.
+
+@REPORT_DEPLETION
+A mine nearby is exhausted.
+
+@REPORT_CANESUGAR
+Out of sugar: the distillers stand idle.
+
+@REPORT_TOBACCO
+Out of tobacco: the tobacconists stand idle.
+
+@REPORT_COTTON
+Out of cotton: the weavers stand idle.
+
+@REPORT_FURS
+Out of furs: the fur traders stand idle.
+
+@REPORT_LUMBER
+Out of lumber: the carpenters stand idle.
+
+@REPORT_ORE
+Out of ore: the blacksmiths stand idle.
+
+@REPORT_TOOLS
+Out of tools: the gunsmiths stand idle.
+
+@REPORT_ROUTELOOP
+Trade route {%STRING0} has only one port.
+
+@REPORT_EUROPENOTLEAVE
+A trade route ends in Europe, which is closed during the war.
+
+@REPORT_UNREST
+A new colonist waits on the docks: {%STRING1}.
+
+@REPORT_DEADCONVERTS
+Converts without a colony have returned to their tribe.
 
 @END

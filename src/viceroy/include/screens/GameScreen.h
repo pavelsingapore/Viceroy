@@ -12,6 +12,7 @@
 #include "SaveGameLoader.h"
 #include "game/MovementAnimationConstants.h"
 #include "game/TradeRouteSystem.h"
+#include "game/TurnReport.h"
 #include "game/TurnSystem.h"
 #include "game/UnitActionSystem.h"
 #include "game/CombatSystem.h"
@@ -294,12 +295,18 @@ private:
     void handleModernMapRightClick(int screenX, int screenY);
     bool handleMapPanEvent(const SDL_Event &event);
     void endMapPan();
+    // Shows where the selected unit would go if it were sent to the tile under the mouse.
+    void updateRoutePreview();
     void followMovingUnit();
     void advanceFocusAfterVillageAction();
     void setAwaitingEndOfTurn(bool awaiting);
     void syncEndOfTurnState();
 
     void processNextTurnAlert();
+    bool usesTurnReport() const;
+    // Shows the routine news of this turn. False when there are none.
+    bool presentTurnReport();
+    void openTurnReportScreen(std::function<void()> onClosed = nullptr);
     void presentAIDiplomacyPrompt(
         const AI::AIDiplomacyPrompt& prompt,
         std::function<void()> onDone = nullptr
@@ -410,6 +417,9 @@ private:
     AIPlaybackState _aiPlayback;
     std::vector<TurnAlert> _turnAlerts;
     std::optional<TurnAlert> _currentTurnAlert;
+    std::vector<TurnAlert> _turnNews;             // Routine news that waits for the report of this turn
+    std::vector<std::string> _turnSaleMessages;
+    TurnReport _turnReport;                       // The last one, for the REPORTS menu
     std::unique_ptr<AI::AITurnManager> _aiTurnManager;
     std::vector<WoodcutEvent> _queuedWoodcuts;
     std::deque<std::string> _statusMessageQueue;
@@ -431,6 +441,23 @@ private:
         int lastY = 0;
     };
     MapPanState _mapPan;
+
+    // The mouse position is kept from the events; the route is worked out again only when one of these changes.
+    struct RoutePreviewKey {
+        int unitIndex = -1;
+        int unitX = -1;
+        int unitY = -1;
+        int unitMoves = -1;
+        int turn = -1;
+        int targetX = -1;
+        int targetY = -1;
+        bool currentOrder = false;
+        bool showAll = false;
+        bool operator==(const RoutePreviewKey&) const = default;
+    };
+    RoutePreviewKey _routePreviewKey;
+    int _hoverX = -1;
+    int _hoverY = -1;
     bool _preserveActiveFocusOnResume = false;
     bool _shouldExitApp = false;
 };

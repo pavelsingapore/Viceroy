@@ -58,6 +58,7 @@ enum class ActionId {
     OpenForeignAffairsScreen,
     OpenIndianAdviserScreen,
     OpenScoreScreen,
+    OpenTurnReportScreen,
     OpenTradeSelectDialog,
     OpenTradeDeleteDialog,
     CheatRevealMap,

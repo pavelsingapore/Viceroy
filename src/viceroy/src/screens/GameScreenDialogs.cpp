@@ -1557,6 +1557,11 @@ void GameScreen::closeActiveDialog() {
             }
             _turnAlerts.clear();
             _currentTurnAlert.reset();
+            _turnNews.clear();
+            _turnSaleMessages.clear();
+            _turnReport = TurnReport{};
+            _routePreviewKey = RoutePreviewKey{};
+            _mapViewport.setRoutePreview({});
             _queuedWoodcuts.clear();
             _processingTurnAlerts = false;
             _processingAutoMoves = false;

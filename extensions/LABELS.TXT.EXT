@@ -11,4 +11,10 @@ Waiting for your turn
 Units to move: 
 Space: next unit
 
+@VICEROY_TURNREPORT
+TURN REPORT
+No news this turn.
+Elsewhere
+Continue
+
 @END

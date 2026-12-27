@@ -64,6 +64,7 @@ add_library(viceroy_lib STATIC
     src/rendering/RenderUtils.cpp
     src/rendering/HdArt.cpp
     src/rendering/LayeredMap.cpp
+    src/rendering/RouteRenderer.cpp
     src/rendering/EntityRenderer.cpp
     src/rendering/UnitRenderer.cpp
     src/rendering/ResourceRenderer.cpp
@@ -109,8 +110,10 @@ add_library(viceroy_lib STATIC
     src/screens/KingAudienceScreen.cpp
     src/screens/ColonyScreen.cpp
     src/screens/EditTradeRouteScreen.cpp
+    src/screens/TurnReportScreen.cpp
     src/models/Colony.cpp
     src/game/MovementSystem.cpp
+    src/game/RoutePreview.cpp
     src/game/FogOfWarSystem.cpp
     src/game/mapgen/MapPostProcessor.cpp
     src/game/mapgen/ClassicDosMapGenerator.cpp
@@ -121,6 +124,7 @@ add_library(viceroy_lib STATIC
     src/game/ExplorationSystem.cpp
     src/game/UnitSelectionDialog.cpp
     src/game/TurnSystem.cpp
+    src/game/TurnReport.cpp
     src/game/CongressSystem.cpp
     src/game/NativeSystem.cpp
     src/game/CombatSystem.cpp
