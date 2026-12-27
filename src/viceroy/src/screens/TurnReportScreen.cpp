@@ -18,7 +18,7 @@ constexpr int kPlaceX = 9;
 constexpr int kIconCenterX = 98;
 constexpr int kTextX = 108;
 constexpr int kTextWidth = 202;
-constexpr SDL_Rect kContinueButton{137, 184, 46, 13};
+constexpr SDL_Rect kContinueButton{137, 182, 46, 13};
 constexpr Uint32 kIgnoreKeysMs = 300; // Space also skips the moves of the other nations
 
 // @VICEROY_TURNREPORT in LABELS.TXT.EXT
@@ -201,6 +201,7 @@ void TurnReportScreen::render(SDL_Renderer* renderer) {
 
     fillTiledRect(SDL_Rect{0, 0, 320, 200}, "WOODTILE.SS", 0);
     drawTitleBar(getLabel(kSection, kLabelTitle));
+    drawContentFrame();
 
     const std::string season = _gameData ? _gameData->getSeasonName(_report.isAutumn ? 1 : 0) : "";
     drawTextVirtual(season + " " + std::to_string(_report.year), kPlaceX, 13, yellow, FontType::Tiny, TextAlign::Left);
@@ -223,7 +224,7 @@ void TurnReportScreen::render(SDL_Renderer* renderer) {
         const bool isHovered = _hoveredRow >= 0 && _rows[static_cast<size_t>(_hoveredRow)].entry == row.entry &&
                                entry.target != TurnReportEntry::Target::None;
         if (isHovered) {
-            drawFilledRect(SDL_Rect{4, y, 312, kRowHeight}, getColor(PaletteIndex::BrownSelection), true);
+            drawFilledRect(SDL_Rect{5, y, 310, kRowHeight}, getColor(PaletteIndex::BrownSelection), true);
         }
         if (row.startsPlace && i > first) {
             drawLineVirtual(6, y, 314, y, line);

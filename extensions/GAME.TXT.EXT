@@ -118,8 +118,7 @@ New Viceroy Save...
 @VICEROY_NEWSAVE
 @width=240
 @advisor=none
-Save Viceroy Game
-Enter a name for this save file:
+Enter a name for this saved game:
 @options
 Name: @id=save_name @type=input
 ~Save @id=confirm_save
@@ -128,7 +127,6 @@ Name: @id=save_name @type=input
 @VICEROY_DELETESAVE
 @width=230
 @advisor=none
-Delete Save Game?
 Permanently delete %STRING0 (%STRING1)?
 @options
 ~Cancel @id=cancel_delete
@@ -137,8 +135,7 @@ Permanently delete %STRING0 (%STRING1)?
 @VICEROY_OVERWRITESAVE
 @width=230
 @advisor=none
-Overwrite Save Game?
-A save file named %STRING0 already exists. Overwrite it?
+%STRING0 already exists. Overwrite it?
 @options
 ~Cancel @id=cancel_overwrite
 ~Overwrite @id=confirm_overwrite

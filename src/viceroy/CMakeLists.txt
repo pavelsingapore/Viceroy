@@ -64,6 +64,7 @@ add_library(viceroy_lib STATIC
     src/rendering/RenderUtils.cpp
     src/rendering/HdArt.cpp
     src/rendering/LayeredMap.cpp
+    src/rendering/MapOverview.cpp
     src/rendering/RouteRenderer.cpp
     src/rendering/EntityRenderer.cpp
     src/rendering/UnitRenderer.cpp
@@ -76,7 +77,7 @@ add_library(viceroy_lib STATIC
     src/NativeFileDialog.cpp
     src/screens/MainMenuScreen.cpp
     src/screens/HallOfFameScreen.cpp
-    src/screens/LoadGameScreen.cpp
+    src/screens/SaveBrowserScreen.cpp
     src/game/HallOfFame.cpp
     src/game/SaveGameLoader.cpp
     src/game/SaveSlotEnumerator.cpp

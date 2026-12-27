@@ -4,6 +4,7 @@
 #include "screens/EditTradeRouteScreen.h"
 #include "screens/KingAudienceScreen.h"
 #include "screens/MainMenuScreen.h"
+#include "screens/SaveBrowserScreen.h"
 #include "screens/OpeningCinematicScreen.h"
 #include "managers/SoundManager.h"
 #include "UnitActionSystem.h"
@@ -194,6 +195,10 @@ void GameScreen::openPickIndianDialog() {
 }
 
 void GameScreen::openSaveGameDialog() {
+    if (getScreenManager()) {
+        pushScreen(std::make_unique<SaveBrowserScreen>(SaveBrowserScreen::Mode::Save, &gameState()));
+        return;
+    }
     if (!getDialogManager()) {
         return;
     }
@@ -206,6 +211,10 @@ void GameScreen::openSaveGameDialog() {
 }
 
 void GameScreen::openLoadGameDialog() {
+    if (getScreenManager()) {
+        pushScreen(std::make_unique<SaveBrowserScreen>(SaveBrowserScreen::Mode::Load));
+        return;
+    }
     if (!getDialogManager()) {
         return;
     }

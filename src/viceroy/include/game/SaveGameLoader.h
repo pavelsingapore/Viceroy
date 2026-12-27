@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -51,6 +52,7 @@ struct SaveSlotInfo {
     bool autumn = false;
     bool occupied = false;
     bool isAutosave = false;
+    std::filesystem::file_time_type modified{}; // When the file was written
     SaveSlotKind kind = SaveSlotKind::Slot;
     SaveFileFormat format = SaveFileFormat::ClassicSav;
     std::string optionText;

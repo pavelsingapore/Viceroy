@@ -6,7 +6,7 @@
 #include "managers/FontManager.h"
 #include "managers/SoundManager.h"
 #include "screens/HallOfFameScreen.h"
-#include "screens/LoadGameScreen.h"
+#include "screens/SaveBrowserScreen.h"
 #include "screens/NewGameScreen.h"
 #include "PaletteConstants.h"
 #include "Version.h"
@@ -382,7 +382,7 @@ ScreenResult MainMenuScreen::handleMainMenuSelection(int option) {
             break;
             
         case MainMenuOption::LoadGame:
-            pushScreen(std::make_unique<LoadGameScreen>());
+            pushScreen(std::make_unique<SaveBrowserScreen>(SaveBrowserScreen::Mode::Load));
             break;
             
         case MainMenuOption::HallOfFame:

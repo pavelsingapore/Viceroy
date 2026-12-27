@@ -556,6 +556,9 @@ public:
     /** Draw the wooden bar at the top of a window, with its title and the closing cross. */
     void drawTitleBar(const std::string& title);
 
+    /** Draw the frame around everything below the title bar of a window. */
+    void drawContentFrame();
+
     /** Draw the button that turns the page of a report. */
     void drawPageButton(const std::string& label, const SDL_Rect& rect = getPageButtonRect());
 
