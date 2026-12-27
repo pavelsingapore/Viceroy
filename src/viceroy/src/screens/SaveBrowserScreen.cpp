@@ -493,11 +493,13 @@ void SaveBrowserScreen::renderList() {
         const bool isUsable = isSlotUsable(slot);
         const int right = kListX + kListWidth - 4;
         std::string name = getSlotName(slot);
-        const int room = kListWidth - 12 - (tag.empty() ? 0 : measureText(tag, FontType::Tiny) + 4);
+        const std::string saved = slot.occupied ? "   " + formatFileTime(slot.modified) : "";
+        const int room = kListWidth - 12 - (tag.empty() ? 0 : measureText(tag, FontType::Tiny) + 4) -
+                         (saved.empty() ? 0 : measureText(saved, FontType::Tiny));
         while (name.size() > 1 && measureText(name, FontType::Tiny) > room) {
             name.pop_back();
         }
-        drawTextVirtual(name, kListX + 4, y + 4, isUsable ? gold : faint, FontType::Tiny, TextAlign::Left);
+        drawTextVirtual(name + saved, kListX + 4, y + 4, isUsable ? gold : faint, FontType::Tiny, TextAlign::Left);
         if (!tag.empty()) {
             drawTextVirtual(tag, right, y + 4, isUsable ? white : faint, FontType::Tiny, TextAlign::Right);
         }

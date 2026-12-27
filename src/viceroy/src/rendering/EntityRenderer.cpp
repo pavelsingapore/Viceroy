@@ -229,6 +229,12 @@ SDL_Color EntityRenderer::getUnitOrderTextColor(const Colonize::UnitData& unit,
                                                int humanNation) {
     if (unit.order == 1 /* UnitActionSystem::kOrderSentry */ ||
         unit.order == 6 /* UnitActionSystem::kOrderFortified */) {
+        const bool isForeignPrivateer =
+            unit.type == static_cast<uint8_t>(Colonize::UnitType::Privateer) &&
+            (humanNation < 0 || unit.owner != static_cast<uint8_t>(humanNation));
+        if (SmoothText::isActive() && !isForeignPrivateer) {
+            return SDL_Color{84, 84, 84, 255}; // Grey for units at rest
+        }
         return getUnitNationDarkColor(unit, palette, gameData, humanNation);
     }
     return getPaletteColor(palette, PaletteIndex::Black, SDL_Color{0, 0, 0, 255});
@@ -255,7 +261,7 @@ void EntityRenderer::drawBadge(SDL_Renderer* renderer, const SDL_Rect& rect, int
         return SDL_Color{channel(color.r), channel(color.g), channel(color.b), 255};
     };
     // Only the fill has the gradient. It gets lighter, not darker, so that the letter stands out all the way down.
-    const SDL_Color light = mix(fill, 255.0f, 0.45f);
+    const SDL_Color light = mix(fill, 255.0f, 0.14f);
     const SDL_Color dark = fill;
     const auto x0 = static_cast<float>(inner.x);
     const auto y0 = static_cast<float>(inner.y);
