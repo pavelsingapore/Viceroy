@@ -561,6 +561,7 @@ public:
 
     /** Draw a picture of ICONS.SS around a point, reduced to the given size if it is larger. */
     void drawIconCentered(size_t spriteIdx, float centerX, float centerY, float maxSize);
+    void drawIconCentered(size_t spriteIdx, float centerX, float centerY, float maxWidth, float maxHeight);
 
     /** Draw a picture of ICONS.SS in the middle of a cell of the goods row. */
     void drawGoodsIcon(int cell, size_t spriteIdx);

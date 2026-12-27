@@ -476,10 +476,8 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
   }
 
   if (event.type == SDL_MOUSEWHEEL) {
-    if (event.wheel.y != 0) {
-      _mapViewport.handleMouseWheel(event.wheel.y);
-      updateMenuItemState();
-    }
+    // The wheel does not zoom: a touch by accident would change the view in the middle of a move.
+    // Zooming is in the View menu, with the keys Z and X.
     return ScreenResult::Continue;
   }
 
@@ -668,53 +666,54 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
   case SDLK_v:
     dispatch(Action::fromShortcut(ActionId::ViewPieces));
     break;
+  // The number pad and Home, End, Page Up and Page Down belong to the units and never move the map
   case SDLK_KP_8:
+    tryMoveActiveUnitStep(0, -1);
+    break;
   case SDLK_UP:
-    if (!tryMoveActiveUnitStep(0, -1)) {
+    if (!tryMoveActiveUnitStep(0, -1) && gameState().getActiveUnitIndex() < 0) {
       _mapViewport.nudgeScroll(0, -32);
     }
     break;
   case SDLK_KP_2:
+    tryMoveActiveUnitStep(0, 1);
+    break;
   case SDLK_DOWN:
-    if (!tryMoveActiveUnitStep(0, 1)) {
+    if (!tryMoveActiveUnitStep(0, 1) && gameState().getActiveUnitIndex() < 0) {
       _mapViewport.nudgeScroll(0, 32);
     }
     break;
   case SDLK_KP_4:
+    tryMoveActiveUnitStep(-1, 0);
+    break;
   case SDLK_LEFT:
-    if (!tryMoveActiveUnitStep(-1, 0)) {
+    if (!tryMoveActiveUnitStep(-1, 0) && gameState().getActiveUnitIndex() < 0) {
       _mapViewport.nudgeScroll(-32, 0);
     }
     break;
   case SDLK_KP_6:
+    tryMoveActiveUnitStep(1, 0);
+    break;
   case SDLK_RIGHT:
-    if (!tryMoveActiveUnitStep(1, 0)) {
+    if (!tryMoveActiveUnitStep(1, 0) && gameState().getActiveUnitIndex() < 0) {
       _mapViewport.nudgeScroll(32, 0);
     }
     break;
   case SDLK_KP_7:
   case SDLK_HOME:
-    if (!tryMoveActiveUnitStep(-1, -1)) {
-      _mapViewport.nudgeScroll(-32, -32);
-    }
+    tryMoveActiveUnitStep(-1, -1);
     break;
   case SDLK_KP_9:
   case SDLK_PAGEUP:
-    if (!tryMoveActiveUnitStep(1, -1)) {
-      _mapViewport.nudgeScroll(32, -32);
-    }
+    tryMoveActiveUnitStep(1, -1);
     break;
   case SDLK_KP_1:
   case SDLK_END:
-    if (!tryMoveActiveUnitStep(-1, 1)) {
-      _mapViewport.nudgeScroll(-32, 32);
-    }
+    tryMoveActiveUnitStep(-1, 1);
     break;
   case SDLK_KP_3:
   case SDLK_PAGEDOWN:
-    if (!tryMoveActiveUnitStep(1, 1)) {
-      _mapViewport.nudgeScroll(32, 32);
-    }
+    tryMoveActiveUnitStep(1, 1);
     break;
   case SDLK_a:
     _mapViewport.nudgeScroll(-32, 0);
@@ -742,6 +741,12 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
     } else {
       dispatch(Action::fromShortcut(ActionId::FocusNextMovableUnit));
     }
+    break;
+  case SDLK_z:
+    dispatch(Action::fromShortcut(ActionId::ZoomIn));
+    break;
+  case SDLK_x:
+    dispatch(Action::fromShortcut(ActionId::ZoomOut));
     break;
   case SDLK_r:
     dispatch(Action::fromShortcut(ActionId::BuildRoad));

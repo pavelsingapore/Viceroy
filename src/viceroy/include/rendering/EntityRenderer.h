@@ -51,6 +51,14 @@ public:
                                             const Colonize::Palette* palette = nullptr,
                                             const Colonize::GameData* gameData = nullptr,
                                             int humanNation = -1);
+    /**
+     * The label of a unit without its letter: a frame in the color of the letter around the color of the
+     * nation, slightly lighter at the top than at the bottom. In screen pixels. The original look has a
+     * black frame and one plain color.
+     */
+    static void drawBadge(SDL_Renderer* renderer, const SDL_Rect& rect, int borderW, int borderH,
+                          SDL_Color fill, SDL_Color letter);
+
     static SDL_Color getUnitOrderTextColor(const Colonize::UnitData& unit,
                                            const Colonize::Palette* palette = nullptr,
                                            const Colonize::GameData* gameData = nullptr,

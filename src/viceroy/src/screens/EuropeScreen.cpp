@@ -2186,19 +2186,18 @@ void EuropeScreen::renderHarborBasin(SDL_Renderer *renderer, float sx,
         const int cargoItem = ship->getCargoItem(s);
         const int sprIdx =
             ((ship->cargoHold[s] < 100) ? 38 : 22) + cargoItem;
-        int sprW = 8;
-        if (icons && static_cast<size_t>(sprIdx) < icons->getSpriteCount()) {
-          sprW = icons->sprites[static_cast<size_t>(sprIdx)].width;
-        }
-        const int iconX = r.x + (r.w - sprW) / 2;
-        drawSprite(renderer, "ICONS.SS", sprIdx, iconX, r.y + 1, sx, sy);
+        drawIconCentered(static_cast<size_t>(sprIdx), r.x + r.w * 0.5f, r.y + r.h * 0.5f, 8.5f, 9.5f);
       } else if (passengerIdx < contained.size()) {
         int pIdx = contained[passengerIdx++];
         const auto *pu = _gameState->getUnit(pIdx);
         if (pu && icons) {
-          _unitRenderer.renderVirtual(
-              renderer, *icons, tinyFont, *pu, r.x, r.y, sx, sy,
-              false, pal, &gd, humanNation);
+          // The 16x16 picture of a passenger is reduced to the size of the slot
+          constexpr float kPassengerSize = 0.7f;
+          _unitRenderer.render(
+              renderer, *icons, tinyFont, *pu,
+              static_cast<int>(std::lround((r.x + r.w * 0.5f - 8.0f * kPassengerSize) * sx)),
+              static_cast<int>(std::lround((r.y + r.h * 0.5f - 8.0f * kPassengerSize) * sy)),
+              kPassengerSize, sx, sy, false, pal, &gd, humanNation);
         }
       }
     }

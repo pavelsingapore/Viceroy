@@ -1026,6 +1026,8 @@ void DialogRenderer::renderDialogBox(int x, int y, int width, int height) {
          "DialogRenderer::renderDialogBox called with null renderer");
   if (!_renderer)
     return;
+  WindowFrameRenderer::drawPopupShadow(_renderer, SDL_Rect{x, y, width, height}, _scaleX);
+
   // Try to use wood tile background if asset manager is available
   bool drewBackground = false;
 
@@ -1665,9 +1667,6 @@ void DialogRenderer::renderDropdownPopup(const Dialog &dialog,
   const int scaledFontHeight = layout.scaledFontHeight;
   const int itemPadX = std::max(3, scaleX(3));
 
-  WindowFrameRenderer::drawDropShadow(_renderer, popup.popupRect,
-                                      std::max(1, scaleX(3)),
-                                      std::max(1, scaleY(3)));
   renderDialogBox(popup.popupRect.x, popup.popupRect.y, popup.popupRect.w,
                   popup.popupRect.h);
 

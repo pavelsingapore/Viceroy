@@ -136,31 +136,6 @@ void MapViewportWidget::handleMouseLeave() {
     _camera.setMouseInWindow(false);
 }
 
-void MapViewportWidget::handleMouseWheel(int wheelDelta) {
-    if (wheelDelta == 0) {
-        return;
-    }
-    const auto* cfg = _screen.getClientConfig();
-    if (cfg && cfg->isSmoothMouseWheelZoomEnabled()) {
-        const float current = getEffectiveZoom();
-        if (_lastSyncedDiscreteZoom < 0) {
-            _currentZoom = current;
-            _targetZoom = current;
-            _lastSyncedDiscreteZoom = std::clamp(gameState().getZoomLevel(), 0, 3);
-        }
-        const float step = (wheelDelta > 0) ? -0.25f : 0.25f;
-        _targetZoom = std::clamp(_targetZoom + step, 0.0f, 3.0f);
-        _zoomAnchorX = _camera.getMouseScreenX();
-        _zoomAnchorY = _camera.getMouseScreenY();
-        const int rounded = std::clamp(static_cast<int>(std::lround(_targetZoom)), 0, 3);
-        _lastSyncedDiscreteZoom = rounded;
-        gameState().setZoomLevel(rounded);
-        return;
-    }
-    changeZoomLevel(gameState().getZoomLevel() + (wheelDelta > 0 ? -1 : 1),
-                    _camera.getMouseScreenX(), _camera.getMouseScreenY());
-}
-
 void MapViewportWidget::handleMouseClick(int screenX, int screenY) {
     int tileX = 0;
     int tileY = 0;

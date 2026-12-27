@@ -234,6 +234,37 @@ SDL_Color EntityRenderer::getUnitOrderTextColor(const Colonize::UnitData& unit,
     return getPaletteColor(palette, PaletteIndex::Black, SDL_Color{0, 0, 0, 255});
 }
 
+void EntityRenderer::drawBadge(SDL_Renderer* renderer, const SDL_Rect& rect, int borderW, int borderH,
+                               SDL_Color fill, SDL_Color letter) {
+    const bool smooth = SmoothText::isActive();
+    const SDL_Color frame = smooth ? letter : SDL_Color{0, 0, 0, 255};
+    SDL_SetRenderDrawColor(renderer, frame.r, frame.g, frame.b, 255);
+    SDL_RenderFillRect(renderer, &rect);
+
+    const SDL_Rect inner{rect.x + borderW, rect.y + borderH, rect.w - 2 * borderW, rect.h - 2 * borderH};
+    if (inner.w <= 0 || inner.h <= 0) return;
+    if (!smooth) {
+        SDL_SetRenderDrawColor(renderer, fill.r, fill.g, fill.b, 255);
+        SDL_RenderFillRect(renderer, &inner);
+        return;
+    }
+    const auto mix = [](SDL_Color color, float target, float amount) {
+        const auto channel = [&](Uint8 value) {
+            return static_cast<Uint8>(std::lround(value + (target - value) * amount));
+        };
+        return SDL_Color{channel(color.r), channel(color.g), channel(color.b), 255};
+    };
+    const SDL_Color light = mix(fill, 255.0f, 0.28f);
+    const SDL_Color dark = mix(fill, 0.0f, 0.14f);
+    const auto x0 = static_cast<float>(inner.x);
+    const auto y0 = static_cast<float>(inner.y);
+    const auto x1 = static_cast<float>(inner.x + inner.w);
+    const auto y1 = static_cast<float>(inner.y + inner.h);
+    const SDL_Vertex vertices[4] = {{{x0, y0}, light, {}}, {{x1, y0}, light, {}}, {{x1, y1}, dark, {}}, {{x0, y1}, dark, {}}};
+    const int indices[6] = {0, 1, 2, 0, 2, 3};
+    SDL_RenderGeometry(renderer, nullptr, vertices, 4, indices, 6);
+}
+
 char EntityRenderer::getUnitOrderShortcut(uint8_t order, const Colonize::GameData* gameData) {
     if (gameData && order < gameData->getOrders().size()) {
         return gameData->getOrders()[order].shortcut;
@@ -391,7 +422,8 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
         const int stackX = (badgeNativeX >= 10) ? (badgeScreenX - stackOffX) : (badgeScreenX + stackOffX);
         const int stackY = (badgeNativeY >= 8) ? (badgeScreenY - stackOffY) : (badgeScreenY + stackOffY);
 
-        SDL_SetRenderDrawColor(renderer, blackCol.r, blackCol.g, blackCol.b, 255);
+        const SDL_Color stackCol = SmoothText::isActive() ? getUnitOrderTextColor(unit, palette, gameData, humanNation) : blackCol;
+        SDL_SetRenderDrawColor(renderer, stackCol.r, stackCol.g, stackCol.b, 255);
         SDL_Rect stackTop{stackX, stackY, badgeScreenW, borderH};
         SDL_Rect stackBottom{stackX, stackY + badgeScreenH - borderH, badgeScreenW, borderH};
         SDL_Rect stackLeft{stackX, stackY + borderH, borderW, std::max(0, badgeScreenH - 2 * borderH)};
@@ -404,19 +436,11 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
         }
     }
 
-    // Outer black rectangle (scaled border)
-    SDL_Rect outerRect{badgeScreenX, badgeScreenY, badgeScreenW, badgeScreenH};
-    SDL_SetRenderDrawColor(renderer, blackCol.r, blackCol.g, blackCol.b, 255);
-    SDL_RenderFillRect(renderer, &outerRect);
-
-    // Inset nation color fill
+    const SDL_Color orderTextColor = getUnitOrderTextColor(unit, palette, gameData, humanNation);
     const int innerW = badgeScreenW - 2 * borderW;
     const int innerH = badgeScreenH - 2 * borderH;
-    if (innerW > 0 && innerH > 0) {
-        SDL_Rect innerRect{badgeScreenX + borderW, badgeScreenY + borderH, innerW, innerH};
-        SDL_SetRenderDrawColor(renderer, nationColor.r, nationColor.g, nationColor.b, 255);
-        SDL_RenderFillRect(renderer, &innerRect);
-    }
+    drawBadge(renderer, SDL_Rect{badgeScreenX, badgeScreenY, badgeScreenW, badgeScreenH}, borderW, borderH,
+              nationColor, orderTextColor);
 
     // 3. Render order letter inside badge ('X' for foreign privateers; loaded cargo holds 0-6 for foreign ships; nation dark tone for fortified units)
     const bool isForeignPrivateer =
@@ -434,7 +458,6 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
         }
         orderChar = static_cast<char>('0' + std::clamp(loadedHolds, 0, 6));
     }
-    const SDL_Color orderTextColor = getUnitOrderTextColor(unit, palette, gameData, humanNation);
     if (tinyFont && innerW >= 2 && innerH >= 3) {
         // Smooth letters are kept at 4 pixels per original pixel and marked by the top bit.
         const bool smoothGlyph = SmoothText::isActive();
