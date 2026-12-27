@@ -108,6 +108,8 @@ public:
     SidePanelWidget::TurnButton currentTurnButton() const;
     // What the player has not finished in this turn, for the note above the turn button.
     std::vector<SidePanelWidget::TurnTask> openTurnTasks() const;
+    // What the selected unit can do now; each order has its key of 1994.
+    std::vector<SidePanelWidget::UnitOrder> currentUnitOrders() const;
     bool isTurnNoteOpen() const { return _turnNoteOpen; }
     void executeDragMove(int targetX, int targetY, bool goToEurope = false);
 

@@ -934,6 +934,13 @@ void Screen::drawStrokedRect(const SDL_Rect& rect, SDL_Color color, int thicknes
     Viceroy::drawStrokedRect(_renderer, color, thickness, rect, sx, sy);
 }
 
+void Screen::drawDropPlaces(const std::vector<SDL_Rect>& places, SDL_Point mouse) {
+    for (const SDL_Rect& place : places) {
+        const bool isUnderMouse = SDL_PointInRect(&mouse, &place) == SDL_TRUE;
+        drawStrokedRect(place, getColor(isUnderMouse ? PaletteIndex::White : PaletteIndex::SelectionGreen), 1, true);
+    }
+}
+
 void Screen::drawLineVirtual(int x1, int y1, int x2, int y2, SDL_Color color) {
     assert(_renderer != nullptr && "Screen::drawLineVirtual called without an active renderer");
     if (!_renderer) return;

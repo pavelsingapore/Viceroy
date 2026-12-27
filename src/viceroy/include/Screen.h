@@ -566,6 +566,9 @@ public:
     /** Draw such a button without its label. */
     void drawButtonFrame(const SDL_Rect& rect, bool isHighlighted = false);
 
+    /** Frame the places (virtual coordinates) where the dragged item can be dropped; the one under the mouse is lit. */
+    void drawDropPlaces(const std::vector<SDL_Rect>& places, SDL_Point mouse);
+
     /** Draw a picture of ICONS.SS around a point, reduced to the given size if it is larger. */
     void drawIconCentered(size_t spriteIdx, float centerX, float centerY, float maxSize);
     void drawIconCentered(size_t spriteIdx, float centerX, float centerY, float maxWidth, float maxHeight);

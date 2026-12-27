@@ -1154,6 +1154,64 @@ int GameScreen::findClosestMovableUnit() const {
   return closest;
 }
 
+std::vector<SidePanelWidget::UnitOrder> GameScreen::currentUnitOrders() const {
+  using Order = SidePanelWidget::UnitOrder;
+  if (currentTurnButton() != SidePanelWidget::TurnButton::EndTurn || !getGameData()) {
+    return {};
+  }
+  const GameState &state = *_gameState;
+  const auto &gameData = *getGameData();
+  const int active = state.getActiveUnitIndex();
+  const auto *unit = active >= 0 ? state.getUnit(active) : nullptr;
+  if (!unit || unit->type == 0xFF || unit->isInEuropeOrTransit() || state.getHeader().viewMode != 0 ||
+      unit->owner != state.getHumanPlayerIndex()) {
+    return {};
+  }
+
+  const bool isShip = MovementSystem::isNavalUnit(gameData, unit->type);
+  const bool isPioneer = unit->type == static_cast<uint8_t>(Colonize::UnitType::Pioneer);
+  const bool isAtSea = MovementSystem::isWaterTile(state, unit->x, unit->y);
+  const bool isPassenger = isAtSea && !isShip;
+  const auto *colony = state.getColonyAt(unit->x, unit->y);
+  const bool isInOwnColony = colony && colony->nation == unit->owner;
+
+  std::vector<Order> orders;
+  const auto offer = [&orders](Order order, bool isPossible = true) {
+    if (isPossible) {
+      orders.push_back(order);
+    }
+  };
+  offer(isShip ? Order::GoToPort : Order::GoToPlace, !isPassenger);
+  if (!isShip && !isPassenger) {
+    offer(Order::JoinColony, isInOwnColony && Colony::canAddUnitToColony(*colony, active, state));
+    offer(Order::BuildColony,
+          !colony && UnitActionSystem::checkColonyFoundingEligibility(state, active, &gameData).status ==
+                         UnitActionSystem::FoundColonyStatus::Ok);
+    if (isPioneer) {
+      const bool canClear = UnitActionSystem::canClearForest(state, unit->x, unit->y);
+      offer(Order::ClearForest, canClear);
+      offer(Order::PlowField, !canClear && UnitActionSystem::canPlowField(state, unit->x, unit->y));
+      offer(Order::BuildRoad, !RoadRenderer::isRoadAt(state, unit->x, unit->y));
+    }
+  }
+  if (TradeRouteSystem::canAssignUnitToTradeRoute(gameData, *unit)) {
+    int filledHolds = 0;
+    for (int hold = 0; hold < unit->getActiveCommodityHoldCount(); ++hold) {
+      filledHolds += unit->cargoHold[hold] > 0 ? 1 : 0;
+    }
+    offer(Order::LoadCargo, isInOwnColony);
+    offer(Order::UnloadCargo, isInOwnColony && filledHolds > 0);
+    offer(Order::TradeRoute, state.getTradeRouteCount() > 0);
+    offer(Order::ReturnToEurope, isShip && MovementSystem::isSeaLane(state, unit->x, unit->y));
+    offer(Order::DumpCargo, !isInOwnColony && filledHolds > 0);
+  }
+  offer(Order::Fortify, !isShip && !isPassenger);
+  offer(Order::Sentry);
+  offer(Order::Wait);
+  offer(Order::Skip);
+  return orders;
+}
+
 void GameScreen::updateSidePanelTurnState() {
   using Button = SidePanelWidget::TurnButton;
   const Button button = currentTurnButton();
@@ -1174,6 +1232,7 @@ void GameScreen::updateSidePanelTurnState() {
   }
   _turnNoteOpen = !tasks.empty();
   _sidePanel.setTurnNote(std::move(tasks));
+  _sidePanel.setUnitOrders(currentUnitOrders());
 
   const bool covered = _activeDialog || _menu.isOpen();
   _sidePanel.setHoverPoint(covered ? -1 : _hoverX, covered ? -1 : _hoverY);
@@ -1194,6 +1253,17 @@ bool GameScreen::handleTurnButtonEvent(const SDL_Event &event) {
   updateSidePanelTurnState();
   const int x = event.button.x;
   const int y = event.button.y;
+  if (const int row = _sidePanel.getUnitOrderRowAt(x, y); row >= 0) {
+    _turnNoteOpen = false;
+    if (event.button.button == SDL_BUTTON_LEFT) {
+      // A click on an order does exactly what its key does
+      SDL_Event press{};
+      press.type = SDL_KEYDOWN;
+      press.key.keysym.sym = SidePanelWidget::getUnitOrderKey(_sidePanel.getUnitOrders()[static_cast<size_t>(row)]);
+      handleEvent(press);
+    }
+    return true;
+  }
   const bool onNote = _sidePanel.isPointInTurnNote(x, y);
   const bool onButton = _sidePanel.isPointInTurnButton(x, y);
   if (!onNote && !onButton) {

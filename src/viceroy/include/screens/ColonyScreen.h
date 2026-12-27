@@ -263,6 +263,16 @@ private:
     ScreenResult handleKeyDown(const SDL_KeyboardEvent& keyEvent);
     ScreenResult handleMouseDown(int vx, int vy, uint8_t button);
 
+    // The buildings with work places and their area on the screen
+    struct WorkBuilding {
+        uint8_t occupation;
+        SDL_Rect area;
+    };
+    static std::vector<WorkBuilding> getWorkBuildings(const Colonize::ColonyData& col, const BuildingLayout& layout);
+
+    // Where the item that is being dragged can be dropped
+    std::vector<SDL_Rect> getDropPlaces() const;
+
     // Keyboard play as in 1994: Tab goes from view to view, arrows move within
     // a view, Enter acts on the selected item and F1 explains it.
     Colonize::ColonyData* getShownColony() const;

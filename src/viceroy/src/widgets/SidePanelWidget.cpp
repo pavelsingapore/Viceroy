@@ -36,6 +36,7 @@ std::string trimRight(std::string s) {
 
 // @VICEROY_TURNBUTTON in LABELS.TXT.EXT
 constexpr const char* kTurnButtonSection = "VICEROY_TURNBUTTON";
+constexpr const char* kOrdersSection = "VICEROY_ORDERS";
 enum TurnButtonLabel : size_t {
     kTurnLabelNextTurn,
     kTurnLabelWait,
@@ -343,6 +344,84 @@ int SidePanelWidget::getTurnNoteRowAt(int screenX, int screenY) const {
     const int localY = layout.screenToLocalY(screenY) - layout.screenToLocalY(rect.y) - kTurnNoteHeaderHeight;
     const int row = localY / kTurnNoteRowHeight;
     return (localY >= 0 && row < rowCount) ? row : -1;
+}
+
+SDL_Keycode SidePanelWidget::getUnitOrderKey(UnitOrder order) {
+    switch (order) {
+        case UnitOrder::GoToPlace:
+        case UnitOrder::GoToPort: return SDLK_g;
+        case UnitOrder::BuildColony:
+        case UnitOrder::JoinColony: return SDLK_b;
+        case UnitOrder::ClearForest:
+        case UnitOrder::PlowField: return SDLK_p;
+        case UnitOrder::BuildRoad:
+        case UnitOrder::ReturnToEurope: return SDLK_r;
+        case UnitOrder::LoadCargo: return SDLK_l;
+        case UnitOrder::UnloadCargo: return SDLK_u;
+        case UnitOrder::Fortify: return SDLK_f;
+        case UnitOrder::Sentry: return SDLK_s;
+        case UnitOrder::TradeRoute: return SDLK_t;
+        case UnitOrder::DumpCargo: return SDLK_o;
+        case UnitOrder::Wait: return SDLK_w;
+        case UnitOrder::Skip: return SDLK_SPACE;
+    }
+    return SDLK_UNKNOWN;
+}
+
+std::string SidePanelWidget::getUnitOrderKeyName(UnitOrder order, const LabelManager* labels,
+                                                 const Colonize::GameData* gameData) {
+    const SDL_Keycode key = getUnitOrderKey(order);
+    if (key == SDLK_SPACE) {
+        return resolveSectionLabel(labels, gameData, kOrdersSection, static_cast<size_t>(UnitOrder::Skip) + 1, "");
+    }
+    return std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(key))));
+}
+
+std::string SidePanelWidget::getUnitOrderLabel(UnitOrder order, const LabelManager* labels,
+                                               const Colonize::GameData* gameData) {
+    return resolveSectionLabel(labels, gameData, kOrdersSection, static_cast<size_t>(order), "");
+}
+
+int SidePanelWidget::getUnitOrderRowAt(int screenX, int screenY) const {
+    const PanelLayout layout = getPanelLayout();
+    if (_unitOrders.empty() || !isPointInPanel(screenX, screenY, layout)) {
+        return -1;
+    }
+    const int localY = layout.screenToLocalY(screenY) - _unitOrdersTop;
+    const int row = localY / kUnitOrderRowHeight;
+    const int rows = std::min(_unitOrderRowsDrawn, static_cast<int>(_unitOrders.size()));
+    return (localY >= 0 && row < rows) ? row : -1;
+}
+
+void SidePanelWidget::renderUnitOrders(SDL_Renderer* renderer, AssetManager* assetManager,
+                                       const Colonize::Font* tinyFont, FontManager* fontManager,
+                                       LabelManager* labelManager, const Colonize::GameData* gameData,
+                                       const PanelLayout& layout, int& curLocalY) {
+    _unitOrderRowsDrawn = 0;
+    if (_unitOrders.empty() || !tinyFont) {
+        return;
+    }
+    constexpr int kGap = 3;
+    curLocalY += kGap;
+    _unitOrdersTop = curLocalY - 1;
+    const SDL_Color green = getPaletteColor(assetManager, fontManager, PaletteIndex::TextGreen);
+    const SDL_Color gold = getPaletteColor(assetManager, fontManager, PaletteIndex::GoldEmphasis);
+    const SDL_Color lit = getPaletteColor(assetManager, fontManager, PaletteIndex::BrightYellow);
+    for (const UnitOrder order : _unitOrders) {
+        if (curLocalY + kUnitOrderRowHeight > contentBottom(layout)) {
+            break; // A low window: the keys and the ORDERS menu still offer the rest
+        }
+        const SDL_Rect row{layout.screenX, layout.toScreenY(curLocalY - 1), layout.screenW,
+                           layout.toScreenY(curLocalY - 1 + kUnitOrderRowHeight) - layout.toScreenY(curLocalY - 1)};
+        const bool isLit = SDL_PointInRect(&_hoverPoint, &row) == SDL_TRUE;
+        const std::string key = getUnitOrderKeyName(order, labelManager, gameData);
+        drawPanelText(renderer, tinyFont, key, layout, kContentLeftPad, curLocalY, isLit ? lit : gold);
+        drawPanelText(renderer, tinyFont, "- " + getUnitOrderLabel(order, labelManager, gameData), layout,
+                      kContentLeftPad + SmoothText::measure(*tinyFont, key + " "), curLocalY, isLit ? lit : green);
+        curLocalY += kUnitOrderRowHeight;
+        ++_unitOrderRowsDrawn;
+    }
+    curLocalY += kGap;
 }
 
 int SidePanelWidget::contentBottom(const PanelLayout& layout) const {
@@ -1694,6 +1773,8 @@ void SidePanelWidget::renderActiveUnitContext(SDL_Renderer* renderer, AssetManag
         drawPanelText(renderer, tinyFont, line, layout, kContentLeftPad, curLocalY, goldCol);
         curLocalY += 7;
     }
+
+    renderUnitOrders(renderer, assetManager, tinyFont, fontManager, labelManager, gameData, layout, curLocalY);
 
     // 6. Terrain type, features, and resources
     const std::string terrainTypeStr = "(" + getTerrainTypeName(unit.x, unit.y, *_gameState, gameData) + ")";

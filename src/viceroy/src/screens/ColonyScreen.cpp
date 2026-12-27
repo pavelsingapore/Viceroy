@@ -2829,6 +2829,86 @@ ScreenResult ColonyScreen::handleCargoDrop(int vx, int vy, int draggedCargo,
   return ScreenResult::Continue;
 }
 
+std::vector<SDL_Rect> ColonyScreen::getDropPlaces() const {
+  std::vector<SDL_Rect> places;
+  const auto *shown = getShownColony();
+  if (!_isDragging || !shown ||
+      (std::abs(_dragCurrentX - _dragStartX) <= 2 && std::abs(_dragCurrentY - _dragStartY) <= 2)) {
+    return places;
+  }
+  const auto &colony = *shown;
+  const BuildingLayout layout = getColonyBuildingLayout(_colonyIndex, colony);
+  const auto carriers = getColonyDockUnitIndices(colony);
+
+  // A place to work in the fields and in the buildings, for a colonist or for a unit that would join
+  const auto addWorkPlaces = [&](const Colonize::ColonyData &people, int citizen) {
+    constexpr int kTileSize = 24;
+    for (int dy = -1; dy <= 1; ++dy) {
+      for (int dx = -1; dx <= 1; ++dx) {
+        const int tile = (dx != 0 || dy != 0) ? Colony::getTileIndexFromOffset(dx, dy) : -1;
+        if (tile >= 0 && people.tiles[tile] != citizen &&
+            Colony::canAssignToTile(people, tile, citizen, *_gameState, _gameData.get())) {
+          places.push_back(SDL_Rect{224 + (dx + 1) * kTileSize, 32 + (dy + 1) * kTileSize, kTileSize, kTileSize});
+        }
+      }
+    }
+    const bool isInField = std::find(std::begin(people.tiles), std::end(people.tiles), citizen) != std::end(people.tiles);
+    for (const auto &building : getWorkBuildings(colony, layout)) {
+      if ((isInField || people.occupation[citizen] != building.occupation) &&
+          Colony::canAssignToBuilding(colony, building.occupation)) {
+        places.push_back(building.area);
+      }
+    }
+  };
+  const auto addShips = [&] {
+    const int count = std::min<int>(kMaxDockShips, static_cast<int>(carriers.size()));
+    for (int i = 0; i < count; ++i) {
+      places.push_back(SDL_Rect{kDockStartX + i * kDockShipStepX, kDockStartY, kDockShipStepX, 18});
+    }
+  };
+  const bool mayAbandonFort = _gameState->isAbandonFortifiedColonyAllowed();
+  constexpr SDL_Rect kPeopleRow{2, 142, 118, 19};
+  constexpr int kHorses = static_cast<int>(Colonize::CargoType::Horses);
+  constexpr int kTools = static_cast<int>(Colonize::CargoType::Tools);
+  constexpr int kMuskets = static_cast<int>(Colonize::CargoType::Muskets);
+
+  if (_draggedCitizenIndex >= 0 && _draggedCitizenIndex < colony.population) {
+    addWorkPlaces(colony, _draggedCitizenIndex);
+    if (Colony::canRemoveColonistToBarrier(colony, mayAbandonFort)) {
+      places.push_back(SDL_Rect{layout.fortification.x, layout.fortification.y, 73, 18});
+    }
+    if (Colony::canArmSoldier(colony, _draggedCitizenIndex, mayAbandonFort)) {
+      places.push_back(getStockBinRect(kMuskets));
+    }
+    if (Colony::canEquipPioneer(colony, _draggedCitizenIndex, 100, mayAbandonFort)) {
+      places.push_back(getStockBinRect(kTools));
+    }
+  } else if (const auto *unit = _gameState->getUnit(_draggedOutsideUnitIndex)) {
+    if (Colony::canAddUnitToColony(colony, _draggedOutsideUnitIndex, *_gameState) &&
+        colony.population < std::size(colony.profession)) {
+      Colonize::ColonyData joined = colony;
+      const int newcomer = joined.population++;
+      joined.profession[newcomer] = unit->profession;
+      joined.occupation[newcomer] = 0;
+      addWorkPlaces(joined, newcomer);
+    }
+    if (Colony::canMountDragoon(colony, _draggedOutsideUnitIndex, *_gameState)) {
+      places.push_back(getStockBinRect(kHorses));
+    }
+    addShips();
+  } else if (_draggedCargoBin >= 0) {
+    addShips();
+    if ((_draggedCargoBin == kMuskets && Colony::canArmSoldier(colony, 0, mayAbandonFort)) ||
+        (_draggedCargoBin == kTools && Colony::canEquipPioneer(colony, 0, 100, mayAbandonFort))) {
+      places.push_back(kPeopleRow);
+    }
+  } else if (const auto *carrier = _gameState->getUnit(_draggedCarrierUnitIdx);
+             carrier && _draggedCarrierSlot >= 0 && _draggedCarrierSlot < carrier->getActiveCommodityHoldCount()) {
+    places.push_back(getStockBinRect(carrier->getCargoItem(_draggedCarrierSlot)));
+  }
+  return places;
+}
+
 ScreenResult ColonyScreen::handleCitizenDrop(int vx, int vy, int draggedCitizen,
                                              Colonize::ColonyData &col,
                                              const BuildingLayout &layout) {
@@ -2875,33 +2955,9 @@ ScreenResult ColonyScreen::handleCitizenDrop(int vx, int vy, int draggedCitizen,
   }
 
   // Check indoor buildings drop:
-  struct DropBldg {
-    uint8_t occupation;
-    BuildingPos pos;
-    int w;
-    int h;
-    bool built;
-  };
-  const DropBldg bldgs[] = {
-      {17, layout.townHall, 53, 37, col.buildings.townHall > 0},
-      {11, layout.weaversHouse, 23, 27, col.buildings.weaversHouse > 0},
-      {10, layout.tobacconistsHouse, 23, 27,
-       col.buildings.tobacconistsHouse > 0},
-      {9, layout.rumDistillersHouse, 23, 27,
-       col.buildings.rumDistillersHouse > 0},
-      {12, layout.furTradersHouse, 23, 27, col.buildings.furTradersHouse > 0},
-      {13, layout.carpentersShop, 44, 22, col.buildings.carpentersShop > 0},
-      {14, layout.blacksmithsHouse, 23, 27, col.buildings.blacksmithsHouse > 0},
-      {16, layout.church, 53, 37, col.buildings.church > 0},
-      {18, layout.schoolhouse, 44, 22, col.buildings.schoolhouse > 0},
-      {15, layout.armory, 44, 22, col.buildings.armory > 0},
-      {8, layout.docks, 75, 48, col.buildings.docks > 0}};
-
-  for (const auto &b : bldgs) {
-    if (!b.built)
-      continue;
-    if (vx >= b.pos.x && vx < b.pos.x + b.w && vy >= b.pos.y &&
-        vy < b.pos.y + b.h + 2) {
+  const SDL_Point drop{vx, vy};
+  for (const auto &b : getWorkBuildings(col, layout)) {
+    if (SDL_PointInRect(&drop, &b.area)) {
       if (col.occupation[draggedCitizen] != b.occupation &&
           Colony::canAssignToBuilding(col, b.occupation)) {
         Colony::assignToBuilding(col, draggedCitizen, b.occupation);
@@ -2914,6 +2970,37 @@ ScreenResult ColonyScreen::handleCitizenDrop(int vx, int vy, int draggedCitizen,
   }
 
   return ScreenResult::Continue;
+}
+
+std::vector<ColonyScreen::WorkBuilding> ColonyScreen::getWorkBuildings(const Colonize::ColonyData &col,
+                                                                       const BuildingLayout &layout) {
+  struct Entry {
+    uint8_t occupation;
+    BuildingPos pos;
+    int w;
+    int h;
+    bool built;
+  };
+  const Entry entries[] = {
+      {17, layout.townHall, 53, 37, col.buildings.townHall > 0},
+      {11, layout.weaversHouse, 23, 27, col.buildings.weaversHouse > 0},
+      {10, layout.tobacconistsHouse, 23, 27, col.buildings.tobacconistsHouse > 0},
+      {9, layout.rumDistillersHouse, 23, 27, col.buildings.rumDistillersHouse > 0},
+      {12, layout.furTradersHouse, 23, 27, col.buildings.furTradersHouse > 0},
+      {13, layout.carpentersShop, 44, 22, col.buildings.carpentersShop > 0},
+      {14, layout.blacksmithsHouse, 23, 27, col.buildings.blacksmithsHouse > 0},
+      {16, layout.church, 53, 37, col.buildings.church > 0},
+      {18, layout.schoolhouse, 44, 22, col.buildings.schoolhouse > 0},
+      {15, layout.armory, 44, 22, col.buildings.armory > 0},
+      {8, layout.docks, 75, 48, col.buildings.docks > 0}};
+
+  std::vector<WorkBuilding> buildings;
+  for (const auto &entry : entries) {
+    if (entry.built) {
+      buildings.push_back({entry.occupation, SDL_Rect{entry.pos.x, entry.pos.y, entry.w, entry.h + 2}});
+    }
+  }
+  return buildings;
 }
 
 ScreenResult ColonyScreen::handleOutsideUnitDrop(int vx, int vy,
@@ -2963,33 +3050,9 @@ ScreenResult ColonyScreen::handleOutsideUnitDrop(int vx, int vy,
   }
 
   // Check indoor buildings drop (joining colony as indoor worker)
-  struct DropBldg {
-    uint8_t occupation;
-    BuildingPos pos;
-    int w;
-    int h;
-    bool built;
-  };
-  const DropBldg bldgs[] = {
-      {17, layout.townHall, 53, 37, col.buildings.townHall > 0},
-      {11, layout.weaversHouse, 23, 27, col.buildings.weaversHouse > 0},
-      {10, layout.tobacconistsHouse, 23, 27,
-       col.buildings.tobacconistsHouse > 0},
-      {9, layout.rumDistillersHouse, 23, 27,
-       col.buildings.rumDistillersHouse > 0},
-      {12, layout.furTradersHouse, 23, 27, col.buildings.furTradersHouse > 0},
-      {13, layout.carpentersShop, 44, 22, col.buildings.carpentersShop > 0},
-      {14, layout.blacksmithsHouse, 23, 27, col.buildings.blacksmithsHouse > 0},
-      {16, layout.church, 53, 37, col.buildings.church > 0},
-      {18, layout.schoolhouse, 44, 22, col.buildings.schoolhouse > 0},
-      {15, layout.armory, 44, 22, col.buildings.armory > 0},
-      {8, layout.docks, 75, 48, col.buildings.docks > 0}};
-
-  for (const auto &b : bldgs) {
-    if (!b.built)
-      continue;
-    if (vx >= b.pos.x && vx < b.pos.x + b.w && vy >= b.pos.y &&
-        vy < b.pos.y + b.h + 2) {
+  const SDL_Point drop{vx, vy};
+  for (const auto &b : getWorkBuildings(col, layout)) {
+    if (SDL_PointInRect(&drop, &b.area)) {
       if (Colony::canAddUnitToColony(col, draggedOutsideUnit, *_gameState) &&
           Colony::canAssignToBuilding(col, b.occupation)) {
         int newIdx =
@@ -3253,6 +3316,7 @@ void ColonyScreen::render(SDL_Renderer *renderer) {
   if (!_isDragging && !_activeDialog) {
     renderHoverHint(renderer, colony, scaleX, scaleY);
   } else if (_isDragging) {
+    drawDropPlaces(getDropPlaces(), SDL_Point{_dragCurrentX, _dragCurrentY});
     int spriteIdx = -1;
     if (_draggedCitizenIndex >= 0 &&
         _draggedCitizenIndex < static_cast<int>(colony.population)) {

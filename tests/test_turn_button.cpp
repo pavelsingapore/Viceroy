@@ -342,6 +342,41 @@ void test_space_still_ends_the_turn() {
   std::cout << "[PASS] test_space_still_ends_the_turn" << std::endl;
 }
 
+void test_orders_of_the_selected_unit() {
+  std::cout << "Testing the list of orders..." << std::endl;
+  using Order = SidePanelWidget::UnitOrder;
+  Game game(true);
+  auto &state = game.state();
+  const auto &panel = game.screen->getSidePanel();
+  assert(panel.getUnitOrders().empty());
+
+  state.setActiveUnitIndex(0);
+  game.screenManager.render(game.renderer);
+  const auto orders = panel.getUnitOrders();
+  const auto has = [&](Order order) {
+    return std::find(orders.begin(), orders.end(), order) != orders.end();
+  };
+  assert(orders.front() == Order::GoToPlace);
+  assert(has(Order::Fortify) && has(Order::Sentry) && has(Order::Skip));
+  assert(!has(Order::GoToPort) && !has(Order::BuildRoad) && !has(Order::LoadCargo));
+  for (const Order order : orders) {
+    assert(!SidePanelWidget::getUnitOrderLabel(order, &game.labelManager, game.gameData.get()).empty());
+  }
+
+  // A click on a line gives the order, like its key.
+  const auto layout = game.layout();
+  const int x = layout.toScreenX(20);
+  int y = layout.screenY;
+  while (y < layout.screenY + layout.screenH &&
+         (panel.getUnitOrderRowAt(x, y) < 0 ||
+          orders[static_cast<size_t>(panel.getUnitOrderRowAt(x, y))] != Order::Fortify)) {
+    ++y;
+  }
+  game.click(x, y + 2, SDL_BUTTON_LEFT, 1);
+  assert(state.getUnit(0)->order == UnitActionSystem::kOrderFortify);
+  std::cout << "[PASS] test_orders_of_the_selected_unit" << std::endl;
+}
+
 void test_classic_controls_have_no_button() {
   std::cout << "Testing classic controls without the turn button..."
             << std::endl;
@@ -367,6 +402,7 @@ int main() {
   test_many_idle_colonies_share_a_line();
   test_status_lines_stay_below_the_button();
   test_space_still_ends_the_turn();
+  test_orders_of_the_selected_unit();
   test_classic_controls_have_no_button();
   std::cout << "All turn button tests passed!" << std::endl;
   return 0;

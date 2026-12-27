@@ -944,6 +944,56 @@ ScreenResult EuropeScreen::handleMouseDown(int vx, int vy, uint8_t button) {
   return ScreenResult::Continue;
 }
 
+std::vector<SDL_Rect> EuropeScreen::getDropPlaces() const {
+  std::vector<SDL_Rect> places;
+  if (!_gameState || std::abs(_dragCurrentX - _dragStartX) + std::abs(_dragCurrentY - _dragStartY) <= 2) {
+    return places;
+  }
+  const auto *ship = _gameState->getUnit(_selectedShipIndex);
+  switch (_dragSource) {
+  case EuropeDragSource::DockedShip:
+  case EuropeDragSource::ExpectedSoonShip:
+    places.push_back(getBoundForAmericaBoxRect());
+    break;
+  case EuropeDragSource::BoundForAmericaShip:
+    places.push_back(getExpectedSoonBoxRect());
+    break;
+  case EuropeDragSource::DockColonist:
+    if (!getDockedShipIndices().empty()) {
+      places.push_back(getHarborBoxRect());
+    }
+    break;
+  case EuropeDragSource::ShipCargoHold:
+    if (ship && _dragSourceIndex >= 0 && _dragSourceIndex < ship->getActiveCommodityHoldCount()) {
+      places.push_back(getCommodityBinRect(ship->getCargoItem(_dragSourceIndex)));
+    }
+    break;
+  case EuropeDragSource::WarehouseBin: {
+    // Food is not for sale in Europe
+    if (!ship || _dragSourceIndex == static_cast<int>(Colonize::CargoType::Food)) {
+      break;
+    }
+    // Passengers take the first empty holds, see renderHarborBasin()
+    auto passengers = MovementSystem::getContainedUnits(*_gameState, resolveGameData(), _selectedShipIndex).size();
+    const int capacity = std::min(6, Colonize::UnitData::getDefaultCargoCapacity(ship->type));
+    for (int slot = 0; slot < capacity; ++slot) {
+      if (slot < ship->getActiveCommodityHoldCount() && ship->cargoHold[slot] > 0) {
+        continue;
+      }
+      if (passengers > 0) {
+        --passengers;
+        continue;
+      }
+      places.push_back(getHoldRect(slot));
+    }
+    break;
+  }
+  default:
+    break;
+  }
+  return places;
+}
+
 void EuropeScreen::handleDrop(int vx, int vy) {
   if (!_gameState)
     return;
@@ -1992,6 +2042,7 @@ void EuropeScreen::render(SDL_Renderer *renderer) {
 
   // 8. Render Dragged Item
   if (_isDragging) {
+    drawDropPlaces(getDropPlaces(), SDL_Point{_dragCurrentX, _dragCurrentY});
     renderDraggedItem(renderer, sx, sy);
   }
 
