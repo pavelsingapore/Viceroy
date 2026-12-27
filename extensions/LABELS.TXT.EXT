@@ -8,8 +8,15 @@
 Pacific
 Waiting for your turn
 (Press space to skip)
-Units to move: 
-Space: next unit
+
+@VICEROY_TURNBUTTON
+NEXT UNIT
+CHOOSE BUILDING
+NEXT TURN
+PLEASE WAIT
+%NUMBER0 unit needs orders
+%NUMBER0 units need orders
+Others are moving
 
 @VICEROY_TURNREPORT
 TURN REPORT

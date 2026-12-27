@@ -727,11 +727,20 @@ void test_builtin_extensions_viceroy_options() {
   assert(beginMenuDlg->getOptions()[5].text.find("Hall of Fame") !=
          std::string::npos);
 
-  // Units-awaiting-orders side panel hint
-  assert(Viceroy::SidePanelWidget::getUnitsAwaitingOrdersLabel(3, &lm, &gd) ==
-         "Units to move: 3");
-  assert(Viceroy::SidePanelWidget::getNextUnitHintLabel(&lm, &gd) ==
-         "Space: next unit");
+  // Turn button of the side panel
+  {
+    using Panel = Viceroy::SidePanelWidget;
+    using Kind = Panel::TurnButton::Kind;
+    assert(Panel::getTurnButtonTitle(Kind::NextUnit, &lm, &gd) == "NEXT UNIT");
+    assert(Panel::getTurnButtonTitle(Kind::ChooseBuilding, &lm, &gd) ==
+           "CHOOSE BUILDING");
+    assert(Panel::getTurnButtonTitle(Kind::EndTurn, &lm, &gd) == "NEXT TURN");
+    assert(Panel::getTurnButtonTitle(Kind::Wait, &lm, &gd) == "PLEASE WAIT");
+    assert(Panel::getUnitsNeedOrdersLabel(1, &lm, &gd) == "1 unit needs orders");
+    assert(Panel::getUnitsNeedOrdersLabel(3, &lm, &gd) ==
+           "3 units need orders");
+    assert(dm.createDialog("VICEROY_ENDTURN") != nullptr);
+  }
 
   // EUROPE menu-bar button runs its action on click without opening a dropdown
   {

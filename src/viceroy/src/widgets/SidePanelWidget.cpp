@@ -1,4 +1,5 @@
 #include "SidePanelWidget.h"
+#include "rendering/EntityRenderer.h"
 #include "rendering/HdArt.h"
 #include "rendering/SmoothText.h"
 #include "Screen.h"
@@ -32,6 +33,9 @@ std::string trimRight(std::string s) {
     }
     return s;
 }
+
+// @VICEROY_TURNBUTTON in LABELS.TXT.EXT
+constexpr const char* kTurnButtonSection = "VICEROY_TURNBUTTON";
 
 std::string resolveSectionLabel(const LabelManager* labels, const Colonize::GameData* gameData,
                                 const std::string& section, size_t index, const std::string& fallback) {
@@ -240,13 +244,28 @@ bool SidePanelWidget::isPointInInfoArea(int screenX, int screenY) const {
     return isPointInInfoArea(screenX, screenY, getPanelLayout());
 }
 
-bool SidePanelWidget::isPointInUnitsAwaitingHint(int screenX, int screenY) const {
-    if (_unitsAwaitingOrders <= 0) {
+SDL_Rect SidePanelWidget::getTurnButtonRect(const PanelLayout& layout) {
+    const int left = layout.toScreenX(kVirtualDividerThickness + kTurnButtonMargin);
+    const int right = layout.toScreenX(kVirtualWidth - kTurnButtonMargin);
+    const int top = layout.toScreenY(layout.virtualHeight - kTurnButtonMargin - kTurnButtonHeight);
+    const int bottom = layout.toScreenY(layout.virtualHeight - kTurnButtonMargin);
+    return SDL_Rect{left, top, right - left, bottom - top};
+}
+
+bool SidePanelWidget::isPointInTurnButton(int screenX, int screenY) const {
+    if (_turnButton.kind == TurnButton::Kind::Hidden) {
         return false;
     }
-    const PanelLayout layout = getPanelLayout();
-    return isPointInInfoArea(screenX, screenY, layout) &&
-           layout.screenToLocalY(screenY) >= layout.virtualHeight - kUnitsAwaitingHintHeight;
+    const SDL_Point point{screenX, screenY};
+    const SDL_Rect rect = getTurnButtonRect(getPanelLayout());
+    return SDL_PointInRect(&point, &rect) == SDL_TRUE;
+}
+
+int SidePanelWidget::contentBottom(const PanelLayout& layout) const {
+    if (_turnButton.kind == TurnButton::Kind::Hidden) {
+        return layout.virtualHeight;
+    }
+    return layout.virtualHeight - 2 * kTurnButtonMargin - kTurnButtonHeight;
 }
 
 bool SidePanelWidget::handleEvent(const SDL_Event& event) {
@@ -1016,21 +1035,29 @@ std::string SidePanelWidget::getPressSpaceToSkipLabel(const LabelManager* labels
     return resolveSectionLabel(labels, gameData, "MISC", kMiscPressSpaceToSkipIndex, "");
 }
 
-std::string SidePanelWidget::getUnitsAwaitingOrdersLabel(int count, const LabelManager* labels, const Colonize::GameData* gameData) {
-    constexpr size_t kMiscUnitsToMoveIndex = 224;
-    std::string label = resolveSectionLabel(labels, gameData, "MISC", kMiscUnitsToMoveIndex, "");
-    if (label.empty()) {
-        return "";
+std::string SidePanelWidget::getTurnButtonTitle(TurnButton::Kind kind, const LabelManager* labels, const Colonize::GameData* gameData) {
+    switch (kind) {
+        case TurnButton::Kind::NextUnit:
+            return resolveSectionLabel(labels, gameData, kTurnButtonSection, 0, "");
+        case TurnButton::Kind::ChooseBuilding:
+            return resolveSectionLabel(labels, gameData, kTurnButtonSection, 1, "");
+        case TurnButton::Kind::EndTurn:
+            return resolveSectionLabel(labels, gameData, kTurnButtonSection, 2, "");
+        case TurnButton::Kind::Wait:
+            return resolveSectionLabel(labels, gameData, kTurnButtonSection, 3, "");
+        case TurnButton::Kind::Hidden:
+            break;
     }
-    if (label.back() != ' ') {
-        label.push_back(' ');
-    }
-    return label + std::to_string(count);
+    return "";
 }
 
-std::string SidePanelWidget::getNextUnitHintLabel(const LabelManager* labels, const Colonize::GameData* gameData) {
-    constexpr size_t kMiscNextUnitIndex = 225;
-    return resolveSectionLabel(labels, gameData, "MISC", kMiscNextUnitIndex, "");
+std::string SidePanelWidget::getUnitsNeedOrdersLabel(int count, const LabelManager* labels, const Colonize::GameData* gameData) {
+    std::string label = resolveSectionLabel(labels, gameData, kTurnButtonSection, count == 1 ? 4 : 5, "");
+    const std::string placeholder = "%NUMBER0";
+    if (const size_t at = label.find(placeholder); at != std::string::npos) {
+        label.replace(at, placeholder.size(), std::to_string(count));
+    }
+    return label;
 }
 
 std::string SidePanelWidget::getForeignTurnFactionName(int owner, const Colonize::GameData* gameData) {
@@ -1127,11 +1154,11 @@ void SidePanelWidget::renderForeignTurnIndicator(SDL_Renderer* renderer, AssetMa
         return;
     }
 
-    const int stripeLocalY = std::max(kContextStartOffsetY, layout.virtualHeight - kForeignTurnStripeHeight);
+    const int stripeLocalY = std::max(kContextStartOffsetY, contentBottom(layout) - kForeignTurnStripeHeight);
     const int stripeScreenX = layout.toScreenX(kVirtualDividerThickness);
     const int stripeScreenW = std::max(1, (layout.screenX + layout.screenW) - stripeScreenX);
     const int stripeScreenY = layout.toScreenY(stripeLocalY);
-    const int stripeScreenH = std::max(1, (layout.screenY + layout.screenH) - stripeScreenY);
+    const int stripeScreenH = std::max(1, layout.toScreenY(stripeLocalY + kForeignTurnStripeHeight) - stripeScreenY);
 
     // Status lines below Gold/Tax: "Waiting for your turn" and optional gold "(Press space to skip)"
     if (tinyFont) {
@@ -1634,9 +1661,8 @@ void SidePanelWidget::renderTileUnitList(SDL_Renderer* renderer, AssetManager* a
     const auto& units = _gameState->getUnits();
     const int humanNation = _gameState->getHumanPlayerIndex();
     const int fontH = tinyFont ? static_cast<int>(tinyFont->getMaxHeight()) : 6;
-    const int effectiveBottom = _awaitingEndOfTurn ? (layout.virtualHeight - 2 - fontH - 2)
-                              : (_unitsAwaitingOrders > 0) ? (layout.virtualHeight - kUnitsAwaitingHintHeight)
-                                                           : layout.virtualHeight;
+    const bool showsEndOfTurnText = _awaitingEndOfTurn && _turnButton.kind == TurnButton::Kind::Hidden;
+    const int effectiveBottom = showsEndOfTurnText ? (layout.virtualHeight - 2 - fontH - 2) : contentBottom(layout);
 
     std::vector<int> tileUnitIndices;
     for (int i = 0; i < static_cast<int>(units.size()); ++i) {
@@ -1919,6 +1945,7 @@ void SidePanelWidget::renderImpl(SDL_Renderer* renderer, AssetManager* assetMana
 
     if (_foreignTurnOwner >= 0) {
         renderForeignTurnIndicator(renderer, assetManager, tinyFont, fontManager, labelManager, gameData, layout);
+        renderTurnButton(renderer, assetManager, fontManager, labelManager, gameData, seasonYear, layout);
         return;
     }
 
@@ -1936,7 +1963,7 @@ void SidePanelWidget::renderImpl(SDL_Renderer* renderer, AssetManager* assetMana
             renderTileContext(renderer, assetManager, tinyFont, fontManager, labelManager, gameData,
                               selectedTile.x, selectedTile.y, layout, curLocalY);
         }
-        if (_awaitingEndOfTurn) {
+        if (_awaitingEndOfTurn && _turnButton.kind == TurnButton::Kind::Hidden) {
             const std::string endOfTurnStr = getEndOfTurnLabel(labelManager, gameData);
             if (!endOfTurnStr.empty()) {
                 const int fontH = tinyFont ? static_cast<int>(tinyFont->getMaxHeight()) : 6;
@@ -1946,15 +1973,72 @@ void SidePanelWidget::renderImpl(SDL_Renderer* renderer, AssetManager* assetMana
                 const SDL_Color blinkCol = getPaletteColor(assetManager, fontManager, blinkColorIdx);
                 drawPanelText(renderer, tinyFont, endOfTurnStr, layout, kContentLeftPad, endOfTurnLocalY, blinkCol, true);
             }
-        } else if (_unitsAwaitingOrders > 0) {
-            const SDL_Color hintCol = getPaletteColor(assetManager, fontManager, PaletteIndex::GoldEmphasis);
-            const int hintY = layout.virtualHeight - kUnitsAwaitingHintHeight + 2;
-            drawPanelText(renderer, tinyFont, getUnitsAwaitingOrdersLabel(_unitsAwaitingOrders, labelManager, gameData),
-                          layout, kContentLeftPad, hintY, hintCol);
-            drawPanelText(renderer, tinyFont, getNextUnitHintLabel(labelManager, gameData),
-                          layout, kContentLeftPad, hintY + kUnitsAwaitingHintHeight / 2 - 1, hintCol);
         }
     }
+
+    renderTurnButton(renderer, assetManager, fontManager, labelManager, gameData, seasonYear, layout);
+}
+
+void SidePanelWidget::renderTurnButton(SDL_Renderer* renderer, AssetManager* assetManager, FontManager* fontManager,
+                                       LabelManager* labelManager, const Colonize::GameData* gameData,
+                                       const std::string& seasonYear, const PanelLayout& layout) {
+    using Kind = TurnButton::Kind;
+    if (_turnButton.kind == Kind::Hidden) {
+        return;
+    }
+
+    std::string detail;
+    uint8_t fillIndex = PaletteIndex::MiniMapBorder;
+    switch (_turnButton.kind) {
+        case Kind::NextUnit:
+            detail = getUnitsNeedOrdersLabel(_turnButton.unitCount, labelManager, gameData);
+            break;
+        case Kind::ChooseBuilding: {
+            const auto& colonies = _gameState->getColonies();
+            if (_turnButton.colonyIndex >= 0 && _turnButton.colonyIndex < static_cast<int>(colonies.size())) {
+                detail = colonies[_turnButton.colonyIndex].name;
+            }
+            break;
+        }
+        case Kind::EndTurn:
+            detail = seasonYear;
+            fillIndex = PaletteIndex::TextDarkGreen;
+            break;
+        case Kind::Wait:
+            detail = resolveSectionLabel(labelManager, gameData, kTurnButtonSection, 6, "");
+            fillIndex = PaletteIndex::PrivateerDark;
+            break;
+        case Kind::Hidden:
+            break;
+    }
+
+    const bool waiting = _turnButton.kind == Kind::Wait;
+    const bool lit = _turnButtonHovered && !waiting;
+    const SDL_Color light = getPaletteColor(assetManager, fontManager, PaletteIndex::LightBeige);
+    const SDL_Color frame = waiting ? getPaletteColor(assetManager, fontManager, PaletteIndex::LightGray)
+                          : lit     ? getPaletteColor(assetManager, fontManager, PaletteIndex::BrightYellow)
+                                    : light;
+    const SDL_Rect rect = getTurnButtonRect(layout);
+    const int border = std::max(1, static_cast<int>(std::lround(layout.scaleY * 0.5f)));
+    EntityRenderer::drawBadge(renderer, rect, border, border,
+                              getPaletteColor(assetManager, fontManager, fillIndex), frame);
+
+    const Colonize::Font* smallFont = fontManager ? fontManager->getFont(FontType::Small) : nullptr;
+    const Colonize::Font* tinyFont = fontManager ? fontManager->getFont(FontType::Tiny) : nullptr;
+    if (!tinyFont) {
+        return;
+    }
+    const int innerWidth = kVirtualWidth - kVirtualDividerThickness - 2 * kTurnButtonMargin - 4;
+    const int top = layout.virtualHeight - kTurnButtonMargin - kTurnButtonHeight;
+    const auto drawCentered = [&](const Colonize::Font* font, const std::string& text, int localY, SDL_Color color) {
+        const int width = SmoothText::measure(*font, text);
+        const int x = kVirtualDividerThickness + (kVirtualWidth - kVirtualDividerThickness - width) / 2;
+        drawPanelText(renderer, font, text, layout, x, localY, color);
+    };
+    const std::string title = getTurnButtonTitle(_turnButton.kind, labelManager, gameData);
+    const bool fits = smallFont && SmoothText::measure(*smallFont, title) <= innerWidth;
+    drawCentered(fits ? smallFont : tinyFont, title, top + 4, frame);
+    drawCentered(tinyFont, detail, top + 13, waiting ? frame : light);
 }
 
 } // namespace Viceroy

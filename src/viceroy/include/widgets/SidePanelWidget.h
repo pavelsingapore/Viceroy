@@ -69,7 +69,16 @@ public:
     static constexpr int kSettlementClickTopOffsetY = 63;
     static constexpr int kSettlementClickBottomOffsetY = 153;
     static constexpr int kForeignTurnStripeHeight = 8;
-    static constexpr int kUnitsAwaitingHintHeight = 18;
+    static constexpr int kTurnButtonHeight = 22;
+    static constexpr int kTurnButtonMargin = 3;
+
+    // The button in the bottom right corner (modern map controls). It says what is left to do in this turn.
+    struct TurnButton {
+        enum class Kind { Hidden, NextUnit, ChooseBuilding, EndTurn, Wait };
+        Kind kind = Kind::Hidden;
+        int unitCount = 0;    // NextUnit: units that wait for orders
+        int colonyIndex = -1; // ChooseBuilding: the colony without a construction project
+    };
 
     struct PanelLayout {
         int screenX = kVirtualX;
@@ -109,10 +118,13 @@ public:
     void setAwaitingEndOfTurn(bool awaiting) { _awaitingEndOfTurn = awaiting; }
     bool isAwaitingEndOfTurn() const { return _awaitingEndOfTurn; }
 
-    // Units still waiting for orders while none is selected (modern map controls); 0 hides the hint.
-    void setUnitsAwaitingOrders(int count) { _unitsAwaitingOrders = count; }
-    int getUnitsAwaitingOrders() const { return _unitsAwaitingOrders; }
-    bool isPointInUnitsAwaitingHint(int screenX, int screenY) const;
+    void setTurnButton(const TurnButton& button, bool hovered) {
+        _turnButton = button;
+        _turnButtonHovered = hovered;
+    }
+    const TurnButton& getTurnButton() const { return _turnButton; }
+    static SDL_Rect getTurnButtonRect(const PanelLayout& layout);
+    bool isPointInTurnButton(int screenX, int screenY) const;
 
     void setForeignTurnOwner(int owner) { _foreignTurnOwner = owner; }
     void clearForeignTurnOwner() { _foreignTurnOwner = -1; }
@@ -171,8 +183,8 @@ public:
     static uint8_t getEndOfTurnBlinkColorIndex(bool blinkVisible);
     static std::string getWaitingForTurnLabel(const LabelManager* labels, const Colonize::GameData* gameData);
     static std::string getPressSpaceToSkipLabel(const LabelManager* labels, const Colonize::GameData* gameData);
-    static std::string getUnitsAwaitingOrdersLabel(int count, const LabelManager* labels, const Colonize::GameData* gameData);
-    static std::string getNextUnitHintLabel(const LabelManager* labels, const Colonize::GameData* gameData);
+    static std::string getTurnButtonTitle(TurnButton::Kind kind, const LabelManager* labels, const Colonize::GameData* gameData);
+    static std::string getUnitsNeedOrdersLabel(int count, const LabelManager* labels, const Colonize::GameData* gameData);
     static std::string getForeignTurnFactionName(int owner, const Colonize::GameData* gameData);
     static uint8_t getForeignTurnColorIndex(int owner, const Colonize::GameData* gameData);
     static uint8_t getForeignTurnDarkColorIndex(int owner, const Colonize::GameData* gameData);
@@ -218,6 +230,13 @@ private:
                                     LabelManager* labelManager,
                                     const Colonize::GameData* gameData, const PanelLayout& layout);
 
+    // Bottom edge (panel-relative) of the space for texts and lists: the panel's end or the top of the turn button.
+    int contentBottom(const PanelLayout& layout) const;
+
+    void renderTurnButton(SDL_Renderer* renderer, AssetManager* assetManager, FontManager* fontManager,
+                          LabelManager* labelManager, const Colonize::GameData* gameData,
+                          const std::string& seasonYear, const PanelLayout& layout);
+
     void drawPanelText(SDL_Renderer* renderer, const Colonize::Font* font, const std::string& text,
                        const PanelLayout& layout, int localX, int localY, SDL_Color color,
                        bool flatColor = false);
@@ -232,7 +251,8 @@ private:
     float _cachedTextScaleX = 0.0f;
     float _cachedTextScaleY = 0.0f;
     bool _awaitingEndOfTurn = false;
-    int _unitsAwaitingOrders = 0;
+    TurnButton _turnButton;
+    bool _turnButtonHovered = false;
     int _foreignTurnOwner = -1;
     bool _canSkipForeignTurn = false;
 };

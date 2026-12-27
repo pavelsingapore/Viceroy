@@ -490,6 +490,10 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
     return ScreenResult::Continue;
   }
 
+  if (handleTurnButtonEvent(event)) {
+    return ScreenResult::Continue;
+  }
+
   if (event.type == SDL_MOUSEBUTTONDOWN && isLocalTurn() &&
       isModernMapControls()) {
     const uint8_t button = event.button.button;
@@ -506,12 +510,6 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
       }
       return ScreenResult::Continue;
     }
-    if (button == SDL_BUTTON_LEFT && !isUnitMoveAnimating() &&
-        _sidePanel.isPointInUnitsAwaitingHint(event.button.x, event.button.y)) {
-      activateNextMovableUnit();
-      updateMenuItemState();
-      return ScreenResult::Continue;
-    }
   }
 
   if (event.type == SDL_MOUSEBUTTONDOWN && isLocalTurn()) {
@@ -526,7 +524,7 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
           (u != nullptr && u->type != 0xFF) &&
           (gameState().getHeader().viewMode == 0);
 
-      if (!hasActiveUnit && _awaitingEndOfTurn &&
+      if (!hasActiveUnit && _awaitingEndOfTurn && !isModernMapControls() &&
           _sidePanel.isPointInInfoArea(event.button.x, event.button.y)) {
         dispatch(Action::fromShortcut(ActionId::EndTurn));
         updateMenuItemState();
@@ -1012,16 +1010,9 @@ void GameScreen::render(SDL_Renderer *renderer) {
   updateRoutePreview();
   _mapViewport.render(renderer);
 
-  int unitsAwaitingOrders = 0;
-  if (isModernMapControls() && isLocalTurn() && !_aiPlayback.active &&
-      !_processingAutoMoves && gameState().getActiveUnitIndex() < 0) {
-    const int unitCount = static_cast<int>(gameState().getUnits().size());
-    for (int i = 0; i < unitCount; ++i) {
-      unitsAwaitingOrders +=
-          UnitActionSystem::isUnitMovable(gameState(), i) ? 1 : 0;
-    }
-  }
-  _sidePanel.setUnitsAwaitingOrders(unitsAwaitingOrders);
+  _sidePanel.setTurnButton(currentTurnButton(),
+                           !_activeDialog && !_menu.isOpen() &&
+                               _sidePanel.isPointInTurnButton(_hoverX, _hoverY));
 
   if (_combatAnim.active && _combatAnim.elapsed >= 0.08f &&
       _combatAnim.elapsed <= 0.22f) {
@@ -1069,6 +1060,105 @@ void GameScreen::render(SDL_Renderer *renderer) {
 }
 
 bool GameScreen::isLocalTurn() const { return true; }
+
+SidePanelWidget::TurnButton GameScreen::currentTurnButton() const {
+  using Kind = SidePanelWidget::TurnButton::Kind;
+  SidePanelWidget::TurnButton button;
+  if (!_gameState || !isModernMapControls()) {
+    return button;
+  }
+  if (_aiPlayback.active || _processingTurnAlerts || _processingAutoMoves) {
+    button.kind = Kind::Wait;
+    return button;
+  }
+
+  const GameState &state = *_gameState;
+  const int unitCount = static_cast<int>(state.getUnits().size());
+  for (int i = 0; i < unitCount; ++i) {
+    button.unitCount += UnitActionSystem::isUnitMovable(state, i) ? 1 : 0;
+  }
+  if (button.unitCount > 0) {
+    button.kind = Kind::NextUnit;
+    return button;
+  }
+
+  constexpr uint8_t kNoProject = 255;
+  const auto *gameData = getGameData().get();
+  const auto &colonies = state.getColonies();
+  for (int i = 0; i < static_cast<int>(colonies.size()); ++i) {
+    const auto &colony = colonies[i];
+    if (colony.nation == state.getHumanPlayerIndex() &&
+        colony.buildingInProduction == kNoProject &&
+        !_askedForBuilding.contains({colony.x, colony.y}) &&
+        Colony::calculateHammerProduction(colony, state, gameData) > 0 &&
+        !Colony::getAvailableConstructionProjects(colony, state, gameData)
+             .empty()) {
+      button.kind = Kind::ChooseBuilding;
+      button.colonyIndex = i;
+      return button;
+    }
+  }
+
+  button.kind = Kind::EndTurn;
+  return button;
+}
+
+bool GameScreen::handleTurnButtonEvent(const SDL_Event &event) {
+  using Kind = SidePanelWidget::TurnButton::Kind;
+  if (event.type != SDL_MOUSEBUTTONDOWN || !isLocalTurn()) {
+    return false;
+  }
+  const auto button = currentTurnButton();
+  _sidePanel.setTurnButton(button, false);
+  if (!_sidePanel.isPointInTurnButton(event.button.x, event.button.y)) {
+    return false;
+  }
+  if (isUnitMoveAnimating() || _combatAnim.active) {
+    return true;
+  }
+
+  const bool workLeft =
+      button.kind == Kind::NextUnit || button.kind == Kind::ChooseBuilding;
+  if (event.button.button == SDL_BUTTON_RIGHT && workLeft) {
+    openEndTurnAnywayDialog();
+  } else if (event.button.button == SDL_BUTTON_LEFT) {
+    if (button.kind == Kind::NextUnit) {
+      activateNextMovableUnit();
+    } else if (button.kind == Kind::ChooseBuilding) {
+      openColonyConstruction(button.colonyIndex);
+    } else if (button.kind == Kind::EndTurn && event.button.clicks <= 1) {
+      // A double click must not end two turns.
+      endTurn();
+    }
+  }
+  updateMenuItemState();
+  return true;
+}
+
+void GameScreen::openEndTurnAnywayDialog() {
+  auto dialog = getDialogManager()
+                    ? getDialogManager()->createDialog("VICEROY_ENDTURN")
+                    : nullptr;
+  if (!dialog) {
+    return;
+  }
+  dialog->setOptionActivatedCallback([this](Dialog &, int optionIndex) {
+    if (optionIndex == 0) {
+      endTurn();
+    }
+  });
+  setActiveDialog(std::move(dialog));
+}
+
+void GameScreen::openColonyConstruction(int colonyIndex) {
+  constexpr int kConstructionView = 2;
+  const auto &colony = gameState().getColonies()[colonyIndex];
+  _askedForBuilding.insert({colony.x, colony.y});
+  auto screen = std::make_unique<ColonyScreen>(_gameState.get(), colonyIndex,
+                                               kConstructionView);
+  screen->openConstructionDialogOnEnter();
+  pushScreen(std::move(screen));
+}
 
 SDL_Point GameScreen::getFocusTile() const {
   return _mapViewport.getSelectedTile();
@@ -3437,13 +3527,7 @@ void GameScreen::releaseFinishedUnit() {
   if (active >= 0 && !UnitActionSystem::isUnitMovable(gameState(), active)) {
     gameState().setActiveUnitIndex(-1);
   }
-  if (_canAutoEndTurn && !gameState().isEndOfTurnEnabled() &&
-      !TurnSystem::hasMovableUnits(gameState(), getGameData().get())) {
-    _canAutoEndTurn = false;
-    setAwaitingEndOfTurn(false);
-    endTurn();
-    return;
-  }
+  // The turn never ends by itself here: the turn button turns green instead.
   syncEndOfTurnState();
   _mapViewport.markMapDirty();
 }
@@ -3466,7 +3550,8 @@ void GameScreen::activateNextMovableUnit() {
       }
     }
   } else {
-    if (_canAutoEndTurn && !gameState().isEndOfTurnEnabled()) {
+    if (_canAutoEndTurn && !gameState().isEndOfTurnEnabled() &&
+        !isModernMapControls()) {
       _canAutoEndTurn = false;
       setAwaitingEndOfTurn(false);
       endTurn();
@@ -3927,6 +4012,7 @@ void GameScreen::endTurn() {
   }
 
   _canAutoEndTurn = false;
+  _askedForBuilding.clear();
   _processingAutoMoves = false;
   _processingTurnAlerts = false;
   _currentTurnAlert.reset();

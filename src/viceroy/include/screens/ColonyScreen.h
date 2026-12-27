@@ -89,6 +89,8 @@ public:
 
     int getColonyIndex() const { return _colonyIndex; }
     void selectColony(int colonyIndex);
+    // Shows the list of buildings as soon as the screen opens.
+    void openConstructionDialogOnEnter() { _openConstructionOnEnter = true; }
     void setSelectedGateUnitByGlobalIndex(int globalUnitIndex);
     void nextColony();
     void previousColony();
@@ -322,6 +324,8 @@ private:
     int _mouseX = -1;
     int _mouseY = -1;
     bool _pendingPopScreen = false;
+    bool _openConstructionOnEnter = false;
+    bool _ignoreDoubleClick = false; // The second half of a double click that opened the screen must not close the list
     std::function<void()> _onClose;
 };
 

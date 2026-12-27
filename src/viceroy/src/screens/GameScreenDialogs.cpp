@@ -1587,6 +1587,7 @@ void GameScreen::closeActiveDialog() {
             cancelAITurnPhase();
             cancelUnitMoveAnimation();
             _canAutoEndTurn = false;
+            _askedForBuilding.clear();
             syncEndOfTurnState();
             updateMenuItemState();
         }

@@ -322,6 +322,31 @@ target_include_directories(route_preview_tests
 add_test(NAME route_preview_test COMMAND route_preview_tests)
 set_tests_properties(route_preview_test PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
 
+add_executable(turn_button_tests
+    test_turn_button.cpp
+)
+
+target_link_libraries(turn_button_tests
+    PRIVATE
+        viceroy_lib
+)
+
+target_include_directories(turn_button_tests
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/colonize/include
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/screens
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/widgets
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/rendering
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/managers
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/game
+        ${PROJECT_SOURCE_DIR}/src/viceroy/include/models
+        ${PROJECT_SOURCE_DIR}/src/sdlutil/include
+)
+
+add_test(NAME turn_button_test COMMAND turn_button_tests)
+set_tests_properties(turn_button_test PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+
 add_executable(turn_report_tests
     test_turn_report.cpp
 )

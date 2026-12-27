@@ -332,6 +332,13 @@ void ColonyScreen::onEnter() {
     }
   }
 
+  if (_openConstructionOnEnter) {
+    _openConstructionOnEnter = false;
+    openConstructionDialog();
+    _ignoreDialogMouseUp = true;
+    _ignoreDoubleClick = true;
+  }
+
   if (_gameState && !_activeDialog && _colonyIndex >= 0 &&
       _colonyIndex < static_cast<int>(_gameState->getColonies().size())) {
     const auto &col = _gameState->getColonies()[static_cast<size_t>(_colonyIndex)];
@@ -2943,6 +2950,13 @@ ScreenResult ColonyScreen::handleEvent(const SDL_Event &event) {
   if (_pendingPopScreen) {
     _pendingPopScreen = false;
     return ScreenResult::PopScreen;
+  }
+
+  if (_ignoreDoubleClick && event.type == SDL_MOUSEBUTTONDOWN) {
+    if (event.button.clicks > 1) {
+      return ScreenResult::Continue;
+    }
+    _ignoreDoubleClick = false;
   }
 
   if (_activeDialog) {
