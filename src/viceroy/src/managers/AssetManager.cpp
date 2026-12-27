@@ -7,6 +7,7 @@
 #include <iostream>
 #include <optional>
 #include <thread>
+#include <unordered_set>
 
 namespace Viceroy {
 
@@ -93,10 +94,18 @@ static int filmArtMargin(const SDLUtil::RgbaImage& art, int width, int height) {
     return 0;
 }
 
+/** The king and the banners of the throne room (ThroneRoomScreen). KING.SS belongs to the dialogs. */
+static bool isThroneRoomSheet(const std::string& filename) {
+    static const std::unordered_set<std::string> kSheets = {
+        "KING1.SS",   "KINGLOSE.SS", "KINGWIN.SS", "ENGLND1.SS", "ENGLND2.SS", "FRANCE1.SS",
+        "FRANCE2.SS", "SPAIN1.SS",   "SPAIN2.SS",  "DUTCH1.SS",  "DUTCH2.SS"};
+    return kSheets.contains(filename);
+}
+
 /** The films and the signature have hundreds of small frames; without art of their own they are smoothed. */
 static bool isFilmSheet(const std::string& filename) {
     return filename.starts_with("OPEN") || filename.starts_with("CLOS-") || filename.starts_with("DEC-") ||
-           filename.starts_with("MPS");
+           filename.starts_with("MPS") || isThroneRoomSheet(filename);
 }
 
 std::string AssetManager::getFullPath(const std::string& filename) const {

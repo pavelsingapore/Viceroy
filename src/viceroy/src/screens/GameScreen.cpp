@@ -14,6 +14,7 @@
 #include "game/UnitSelectionDialog.h"
 #include "managers/AssetManager.h"
 #include "models/Colony.h"
+#include "screens/ThroneRoomScreen.h"
 #include "screens/ClosingCelebrationScreen.h"
 #include "screens/ColonizopediaScreen.h"
 #include "screens/ColonyAdviserScreen.h"
@@ -4462,8 +4463,11 @@ void GameScreen::processNextTurnAlert() {
         dlg->setPlaceholder("%STRING0", alert.placeholderString0);
         dlg->setPlaceholder("%STRING1", alert.placeholderString1);
         auto onWin = [this]() {
-          pushScreen(std::make_unique<ClosingCelebrationScreen>(
-              [this]() { presentEndgameScoreAndExit(true, true); }));
+          pushScreen(std::make_unique<ThroneRoomScreen>(
+              ThroneRoomScene::KingLoses, gameState().getHumanNation(), nullptr, [this]() {
+                pushScreen(std::make_unique<ClosingCelebrationScreen>(
+                    [this]() { presentEndgameScoreAndExit(true, true); }));
+              }));
         };
         _activeDialogOnDismiss = onWin;
         dlg->setOptionActivatedCallback([this, onWin](Dialog &, int) {
@@ -4497,7 +4501,17 @@ void GameScreen::processNextTurnAlert() {
       dlg = getDialogManager() ? getDialogManager()->createDialog(alert.dialogName)
                                : nullptr;
       if (dlg) {
-        auto onLose = [this]() { presentEndgameScoreAndExit(false, false); };
+        // A Viceroy without colonies who never rebelled has no war to be mocked for.
+        const bool lostWar = alert.kind != TurnAlertKind::LoseNoColonies;
+        auto onLose = [this, lostWar]() {
+          if (!lostWar) {
+            presentEndgameScoreAndExit(false, false);
+            return;
+          }
+          pushScreen(std::make_unique<ThroneRoomScreen>(
+              ThroneRoomScene::KingWins, gameState().getHumanNation(), nullptr,
+              [this]() { presentEndgameScoreAndExit(false, false); }));
+        };
         _activeDialogOnDismiss = onLose;
         dlg->setOptionActivatedCallback([this, onLose](Dialog &, int) {
           closeActiveDialog();

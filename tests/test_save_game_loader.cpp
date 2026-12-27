@@ -38,6 +38,7 @@
 #include "screens/GameScreen.h"
 #include "screens/SaveBrowserScreen.h"
 #include "screens/DepartureFilmScreen.h"
+#include "screens/ThroneRoomScreen.h"
 #include "screens/NewGameScreen.h"
 #include "screens/WoodcutScreen.h"
 
@@ -646,6 +647,30 @@ TEST(test_departure_film_captions) {
   assert(captions[6].find("Netherlands") != std::string::npos);
   assert(Viceroy::DepartureFilmScreen::getFrameFilename(0) == "LEVN0001.PIK");
   assert(Viceroy::DepartureFilmScreen::getFrameFilename(9) == "LEVN0010.PIK");
+}
+
+TEST(test_throne_room_texts_and_pictures) {
+  using Viceroy::ThroneRoomScene;
+  using Viceroy::ThroneRoomScreen;
+  Colonize::GameData gameData;
+  assert(gameData.load(getTestAssetsPath()));
+  const auto scene = [&](ThroneRoomScene which, Colonize::Nation nation) {
+    std::string all;
+    for (const auto &paragraph : ThroneRoomScreen::buildParagraphs(gameData, which, nation)) {
+      all += paragraph.text + "\n";
+    }
+    assert(all.find_first_of("%^{}") == std::string::npos);
+    return all;
+  };
+  assert(scene(ThroneRoomScene::Commission, Colonize::Nation::English).find("The King of England") != std::string::npos);
+  assert(scene(ThroneRoomScene::Commission, Colonize::Nation::Dutch).find("The Stadtholder") != std::string::npos);
+  assert(scene(ThroneRoomScene::KingLoses, Colonize::Nation::French).find("let you go your own way") != std::string::npos);
+  assert(scene(ThroneRoomScene::KingWins, Colonize::Nation::Spanish).find("mother Spain") != std::string::npos);
+
+  assert(ThroneRoomScreen::getBannerFilename(ThroneRoomScene::Commission, Colonize::Nation::English) == "ENGLND1.SS");
+  assert(ThroneRoomScreen::getBannerFilename(ThroneRoomScene::KingWins, Colonize::Nation::Dutch) == "DUTCH2.SS");
+  assert(ThroneRoomScreen::getBackgroundFilename(ThroneRoomScene::KingLoses) == "KINGLSS1.PIK");
+  assert(ThroneRoomScreen::getKingFilename(ThroneRoomScene::KingWins) == "KINGWIN.SS");
 }
 
 TEST(test_game_screen_side_panel_season_year_gold_tax) {
@@ -6458,6 +6483,7 @@ void run_save_game_loader_tests() {
   test_game_screen_escape_does_not_nudge_viewport_runner r12;
   test_new_game_screen_subscreens_receive_renderer_runner r13;
   test_departure_film_captions_runner r13film;
+  test_throne_room_texts_and_pictures_runner r13throne;
   test_game_screen_side_panel_season_year_gold_tax_runner r14;
   test_unit_sprite_index_mapping_runner r15;
   test_artillery_damaged_flag_and_display_name_runner r15b;

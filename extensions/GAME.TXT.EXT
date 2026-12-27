@@ -138,6 +138,12 @@ Permanently delete %STRING0 (%STRING1)?
 ~Cancel @id=cancel_overwrite
 ~Overwrite @id=confirm_overwrite
 
+; Typing error of the original ("importatnt").
+@KINGLOSE
+@INHERIT
+@replace=1
+your own way. We have far more important
+
 @VICEROY_SEQUENCES
 @width=230
 @advisor=none
@@ -147,6 +153,9 @@ Play Animated Sequence
 ~Opening Cinematic @id=seq_opening_cinematic
 ~Declaration of Independence @id=seq_declaration
 ~Closing Celebration @id=seq_closing_celebration
+~Throne Room: New Viceroy @id=seq_throne_commission
+~Throne Room: War Won @id=seq_throne_king_loses
+~Throne Room: War Lost @id=seq_throne_king_wins
 
 ; Lines of the turn report, one for each dialog it stands in for (REPORT_<dialog>).
 ; A dialog without one appears with its full text.

@@ -1,5 +1,6 @@
 #include "screens/GameScreen.h"
 #include "screens/ClosingCelebrationScreen.h"
+#include "screens/ThroneRoomScreen.h"
 #include "screens/DeclarationSignatureScreen.h"
 #include "screens/EditTradeRouteScreen.h"
 #include "screens/KingAudienceScreen.h"
@@ -1364,6 +1365,15 @@ void GameScreen::openDialogByName(const std::string& dialogName) {
                         std::move(leaderName), std::move(countryName)));
                 } else if (optId == "seq_closing_celebration") {
                     pushScreen(std::make_unique<ClosingCelebrationScreen>());
+                } else if (optId == "seq_throne_commission") {
+                    pushScreen(std::make_unique<ThroneRoomScreen>(
+                        ThroneRoomScene::Commission, gameState().getHumanNation()));
+                } else if (optId == "seq_throne_king_loses") {
+                    pushScreen(std::make_unique<ThroneRoomScreen>(
+                        ThroneRoomScene::KingLoses, gameState().getHumanNation()));
+                } else if (optId == "seq_throne_king_wins") {
+                    pushScreen(std::make_unique<ThroneRoomScreen>(
+                        ThroneRoomScene::KingWins, gameState().getHumanNation()));
                 }
             });
         }

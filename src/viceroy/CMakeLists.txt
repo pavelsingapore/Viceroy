@@ -106,6 +106,7 @@ add_library(viceroy_lib STATIC
     src/screens/WoodcutScreen.cpp
     src/screens/OpeningCinematicScreen.cpp
     src/screens/DepartureFilmScreen.cpp
+    src/screens/ThroneRoomScreen.cpp
     src/screens/ClosingCelebrationScreen.cpp
     src/screens/DeclarationSignatureScreen.cpp
     src/screens/KingAudienceScreen.cpp
