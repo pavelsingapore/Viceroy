@@ -88,6 +88,7 @@ public:
      *   - fullscreen             (GlobalConfig bool)
      *   - enforce_classic_limits (CampaignSave bool)
      *   - allow_river_navigation (CampaignSave bool)
+     *   - colonial_government (CampaignSave bool)
      *   - smooth_zoom            (GlobalConfig bool)
      *   - windowed_subscreens    (GlobalConfig bool)
      */

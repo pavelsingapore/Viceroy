@@ -922,6 +922,33 @@ int Colony::calculateCrossProduction(const Colonize::ColonyData &colony,
   return crosses;
 }
 
+int Colony::getGovernmentBuilding(const Colonize::ColonyData &colony,
+                                  const GameState &gameState) {
+  const int townHall = getBuildingTier(colony.buildings.townHall);
+  if (townHall <= 0)
+    return -1;
+  if (!gameState.isColonialGovernmentEnabled())
+    return 9;
+  const int capitol = std::min(2, getBuildingTier(colony.buildings.capitol));
+  return capitol > 0 ? 29 + capitol : 8 + townHall;
+}
+
+int Colony::getGovernmentBellBonus(const Colonize::ColonyData &colony,
+                                   const GameState &gameState) {
+  switch (getGovernmentBuilding(colony, gameState)) {
+  case 10:
+    return 25;
+  case 11:
+    return 50;
+  case 30:
+    return 75;
+  case 31:
+    return 100;
+  default:
+    return 0;
+  }
+}
+
 int Colony::calculateBellProduction(const Colonize::ColonyData &colony,
                                     const GameState &gameState,
                                     const Colonize::GameData *gameData) {
@@ -933,6 +960,11 @@ int Colony::calculateBellProduction(const Colonize::ColonyData &colony,
       bells += calculateIndoorWorkerProduction(colony, 17, colony.profession[i],
                                                gameState, gameData);
     }
+  }
+
+  // Larger town halls and the Capitol
+  if (const int bonus = getGovernmentBellBonus(colony, gameState); bonus > 0 && bells > 0) {
+    bells += std::max(1, bells * bonus / 100);
   }
 
   // Thomas Jefferson: +50% total bell production
@@ -1218,7 +1250,7 @@ static void setBuildingFamilyLevel(Colonize::BuildingFlags &b,
     b.docks = mask;
     break;
   case BuildingFamily::TownHall:
-    b.townHall = tierToBitmask(std::min(2, level));
+    b.townHall = mask;
     break;
   case BuildingFamily::Schoolhouse:
     b.schoolhouse = mask;
@@ -1691,6 +1723,14 @@ Colony::getAvailableConstructionProjects(const Colonize::ColonyData &colony,
             colony.nation, Colonize::FoundingFatherId::PeterStuyvesant))
       continue;
 
+    // The larger town halls and the Capitol are an option; the Capitol follows the Colonial Assembly
+    const bool isCapitol = def.family == BuildingFamily::Capitol;
+    if ((isCapitol || (def.family == BuildingFamily::TownHall && def.tier > 1)) &&
+        !gameState.isColonialGovernmentEnabled())
+      continue;
+    if (isCapitol && getBuildingTier(colony.buildings.townHall) < 3)
+      continue;
+
     if (getBuildingFamilyLevel(colony.buildings, def.family) == def.tier - 1) {
       projects.push_back(bIdx);
     }
@@ -1786,6 +1826,11 @@ int Colony::getProjectToolsRequired(int projectIdx,
 
 std::string Colony::getProjectName(int projectIdx,
                                    const Colonize::GameData *gameData) {
+  // NAMES.TXT calls all three "Town Hall"; PEDIA.TXT knows the Colonial Assembly
+  if (projectIdx == 10)
+    return "Large Town Hall";
+  if (projectIdx == 11)
+    return "Colonial Assembly";
   if (projectIdx >= 0 && projectIdx < 42 && gameData &&
       projectIdx < static_cast<int>(gameData->getBuildings().size())) {
     return gameData->getBuildings()[projectIdx].name;

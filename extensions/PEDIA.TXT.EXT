@@ -6,6 +6,44 @@
 ;       MISC0 to MISC11 follow the order of that list.
 ;
 
+@BUILDING10
+@OVERRIDE
+@width=300
+^{LARGE TOWN HALL}
+A growing town needs more room for its meetings. The large town hall has an
+open arcade for the market and a tower with a bell that calls the people
+together.
+^
+{It increases the Liberty Bells of the colony by 25%.}
+
+@BUILDING11
+@OVERRIDE
+@width=300
+^{COLONIAL ASSEMBLY}
+Delegates from the whole region meet in the assembly. They vote on their own
+laws and taxes, and they learn to govern themselves without the King.
+^
+{It increases the Liberty Bells of the colony by 50%. It replaces the large
+town hall.}
+
+@BUILDING30
+@OVERRIDE
+@width=300
+^{CAPITOL}
+Behind the white columns of the Capitol, the colonists prepare a government of
+their own. Only a large city with a colonial assembly can build it.
+^
+{It increases the Liberty Bells of the colony by 75%.}
+
+@BUILDING31
+@OVERRIDE
+@width=300
+^{CAPITOL EXPANSION}
+New wings give every delegate a seat. In the whole New World, no building
+stands more clearly for independence.
+^
+{It increases the Liberty Bells of the colony by 100%.}
+
 @MISC0
 ^{Disband}
 Disbanding a unit removes it from the game for good. You get nothing back for

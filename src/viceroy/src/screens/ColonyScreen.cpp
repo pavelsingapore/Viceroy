@@ -3181,7 +3181,8 @@ ColonyScreen::getHoverHintAt(int vx, int vy,
     };
 
     if (colony.buildings.townHall > 0 && inRect(layout.townHall, 53, 37)) {
-      return makeBldgHint(9, layout.townHall, 53, 37);
+      return makeBldgHint(_gameState ? Colony::getGovernmentBuilding(colony, *_gameState) : 9,
+                          layout.townHall, 53, 37);
     }
     if (colony.buildings.weaversHouse > 0 &&
         inRect(layout.weaversHouse, 23, 27)) {

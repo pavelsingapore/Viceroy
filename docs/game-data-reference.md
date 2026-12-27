@@ -358,9 +358,13 @@ Building data format: `Name, HammerCost, ToolsRequired×10, Size, MinPopulation,
 
 | Index | Building | Hammers | Tools | Min Pop | Upkeep | Liberty Bells |
 |-------|----------|---------|-------|---------|--------|---------------|
-| 9 | Town Hall (L1) | 64 | 0 | 1 | 0 | 1 per statesman |
-| 10 | Town Hall (L2) | 64 | 50 | 4 | 10 | 2 per statesman |
-| 11 | Town Hall (L3) | 120 | 100 | 8 | 15 | 3 per statesman |
+| 9 | Town Hall (L1) | 64 | 0 | 1 | 0 | — |
+| 10 | Town Hall (L2) | 64 | 50 | 4 | 10 | +25% |
+| 11 | Town Hall (L3, Colonial Assembly) | 120 | 100 | 8 | 15 | +50% |
+| 30 | Capitol | 400 | 100 | 16 | 20 | +75% |
+| 31 | Capitol Expansion | 400 | 100 | 16 | 10 | +100% |
+
+The original game never finished 10, 11, 30 and 31. The bonuses are Viceroy's own; the Capitol needs the Colonial Assembly. The campaign option `colonial_government` turns them off.
 
 ### Education (Size 1)
 

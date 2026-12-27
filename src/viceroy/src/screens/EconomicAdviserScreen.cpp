@@ -56,9 +56,14 @@ int EconomicAdviserScreen::calculateTotalBuildingUpkeep() const {
       totalUpkeep += 15;
     else if (docksTier == 2)
       totalUpkeep += 10;
-    // Capitol = 20
-    if (Colony::getBuildingTier(col.buildings.capitol) > 0)
+    // Large Town Hall = 10, Colonial Assembly = 15, Capitol = 20
+    const int government = Colony::getGovernmentBuilding(col, _gameState);
+    if (government >= 30)
       totalUpkeep += 20;
+    else if (government == 11)
+      totalUpkeep += 15;
+    else if (government == 10)
+      totalUpkeep += 10;
     // College = 10, University = 15
     const int schoolTier = Colony::getBuildingTier(col.buildings.schoolhouse);
     if (schoolTier >= 3)

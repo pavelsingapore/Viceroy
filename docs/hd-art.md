@@ -4,6 +4,8 @@ Viceroy can show high-resolution PNG art in place of the original 1994 images. E
 
 Never commit original game art, or art redrawn from it, to this repository.
 
+The folder `BDARK` holds the seats of government (`009` to `011`, `030`) and the small shop (`017`), which the city view takes from the second building set of 1994.
+
 ## Turning it on
 
 The option is **High-Resolution Art & Map** (`hd_art`, on by default) under **Viceroy Options -> Advanced -> Display & Scaling**. When it is off, the game draws the original map, art and pixel fonts.

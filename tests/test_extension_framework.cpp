@@ -825,6 +825,7 @@ void test_builtin_extensions_viceroy_options() {
   assert(gameplayDlg->findOptionIndexById("unit_move_speed_ms") == 3);
   assert(gameplayDlg->findOptionIndexById("unit_fast_move_speed_ms") == 4);
   assert(gameplayDlg->findOptionIndexById("foreign_move_sight_radius") == 5);
+  assert(gameplayDlg->findOptionById("colonial_government") != nullptr);
   assert(gameplayDlg->getOptions()[3].isDropdown());
   assert(gameplayDlg->getOptions()[4].isDropdown());
   assert(gameplayDlg->getOptions()[5].isDropdown());

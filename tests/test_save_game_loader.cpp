@@ -650,6 +650,47 @@ TEST(test_departure_film_captions) {
   assert(Viceroy::DepartureFilmScreen::getFrameFilename(9) == "LEVN0010.PIK");
 }
 
+TEST(test_colonial_government_buildings) {
+  Colonize::GameData gameData;
+  assert(gameData.load(ViceroyTest::getAssetsDirString() + "/NAMES.TXT"));
+  auto state = Viceroy::GameState::createNewGame(static_cast<Colonize::Difficulty>(0), Colonize::Nation::English, "Test");
+  Colonize::ColonyData colony{};
+  colony.nation = 0;
+  colony.population = 16;
+  colony.occupation[0] = 17;
+  colony.profession[0] = 17;
+  Viceroy::Colony::applyBuildingUpgrade(colony.buildings, 9);
+  const auto offered = [&](int building) {
+    const auto projects = Viceroy::Colony::getAvailableConstructionProjects(colony, *state, &gameData);
+    return std::find(projects.begin(), projects.end(), building) != projects.end();
+  };
+  const auto bells = [&] { return Viceroy::Colony::calculateBellProduction(colony, *state, &gameData); };
+
+  // Every step needs the one before it, and gives more bells
+  int before = bells();
+  assert(before > 0);
+  const int classicBells = before;
+  const std::array<int, 4> steps{10, 11, 30, 31};
+  for (size_t i = 0; i < steps.size(); ++i) {
+    for (size_t j = i; j < steps.size(); ++j) assert(offered(steps[j]) == (j == i));
+    Viceroy::Colony::applyBuildingUpgrade(colony.buildings, steps[i]);
+    assert(Viceroy::Colony::getGovernmentBuilding(colony, *state) == steps[i]);
+    assert(bells() > before);
+    before = bells();
+  }
+  assert(before == 2 * classicBells);
+
+  // Switched off, everything is as in 1994, and the choice is kept in the saved game
+  state->setColonialGovernmentEnabled(false);
+  assert(bells() == classicBells);
+  assert(Viceroy::Colony::getGovernmentBuilding(colony, *state) == 9);
+  Viceroy::Colony::applyBuildingUpgrade(colony.buildings, 9);
+  assert(!offered(10));
+  assert(!Viceroy::GameState::loadFromSaveGame(state->toSaveGame())->isColonialGovernmentEnabled());
+  state->setColonialGovernmentEnabled(true);
+  assert(state->isColonialGovernmentEnabled() && !state->hasNonDefaultExtensions());
+}
+
 TEST(test_fireworks_and_sky_cutout) {
   Viceroy::Fireworks fireworks(7);
   int bursts = 0;
@@ -6514,6 +6555,7 @@ void run_save_game_loader_tests() {
   test_departure_film_captions_runner r13film;
   test_throne_room_texts_and_pictures_runner r13throne;
   test_fireworks_and_sky_cutout_runner r13fireworks;
+  test_colonial_government_buildings_runner r13government;
   test_game_screen_side_panel_season_year_gold_tax_runner r14;
   test_unit_sprite_index_mapping_runner r15;
   test_artillery_damaged_flag_and_display_name_runner r15b;

@@ -104,6 +104,10 @@ public:
     static void applyBuildingUpgrade(Colonize::BuildingFlags& b, int buildingIndex);
     static int getSonsOfLibertyPercent(const Colonize::ColonyData& colony, const GameState& gameState);
     static int getBuildingTier(uint8_t bitmask);
+    /** Building index of the seat of government: 9 to 11 for the town halls, 30 and 31 for the Capitol, -1 without any. */
+    static int getGovernmentBuilding(const Colonize::ColonyData& colony, const GameState& gameState);
+    /** Additional Liberty Bells of the larger town halls and the Capitol, in percent. */
+    static int getGovernmentBellBonus(const Colonize::ColonyData& colony, const GameState& gameState);
     static uint8_t downgradeBuildingMask(uint8_t bitmask);
     static int downgradeBuilding(Colonize::ColonyData& colony, int family = -1);
 

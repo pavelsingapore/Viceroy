@@ -690,6 +690,21 @@ void OptionRegistry::registerBuiltinViceroyOptions() {
         {}
     });
 
+    registerBoolOption(BooleanOptionBinding{
+        "colonial_government",
+        OptionScope::CampaignSave,
+        [](const OptionContext& ctx) {
+            return ctx.gameState ? ctx.gameState->isColonialGovernmentEnabled() : true;
+        },
+        [](OptionContext& ctx, bool val) {
+            if (ctx.gameState) {
+                ctx.gameState->setColonialGovernmentEnabled(val);
+            }
+        },
+        {},
+        {}
+    });
+
     registerChoiceOption(ChoiceOptionBinding{
         "foreign_move_sight_radius",
         OptionScope::CampaignSave,

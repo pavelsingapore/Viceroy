@@ -623,6 +623,15 @@ public:
             _customBoolOptions.erase("allow_abandon_fortified_colony");
         }
     }
+    /** The larger town halls and the Capitol that the 1994 data describe, but that nobody could use. */
+    bool isColonialGovernmentEnabled() const { return getCustomBoolOption("colonial_government", true); }
+    void setColonialGovernmentEnabled(bool enabled) {
+        if (enabled) {
+            _customBoolOptions.erase("colonial_government");
+        } else {
+            setCustomBoolOption("colonial_government", false);
+        }
+    }
     int getForeignMoveSightRadius() const {
         const int val = static_cast<int>(getCustomIntOption("foreign_move_sight_radius", 1));
         return (val < 1) ? 1 : val;

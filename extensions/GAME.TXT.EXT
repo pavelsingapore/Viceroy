@@ -99,6 +99,7 @@ Allow ~Abandoning Fortified Colonies @id=allow_abandon_fortified_colony
 @choices=1 tile|2 tiles|3 tiles|4 tiles|5 tiles|8 tiles|12 tiles
 Foreign Move ~Sight Radius @id=foreign_move_sight_radius @type=dropdown
 ~Turn Report instead of single messages @id=turn_report
+Town Hall Upgrades & ~Capitol @id=colonial_government
 
 @VICEROY_PATHS
 @width=280

@@ -2,6 +2,7 @@
 #include "rendering/HdArt.h"
 #include "rendering/SmoothText.h"
 #include "managers/AssetManager.h"
+#include "models/Colony.h"
 #include "rendering/EntityRenderer.h"
 #include "colonize/PhysSprites.h"
 #include "colonize/SpriteSheet.h"
@@ -354,15 +355,15 @@ void ColonizopediaScreen::appendTopicsForCategory(ColonizopediaCategory cat) {
         case ColonizopediaCategory::Buildings: {
             const auto& buildings = _gameData->getBuildings();
             for (int i = 0; i < static_cast<int>(buildings.size()); ++i) {
-                // Skip unused Town Hall L2/L3 (10, 11) and Capitol/Expansion (30, 31)
-                if (i == 10 || i == 11 || i == 30 || i == 31) continue;
                 PediaTopic t;
                 t.topicId = i;
                 t.sourceCategory = ColonizopediaCategory::Buildings;
-                t.title = buildings[i].name;
+                t.title = Colony::getProjectName(i, _gameData);
                 t.entryTag = "BUILDING" + std::to_string(i);
-                t.spriteSheet = "BUILDING.SS";
-                t.spriteIndex = (i == 17) ? 46 : static_cast<size_t>(i);
+                // Only the second set of buildings has the larger town halls and the Capitol
+                const bool isGovernment = i == 10 || i == 11 || i == 30 || i == 31;
+                t.spriteSheet = isGovernment ? "BDARK.SS" : "BUILDING.SS";
+                t.spriteIndex = (i == 17) ? 46 : (i == 31) ? 30 : static_cast<size_t>(i);
                 _topics.push_back(std::move(t));
             }
             break;
