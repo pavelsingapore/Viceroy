@@ -47,8 +47,7 @@ constexpr size_t kLabelDelete = 9;
 constexpr size_t kLabelColonies = 10;
 constexpr size_t kLabelPopulation = 11;
 constexpr size_t kLabelGold = 12;
-constexpr size_t kLabelSaved = 13;
-constexpr size_t kLabelUnreadable = 14;
+constexpr size_t kLabelUnreadable = 13;
 
 bool pointInRect(int x, int y, const SDL_Rect& rect) {
     return x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h;
@@ -587,10 +586,6 @@ void SaveBrowserScreen::renderDetails(SDL_Renderer* renderer) {
         writeFigure(kLabelPopulation, _preview.population);
         if (human >= 0) {
             writeFigure(kLabelGold, static_cast<int>(game.getGold(game.getHumanNation())));
-        }
-        if (const std::string saved = formatFileTime(slot->modified); !saved.empty()) {
-            drawTextVirtual(saved, kDetailsRight, y, white, FontType::Tiny, TextAlign::Right);
-            writeLine(getLabel(kLabelSaved), white);
         }
     } else {
         drawTextVirtual(getLabel(slot->occupied ? kLabelUnreadable : kLabelEmpty), kMapBox.x + kMapBox.w / 2,

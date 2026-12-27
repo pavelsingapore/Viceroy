@@ -420,8 +420,7 @@ void ColonyMiddleSectionWidget::renderHarborPier(
       // 2. Draw unit order badge behind sprite
       EntityRenderer::drawBadge(
           renderer, _screen.scaleRect(badgeRect), std::max(1, static_cast<int>(std::lround(scaleX))),
-          std::max(1, static_cast<int>(std::lround(scaleY))), nationColor,
-          EntityRenderer::getUnitOrderTextColor(u, pal, _screen._gameData.get(), humanNation));
+          std::max(1, static_cast<int>(std::lround(scaleY))), nationColor);
 
       const bool isForeignPrivateer =
           (uType == Colonize::UnitType::Privateer &&
@@ -955,8 +954,7 @@ void ColonyMiddleSectionWidget::renderUnitsPresentTab(
 
     EntityRenderer::drawBadge(
         renderer, _screen.scaleRect(badgeRect), std::max(1, static_cast<int>(std::lround(scaleX))),
-        std::max(1, static_cast<int>(std::lround(scaleY))), nationColor,
-        EntityRenderer::getUnitOrderTextColor(u, pal, _screen._gameData.get(), humanNation));
+        std::max(1, static_cast<int>(std::lround(scaleY))), nationColor);
 
     const bool isForeignPrivateer =
         (static_cast<Colonize::UnitType>(u.type) ==

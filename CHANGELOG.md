@@ -38,6 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Added the **save browser** (`SaveBrowserScreen`) for loading and saving, from the main menu and in the game: all games in one list, newest first, with a small map and the main figures of the selected game, and buttons to load, save and delete. Saving over an existing game asks first, for the 1994 `.SAV` files too, which it never deletes.
 
 ### Changed
+- The letters on the map have the meaning of the 1994 manual again: `A` activates the unit at the cursor, `C` centers on the active unit, `H` shows the hidden terrain, `V` and `M` switch between view and move mode, `P` also pillages, `R` also sends a ship home, and only `Shift`+`D` disbands. Letters no longer scroll the map.
 - Buttons on windows and reports (**Load**, **Save**, **Delete**, **Continue**, **More**, **Back**) have the orange of the window frame for their frame and text, with a dark brown line inside the frame and behind the letters.
 - With Modern Map Controls the turn no longer ends by itself after the last unit, and a click on the text of the side panel no longer ends it; the turn button, `Space` and `Enter` do. The classic controls keep the behaviour of the **End of Turn** option.
 - Of several equally fast routes, units on a **Go To** order take the one with the fewest diagonal steps.

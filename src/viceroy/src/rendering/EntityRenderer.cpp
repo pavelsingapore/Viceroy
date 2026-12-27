@@ -229,22 +229,15 @@ SDL_Color EntityRenderer::getUnitOrderTextColor(const Colonize::UnitData& unit,
                                                int humanNation) {
     if (unit.order == 1 /* UnitActionSystem::kOrderSentry */ ||
         unit.order == 6 /* UnitActionSystem::kOrderFortified */) {
-        const bool isForeignPrivateer =
-            unit.type == static_cast<uint8_t>(Colonize::UnitType::Privateer) &&
-            (humanNation < 0 || unit.owner != static_cast<uint8_t>(humanNation));
-        if (SmoothText::isActive() && !isForeignPrivateer) {
-            return SDL_Color{84, 84, 84, 255}; // Grey for units at rest
-        }
         return getUnitNationDarkColor(unit, palette, gameData, humanNation);
     }
     return getPaletteColor(palette, PaletteIndex::Black, SDL_Color{0, 0, 0, 255});
 }
 
 void EntityRenderer::drawBadge(SDL_Renderer* renderer, const SDL_Rect& rect, int borderW, int borderH,
-                               SDL_Color fill, SDL_Color letter) {
+                               SDL_Color fill) {
     const bool smooth = SmoothText::isActive();
-    const SDL_Color frame = smooth ? letter : SDL_Color{0, 0, 0, 255};
-    SDL_SetRenderDrawColor(renderer, frame.r, frame.g, frame.b, 255);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderFillRect(renderer, &rect);
 
     const SDL_Rect inner{rect.x + borderW, rect.y + borderH, rect.w - 2 * borderW, rect.h - 2 * borderH};
@@ -429,8 +422,7 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
         const int stackX = (badgeNativeX >= 10) ? (badgeScreenX - stackOffX) : (badgeScreenX + stackOffX);
         const int stackY = (badgeNativeY >= 8) ? (badgeScreenY - stackOffY) : (badgeScreenY + stackOffY);
 
-        const SDL_Color stackCol = SmoothText::isActive() ? getUnitOrderTextColor(unit, palette, gameData, humanNation) : blackCol;
-        SDL_SetRenderDrawColor(renderer, stackCol.r, stackCol.g, stackCol.b, 255);
+        SDL_SetRenderDrawColor(renderer, blackCol.r, blackCol.g, blackCol.b, 255);
         SDL_Rect stackTop{stackX, stackY, badgeScreenW, borderH};
         SDL_Rect stackBottom{stackX, stackY + badgeScreenH - borderH, badgeScreenW, borderH};
         SDL_Rect stackLeft{stackX, stackY + borderH, borderW, std::max(0, badgeScreenH - 2 * borderH)};
@@ -447,7 +439,7 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
     const int innerW = badgeScreenW - 2 * borderW;
     const int innerH = badgeScreenH - 2 * borderH;
     drawBadge(renderer, SDL_Rect{badgeScreenX, badgeScreenY, badgeScreenW, badgeScreenH}, borderW, borderH,
-              nationColor, orderTextColor);
+              nationColor);
 
     // 3. Render order letter inside badge ('X' for foreign privateers; loaded cargo holds 0-6 for foreign ships; nation dark tone for fortified units)
     const bool isForeignPrivateer =

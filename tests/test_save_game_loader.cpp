@@ -547,7 +547,7 @@ TEST(test_game_screen_escape_does_not_nudge_viewport) {
   assert(gameScreen->getViewportScrollX() == initialScrollX);
   assert(gameScreen->getViewportScrollY() == initialScrollY);
 
-  // 3. Pressing LEFT or 'A' should scroll left
+  // 3. Pressing LEFT should scroll left; 'A' activates a unit, as in 1994, and leaves the map alone
   SDL_Event leftEvent{};
   leftEvent.type = SDL_KEYDOWN;
   leftEvent.key.keysym.sym = SDLK_LEFT;
@@ -561,7 +561,7 @@ TEST(test_game_screen_escape_does_not_nudge_viewport) {
   aEvent.key.keysym.sym = SDLK_a;
   gameScreen->handleEvent(aEvent);
 
-  assert(gameScreen->getViewportScrollX() < afterLeftScrollX);
+  assert(gameScreen->getViewportScrollX() == afterLeftScrollX);
 }
 
 TEST(test_new_game_screen_subscreens_receive_renderer) {
