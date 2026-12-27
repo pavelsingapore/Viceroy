@@ -190,6 +190,10 @@ void AnimationCompositor::render(SDL_Renderer* renderer, AssetManager& assetMana
         }
     }
     
+    if (onBackgroundDrawn) {
+        onBackgroundDrawn(renderer, viewportRect);
+    }
+
     // 3. Render all active sprite tracks
     for (const auto& track : _tracks) {
         if (!track.visible || track.assetPath.empty()) {

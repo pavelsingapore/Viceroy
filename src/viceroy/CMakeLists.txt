@@ -103,6 +103,7 @@ add_library(viceroy_lib STATIC
     src/screens/RankScreen.cpp
     src/screens/ColonizopediaScreen.cpp
     src/rendering/AnimationCompositor.cpp
+    src/rendering/Fireworks.cpp
     src/screens/WoodcutScreen.cpp
     src/screens/OpeningCinematicScreen.cpp
     src/screens/DepartureFilmScreen.cpp

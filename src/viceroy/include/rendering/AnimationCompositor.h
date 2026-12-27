@@ -81,6 +81,9 @@ public:
     
     bool areAllTracksFinished() const;
 
+    /** Called with the picture area after the background and before the sprites are drawn. */
+    std::function<void(SDL_Renderer*, const SDL_Rect&)> onBackgroundDrawn;
+
 private:
     std::string _backgroundPikPath;
     std::vector<SpriteTrack> _tracks;

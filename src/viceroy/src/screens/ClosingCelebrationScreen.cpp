@@ -1,10 +1,44 @@
 #include "screens/ClosingCelebrationScreen.h"
 #include "AssetManager.h"
+#include "rendering/HdArt.h"
 
 namespace Viceroy {
 
 ClosingCelebrationScreen::ClosingCelebrationScreen(std::function<void()> onFinished)
     : _onFinished(std::move(onFinished)) {
+}
+
+ClosingCelebrationScreen::~ClosingCelebrationScreen() {
+    releaseForeground();
+}
+
+void ClosingCelebrationScreen::releaseForeground() {
+    if (_foreground) {
+        SDL_DestroyTexture(_foreground);
+        _foreground = nullptr;
+    }
+}
+
+void ClosingCelebrationScreen::initFireworks() {
+    _compositor.onBackgroundDrawn = nullptr;
+    _fireworks.reset();
+    releaseForeground();
+    if (!_assetManager || _assetManager->getHdArtPath().empty()) return; // the original look has its drawn bursts only
+    const auto picture = HdArt::loadPicture(_assetManager->getHdArtPath(), "CLOS-BKG.PIK");
+    if (!picture) return;
+    _foregroundImage = Fireworks::cutOutSky(*picture);
+    _fireworks = std::make_unique<Fireworks>();
+    _compositor.onBackgroundDrawn = [this](SDL_Renderer* renderer, const SDL_Rect& view) { renderFireworks(renderer, view); };
+}
+
+void ClosingCelebrationScreen::renderFireworks(SDL_Renderer* renderer, const SDL_Rect& view) {
+    if (!_foreground && !_foregroundImage.empty()) {
+        _foreground = HdArt::createTexture(renderer, SDLUtil::resizeImage(_foregroundImage, view.w, view.h));
+        _foregroundImage = {};
+    }
+    if (!_foreground) return;
+    _fireworks->render(renderer, view);
+    SDL_RenderCopy(renderer, _foreground, nullptr, &view);
 }
 
 void ClosingCelebrationScreen::initConcurrentLayers() {
@@ -56,12 +90,16 @@ void ClosingCelebrationScreen::initConcurrentLayers() {
 void ClosingCelebrationScreen::onEnter() {
     _isFinished = false;
     initConcurrentLayers();
+    initFireworks();
     
     playEventMusic(MusicTrack::VictoryCelebration);
 }
 
 void ClosingCelebrationScreen::onExit() {
     stopMusic();
+    _compositor.onBackgroundDrawn = nullptr;
+    _fireworks.reset();
+    releaseForeground();
 }
 
 ScreenResult ClosingCelebrationScreen::handleEvent(const SDL_Event& event) {
@@ -102,6 +140,9 @@ ScreenResult ClosingCelebrationScreen::update(float deltaTime) {
     }
     
     _compositor.update(deltaTime);
+    if (_fireworks && _fireworks->update(deltaTime) > 0) {
+        playSound(Colonize::SoundId::HeavyCannonDistant, 0.35f);
+    }
     return ScreenResult::Continue;
 }
 

@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Dialogs, menus, bars and panels can share one large wood texture (`hd/pictures/WOOD.png`) instead of the repeated 32x24 tile.
 - The main menu can show its title as a separate transparent picture (`hd/pictures/OPENMENU_TITLE.png`).
 - Added the departure film of the original game: a new game opens with the ten pictures of the ship leaving the home port and their captions (`LEVN0001.PIK` to `LEVN0010.PIK`, `GAME.TXT` `@BUILD1` to `@BUILD10`), with cross-fades. Any key or click skips it.
+- With replacement art, the victory celebration has more fireworks, made by code: rockets that burst into balls, rings, willows and crackling stars behind the tower and the roofs (`Fireworks`).
 - Added the throne room of the original game (`ThroneRoomScreen`): the king makes the player Viceroy at the start of a new game, lets the colonies go after a won war of independence, and mocks the player after a lost one, each before the banners of the nation (`KINGLSS1/2.PIK`, `KING1`, `KINGLOSE`, `KINGWIN`, `GAME.TXT` `@VICEROY`, `@VICEROY2`, `@KINGLOSE`, `@KINGWIN`). Any key or click goes on; **Cheat -> Play Animated Sequence** shows the scenes too.
 - The opening starts with the turning company logo and its name (`MPSLOGO.SS`, `MPSNAME.SS`), as in the original game. Any key or click skips it together with the opening.
 - Replacement frames of the films and of the handwriting may be larger than the original frame (see `docs/hd-art.md`), so that nothing is cut off at its edges.

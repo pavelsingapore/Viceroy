@@ -39,6 +39,7 @@
 #include "screens/SaveBrowserScreen.h"
 #include "screens/DepartureFilmScreen.h"
 #include "screens/ThroneRoomScreen.h"
+#include "rendering/Fireworks.h"
 #include "screens/NewGameScreen.h"
 #include "screens/WoodcutScreen.h"
 
@@ -647,6 +648,34 @@ TEST(test_departure_film_captions) {
   assert(captions[6].find("Netherlands") != std::string::npos);
   assert(Viceroy::DepartureFilmScreen::getFrameFilename(0) == "LEVN0001.PIK");
   assert(Viceroy::DepartureFilmScreen::getFrameFilename(9) == "LEVN0010.PIK");
+}
+
+TEST(test_fireworks_and_sky_cutout) {
+  Viceroy::Fireworks fireworks(7);
+  int bursts = 0;
+  for (int i = 0; i < 600; ++i) {
+    bursts += fireworks.update(0.05f);
+    assert(fireworks.getShellCount() <= 7);
+  }
+  assert(bursts > 10);
+
+  // A roof across the picture: only the blue above it is sky, not the blue window below
+  SDLUtil::RgbaImage picture;
+  picture.width = 8;
+  picture.height = 12;
+  picture.pixels.assign(8 * 12 * 4, 255);
+  for (int y = 0; y < 12; ++y) {
+    for (int x = 0; x < 8; ++x) {
+      const bool blue = y < 4 || y > 8;
+      picture.at(x, y)[0] = blue ? 20 : 120;
+      picture.at(x, y)[1] = blue ? 30 : 60;
+      picture.at(x, y)[2] = blue ? 110 : 40;
+    }
+  }
+  const auto front = Viceroy::Fireworks::cutOutSky(picture);
+  assert(front.at(4, 1)[3] == 0);
+  assert(front.at(4, 6)[3] == 255);
+  assert(front.at(4, 10)[3] == 255);
 }
 
 TEST(test_throne_room_texts_and_pictures) {
@@ -6484,6 +6513,7 @@ void run_save_game_loader_tests() {
   test_new_game_screen_subscreens_receive_renderer_runner r13;
   test_departure_film_captions_runner r13film;
   test_throne_room_texts_and_pictures_runner r13throne;
+  test_fireworks_and_sky_cutout_runner r13fireworks;
   test_game_screen_side_panel_season_year_gold_tax_runner r14;
   test_unit_sprite_index_mapping_runner r15;
   test_artillery_damaged_flag_and_display_name_runner r15b;

@@ -19,6 +19,7 @@
 #include "screens/MainMenuScreen.h"
 #include "screens/OpeningCinematicScreen.h"
 #include "screens/ClosingCelebrationScreen.h"
+#include "screens/ThroneRoomScreen.h"
 #include "screens/ScoreScreen.h"
 #include "screens/WoodcutScreen.h"
 #include "game/CongressSystem.h"
@@ -4905,6 +4906,11 @@ void test_code_review_regressions() {
       sm.handleEvent(enterEv);
       sm.applyPendingTransitions();
       assert(rawGsWin->getActiveDialog() == nullptr);
+      // The king lets the colonies go, then they celebrate
+      assert(dynamic_cast<ThroneRoomScreen *>(sm.getCurrentScreen()) != nullptr);
+      sm.update(0.6f);
+      sm.handleEvent(enterEv);
+      sm.applyPendingTransitions();
       assert(dynamic_cast<ClosingCelebrationScreen *>(sm.getCurrentScreen()) != nullptr);
     }
     {
