@@ -1,6 +1,7 @@
 #include "GameState.h"
 #include "models/Colony.h"
 #include "UnitActionSystem.h"
+#include "game/NativeSystem.h"
 #include "game/TurnSystem.h"
 #include "game/TradeRouteSystem.h"
 #include "colonize/GameData.h"
@@ -329,7 +330,46 @@ std::unique_ptr<GameState> GameState::loadFromSaveGame(const Colonize::SaveGame&
         state->_map.width > Colonize::MAX_MAP_WIDTH ||
         state->_map.height > Colonize::MAX_MAP_HEIGHT;
 
+    retireLargeTownHall(*state);
     return state;
+}
+
+// For a short time the second town hall (building 10) opened four more work squares. Saves from
+// then name the colonists on those squares in options ("outer_workers_<colony>", one byte per
+// square: citizen + 1), and may have the building in production.
+void GameState::retireLargeTownHall(GameState& state) {
+    for (size_t i = 0; i < state._colonies.size(); ++i) {
+        auto& colony = state._colonies[i];
+        if (colony.buildingInProduction == 10 && !state.isColonialGovernmentEnabled()) {
+            colony.buildingInProduction = 255; // the hammers stay for the next project
+        }
+        const auto option = state._customIntOptions.find("outer_workers_" + std::to_string(i));
+        if (option == state._customIntOptions.end()) {
+            continue;
+        }
+        for (int square = 0; square < 4; ++square) {
+            const int citizen = static_cast<int>((static_cast<uint32_t>(option->second) >> (8 * square)) & 0xFFu) - 1;
+            if (citizen < 0 || citizen >= std::min<int>(colony.population, 32) ||
+                std::find(std::begin(colony.tiles), std::end(colony.tiles), citizen) != std::end(colony.tiles)) {
+                continue;
+            }
+            int tile = 0;
+            for (; tile < 8; ++tile) {
+                int dx = 0, dy = 0;
+                Colony::getOffsetFromTileIndex(tile, dx, dy);
+                if (colony.tiles[tile] < 0 && Colony::canAssignToTile(colony, tile, citizen, state, nullptr) &&
+                    NativeSystem::getIndianLandClaimTribe(state, colony, colony.x + dx, colony.y + dy) < 0) {
+                    break;
+                }
+            }
+            if (tile < 8) {
+                Colony::assignToTile(colony, tile, citizen, state, nullptr);
+            } else {
+                Colony::assignToGrass(colony, citizen);
+            }
+        }
+    }
+    std::erase_if(state._customIntOptions, [](const auto& entry) { return entry.first.starts_with("outer_workers_"); });
 }
 
 Colonize::SaveGame GameState::toSaveGame() const {

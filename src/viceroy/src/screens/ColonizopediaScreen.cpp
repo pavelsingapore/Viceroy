@@ -362,10 +362,10 @@ void ColonizopediaScreen::appendTopicsForCategory(ColonizopediaCategory cat) {
                 t.sourceCategory = ColonizopediaCategory::Buildings;
                 t.title = Colony::getProjectName(i, _gameData);
                 t.entryTag = "BUILDING" + std::to_string(i);
-                const bool isTrial = i == 11 || i == 30 || i == 31;
-                if (isTrial && !_showColonialGovernment) continue; // as in the original program
-                // Only the second set of buildings has all steps of the town hall and the Capitol
-                t.spriteSheet = (isTrial || i == 9 || i == 10) ? "BDARK.SS" : "BUILDING.SS";
+                // Only the second set of buildings has the larger town halls and the Capitol
+                const bool isGovernment = i == 10 || i == 11 || i == 30 || i == 31;
+                if (isGovernment && !_showColonialGovernment) continue; // as in the original program
+                t.spriteSheet = isGovernment ? "BDARK.SS" : "BUILDING.SS";
                 t.spriteIndex = (i == 17) ? 46 : (i == 31) ? 30 : static_cast<size_t>(i);
                 _topics.push_back(std::move(t));
             }

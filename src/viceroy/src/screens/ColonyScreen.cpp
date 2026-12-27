@@ -26,13 +26,9 @@ namespace Viceroy {
 
 namespace {
 
-// The work square (0..11) under a point of the 5x5 grid of 24x24 cells around
-// the colony, -1 on the colony itself and beyond the reach of the colony
-static int getWorkTileAt(int vx, int vy, const Colonize::ColonyData &colony) {
-  if (vx < 200 || vx >= 320 || vy < 8 || vy >= 128)
-    return -1;
-  const int tile = Colony::getTileIndexFromOffset((vx - 200) / 24 - 2, (vy - 8) / 24 - 2);
-  return tile < Colony::getWorkTileCount(colony) ? tile : -1;
+// Map (dx, dy) in -1..1 to 8-tile index, -1 if center (0, 0)
+static int getTileIndexFromOffset(int dx, int dy) {
+  return Colony::getTileIndexFromOffset(dx, dy);
 }
 
 // Layout constants for harbor dock units, overflow mini-boats, and cargo bay
@@ -1662,8 +1658,8 @@ ColonyScreen::getIndoorWorkerSpots(const Colonize::ColonyData &colony) const {
   std::unordered_map<uint8_t, std::vector<int>> workersByOccupation;
   for (int i = 0; i < static_cast<int>(colony.population) && i < 32; ++i) {
     bool workingOutside = false;
-    for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
-      if (colony.getTileWorker(t) == i) {
+    for (int t = 0; t < 8; ++t) {
+      if (colony.tiles[t] == i) {
         workingOutside = true;
         break;
       }
@@ -2185,19 +2181,32 @@ ScreenResult ColonyScreen::handleMouseDown(int vx, int vy, uint8_t button) {
         }
       }
 
-      // 8. Click on worked mini-map tiles
-      if (const int cIdx = col.getTileWorker(getWorkTileAt(vx, vy, col));
-          cIdx >= 0 && cIdx < static_cast<int>(col.population)) {
-        _activeUnitType = ActiveUnitType::Citizen;
-        _selectedCitizenIndex = cIdx;
-        _focusTarget = FocusTarget::MiniMapTile;
-        _isDragging = true;
-        _draggedCitizenIndex = cIdx;
-        _dragStartX = vx;
-        _dragStartY = vy;
-        _dragCurrentX = vx;
-        _dragCurrentY = vy;
-        return ScreenResult::Continue;
+      // 8. Click on 3x3 mini-map worked tiles (vx in 224..295, vy in 32..103)
+      if (vx >= 224 && vx < 296 && vy >= 32 && vy < 104) {
+        int dx = (vx - 224) / 24 - 1;
+        int dy = (vy - 32) / 24 - 1;
+        if (dx != 0 || dy != 0) {
+          int offsetIdx = getTileIndexFromOffset(dx, dy);
+          Colony colonyModel(const_cast<Colonize::ColonyData &>(col),
+                             *_gameState, _gameData.get());
+          if (offsetIdx >= 0 && offsetIdx < 8) {
+            if (colonyModel.isTileWorked(offsetIdx)) {
+              int cIdx = colonyModel.getWorkerCitizenIndex(offsetIdx);
+              if (cIdx >= 0 && cIdx < static_cast<int>(col.population)) {
+                _activeUnitType = ActiveUnitType::Citizen;
+                _selectedCitizenIndex = cIdx;
+                _focusTarget = FocusTarget::MiniMapTile;
+                _isDragging = true;
+                _draggedCitizenIndex = cIdx;
+                _dragStartX = vx;
+                _dragStartY = vy;
+                _dragCurrentX = vx;
+                _dragCurrentY = vy;
+                return ScreenResult::Continue;
+              }
+            }
+          }
+        }
       }
 
       // 9. Click on Settlement Lot (vx in 0..199, vy in 7..127)
@@ -2311,8 +2320,8 @@ ScreenResult ColonyScreen::handleMouseDown(int vx, int vy, uint8_t button) {
             for (int i = 0; i < static_cast<int>(col.population) && i < 32; ++i) {
               if (col.occupation[i] == b.occupation) {
                 bool workingOutside = false;
-                for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
-                  if (col.getTileWorker(t) == i) {
+                for (int t = 0; t < 8; ++t) {
+                  if (col.tiles[t] == i) {
                     workingOutside = true;
                     break;
                   }
@@ -2666,19 +2675,25 @@ ScreenResult ColonyScreen::handleCitizenDrop(int vx, int vy, int draggedCitizen,
   }
 
   // Check mini-map worked tile drop:
-  const int offsetIdx = getWorkTileAt(vx, vy, col);
-  if (offsetIdx >= 0 && !Colony::isWorkTileTaken(col, offsetIdx, *_gameState)) {
-    Colony colonyModel(col, *_gameState, _gameData.get());
-    if (!colonyModel.isTileWorked(offsetIdx) ||
-        colonyModel.getWorkerCitizenIndex(offsetIdx) != draggedCitizen) {
-      if (checkAndPromptIndianLandDialog(offsetIdx, draggedCitizen, -1)) {
-        return ScreenResult::Continue;
+  if (vx >= 224 && vx < 296 && vy >= 32 && vy < 104) {
+    int dx = (vx - 224) / 24 - 1;
+    int dy = (vy - 32) / 24 - 1;
+    if (dx != 0 || dy != 0) {
+      int offsetIdx = getTileIndexFromOffset(dx, dy);
+      if (offsetIdx >= 0 && offsetIdx < 8) {
+        Colony colonyModel(col, *_gameState, _gameData.get());
+        if (!colonyModel.isTileWorked(offsetIdx) ||
+            colonyModel.getWorkerCitizenIndex(offsetIdx) != draggedCitizen) {
+          if (checkAndPromptIndianLandDialog(offsetIdx, draggedCitizen, -1)) {
+            return ScreenResult::Continue;
+          }
+          Colony::assignToTile(col, offsetIdx, draggedCitizen, *_gameState,
+                               _gameData.get());
+          _focusTarget = FocusTarget::MiniMapTile;
+          _selectedCitizenIndex = draggedCitizen;
+          return ScreenResult::Continue;
+        }
       }
-      Colony::assignToTile(col, offsetIdx, draggedCitizen, *_gameState,
-                           _gameData.get());
-      _focusTarget = FocusTarget::MiniMapTile;
-      _selectedCitizenIndex = draggedCitizen;
-      return ScreenResult::Continue;
     }
   }
 
@@ -2743,23 +2758,29 @@ ScreenResult ColonyScreen::handleOutsideUnitDrop(int vx, int vy,
   }
 
   // Check mini-map worked tile drop (joining colony as outdoor worker)
-  const int offsetIdx = getWorkTileAt(vx, vy, col);
-  if (offsetIdx >= 0 && !Colony::isWorkTileTaken(col, offsetIdx, *_gameState)) {
-    if (Colony::canAddUnitToColony(col, draggedOutsideUnit, *_gameState)) {
-      if (checkAndPromptIndianLandDialog(offsetIdx, -1,
-                                         draggedOutsideUnit)) {
-        return ScreenResult::Continue;
-      }
-      int newIdx =
-          Colony::addUnitToColony(col, *_gameState, draggedOutsideUnit);
-      if (newIdx >= 0) {
-        onGlobalUnitRemoved(draggedOutsideUnit);
-        Colony::assignToTile(col, offsetIdx, newIdx, *_gameState,
-                             _gameData.get());
-        _activeUnitType = ActiveUnitType::Citizen;
-        _selectedCitizenIndex = newIdx;
-        _focusTarget = FocusTarget::MiniMapTile;
-        return ScreenResult::Continue;
+  if (vx >= 224 && vx < 296 && vy >= 32 && vy < 104) {
+    int dx = (vx - 224) / 24 - 1;
+    int dy = (vy - 32) / 24 - 1;
+    if (dx != 0 || dy != 0) {
+      int offsetIdx = getTileIndexFromOffset(dx, dy);
+      if (offsetIdx >= 0 && offsetIdx < 8) {
+        if (Colony::canAddUnitToColony(col, draggedOutsideUnit, *_gameState)) {
+          if (checkAndPromptIndianLandDialog(offsetIdx, -1,
+                                             draggedOutsideUnit)) {
+            return ScreenResult::Continue;
+          }
+          int newIdx =
+              Colony::addUnitToColony(col, *_gameState, draggedOutsideUnit);
+          if (newIdx >= 0) {
+            onGlobalUnitRemoved(draggedOutsideUnit);
+            Colony::assignToTile(col, offsetIdx, newIdx, *_gameState,
+                                 _gameData.get());
+            _activeUnitType = ActiveUnitType::Citizen;
+            _selectedCitizenIndex = newIdx;
+            _focusTarget = FocusTarget::MiniMapTile;
+            return ScreenResult::Continue;
+          }
+        }
       }
     }
   }
@@ -3267,21 +3288,20 @@ ColonyScreen::getHoverHintAt(int vx, int vy,
     }
   }
 
-  // 2. Surroundings mini-map: the colony and the squares it can work
-  if (vx >= 200 && vx < 320 && vy >= 8 && vy < 128) {
-    const int colCell = (vx - 200) / 24;
-    const int rowCell = (vy - 8) / 24;
-    const int tx = static_cast<int>(colony.x) + colCell - 2;
-    const int ty = static_cast<int>(colony.y) + rowCell - 2;
-    const bool shown = (colCell == 2 && rowCell == 2) || getWorkTileAt(vx, vy, colony) >= 0;
-    if (shown && tx >= 0 && tx < _gameState->getMapWidth() && ty >= 0 &&
+  // 2. 3x3 Surroundings mini-map tiles (vx in 224..295, vy in 32..103)
+  if (vx >= 224 && vx < 296 && vy >= 32 && vy < 104) {
+    const int colCell = (vx - 224) / 24;
+    const int rowCell = (vy - 32) / 24;
+    const int tx = static_cast<int>(colony.x) + colCell - 1;
+    const int ty = static_cast<int>(colony.y) + rowCell - 1;
+    if (tx >= 0 && tx < _gameState->getMapWidth() && ty >= 0 &&
         ty < _gameState->getMapHeight()) {
       std::string terrainName =
           SidePanelWidget::getTerrainTypeName(tx, ty, *_gameState, gd);
       if (!terrainName.empty()) {
         return HoverHint{
             std::move(terrainName),
-            SDL_Rect{200 + colCell * 24, 8 + rowCell * 24, 24, 24}};
+            SDL_Rect{224 + colCell * 24, 32 + rowCell * 24, 24, 24}};
       }
     }
   }
@@ -4559,8 +4579,8 @@ void ColonyScreen::openInColonyProfessionDialog(int citizenIndex,
   // Check if citizen is working an outdoor tile currently
   int currentWorkedTile = -1;
   if (!isOutsideUnit) {
-    for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
-      if (colony.getTileWorker(t) == citizenIndex) {
+    for (int t = 0; t < 8; ++t) {
+      if (colony.tiles[t] == citizenIndex) {
         currentWorkedTile = t;
         break;
       }
@@ -4602,9 +4622,7 @@ void ColonyScreen::openInColonyProfessionDialog(int citizenIndex,
                          .count;
     }
     int maxYield = 0;
-    for (int t = 0; t < Colony::getWorkTileCount(colony); ++t) {
-      if (Colony::isWorkTileTaken(colony, t, *_gameState))
-        continue;
+    for (int t = 0; t < 8; ++t) {
       int ty = Colony::calculatePotentialWorkedTileYield(
                    colony, t, job, currentProf, *_gameState, gd)
                    .count;
@@ -4740,9 +4758,8 @@ void ColonyScreen::openInColonyProfessionDialog(int citizenIndex,
                colony.nation, Colonize::FoundingFatherId::PeterMinuit) ||
            _gameState->hasFoundingFather(
                colony.nation, Colonize::FoundingFatherId::PaulRevere));
-      for (int t = 0; t < Colony::getWorkTileCount(colony); ++t) {
-        if (colony.getTileWorker(t) != -1 ||
-            Colony::isWorkTileTaken(colony, t, *_gameState)) {
+      for (int t = 0; t < 8; ++t) {
+        if (colony.tiles[t] != -1) {
           continue;
         }
         int tdx = 0, tdy = 0;
@@ -4851,8 +4868,8 @@ void ColonyScreen::openInColonyProfessionDialog(int citizenIndex,
     if (selectedJob <= 8) {
       // Raw resource producing job
       int currentTile = -1;
-      for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
-        if (colony.getTileWorker(t) == citizenIndex) {
+      for (int t = 0; t < 8; ++t) {
+        if (colony.tiles[t] == citizenIndex) {
           currentTile = t;
           break;
         }
@@ -4898,9 +4915,9 @@ void ColonyScreen::openInColonyProfessionDialog(int citizenIndex,
       }
     } else {
       // Indoor job in building
-      for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
-        if (colony.getTileWorker(t) == citizenIndex) {
-          colony.setTileWorker(t, -1);
+      for (int t = 0; t < 8; ++t) {
+        if (colony.tiles[t] == citizenIndex) {
+          colony.tiles[t] = -1;
         }
       }
       Colony::assignToBuilding(colony, citizenIndex, selectedJob);

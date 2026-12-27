@@ -607,10 +607,10 @@ void testColonizopediaScreen() {
   ColonizopediaScreen screen(state, &gameData);
   screen.onEnter();
 
-  // Initial default state: Complete index (16 + 23 + 21 + 27 + 39 + 25 + 12 = 163)
+  // Initial default state: Complete index (16 + 23 + 21 + 27 + 38 + 25 + 12 = 162)
   assert(screen.getCurrentCategory() == ColonizopediaCategory::Complete);
   assert(screen.getCurrentTopicIndex() == -1);
-  assert(screen.getTopics().size() == 163);
+  assert(screen.getTopics().size() == 162);
 
   // Verify LABELS.TXT @MISC indices (Veteran, and, title, (More), (Exit), Fish, With, Unit Stats)
   assert(screen.getResolvedLabel(65) == "Veteran");
@@ -757,12 +757,12 @@ void testColonizopediaScreen() {
   assert(screen.getTopics()[0].entryTag == "JOB0");
   assert(screen.getTopics()[18].entryTag == "JOB19");
 
-  // 5. Buildings Category (0..41 skipping 11, 30, 31 = 39 entries)
+  // 5. Buildings Category (0..41 skipping 10, 11, 30, 31 = 38 entries)
   screen.selectCategory(ColonizopediaCategory::Buildings);
   assert(screen.getCurrentCategory() == ColonizopediaCategory::Buildings);
-  assert(screen.getTopics().size() == 39);
+  assert(screen.getTopics().size() == 38);
   assert(screen.getTopics()[0].entryTag == "BUILDING0");
-  assert(screen.getTopics()[38].entryTag == "BUILDING41");
+  assert(screen.getTopics()[37].entryTag == "BUILDING41");
 
   // 6. Founding Fathers Category
   screen.selectCategory(ColonizopediaCategory::FoundingFathers);
