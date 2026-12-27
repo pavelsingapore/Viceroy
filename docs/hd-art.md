@@ -4,7 +4,7 @@ Viceroy can show high-resolution PNG art in place of the original 1994 images. E
 
 Never commit original game art, or art redrawn from it, to this repository.
 
-The folder `BDARK` holds the seats of government (`009` to `011`, `030`), which the city view takes from the second building set of 1994.
+The folder `BDARK` holds the seats of government (`009` to `011`, `030`), which the city view takes from the second building set of 1994 while the trial option `colonial_government` is on.
 
 ## Turning it on
 

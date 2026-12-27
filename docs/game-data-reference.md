@@ -364,7 +364,7 @@ Building data format: `Name, HammerCost, ToolsRequired×10, Size, MinPopulation,
 | 30 | Capitol | 400 | 100 | 16 | 20 | +75% |
 | 31 | Capitol Expansion | 400 | 100 | 16 | 10 | +100% |
 
-The original game never finished 10, 11, 30 and 31. The bonuses are Viceroy's own; the Capitol needs the Colonial Assembly. The campaign option `colonial_government` turns them off.
+The original program refuses to build 10, 11 and 30 (`VICEROY.EXE` 0xba58..0xba74), 31 needs 30, and its encyclopedia skips all four (0x6b2ec..0x6b302). The bonuses are Viceroy's own; the Capitol needs the Colonial Assembly. The campaign option `colonial_government` (off by default) turns them on for a trial.
 
 ### Education (Size 1)
 

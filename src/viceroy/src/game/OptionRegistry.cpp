@@ -694,7 +694,7 @@ void OptionRegistry::registerBuiltinViceroyOptions() {
         "colonial_government",
         OptionScope::CampaignSave,
         [](const OptionContext& ctx) {
-            return ctx.gameState ? ctx.gameState->isColonialGovernmentEnabled() : true;
+            return ctx.gameState ? ctx.gameState->isColonialGovernmentEnabled() : false;
         },
         [](OptionContext& ctx, bool val) {
             if (ctx.gameState) {

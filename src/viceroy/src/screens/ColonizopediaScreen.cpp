@@ -2,6 +2,7 @@
 #include "rendering/HdArt.h"
 #include "rendering/SmoothText.h"
 #include "managers/AssetManager.h"
+#include "game/GameState.h"
 #include "models/Colony.h"
 #include "rendering/EntityRenderer.h"
 #include "colonize/PhysSprites.h"
@@ -164,14 +165,15 @@ std::vector<StyledParagraphBlock> buildArticleParagraphs(const Colonize::TextEnt
 } // namespace
 
 ColonizopediaScreen::ColonizopediaScreen(
-    const GameState& /*gameState*/,
+    const GameState& gameState,
     const Colonize::GameData* gameData,
     ColonizopediaCategory initialCategory,
     int initialTopicIndex
 )
     : _gameData(gameData)
     , _currentCategory(initialCategory)
-    , _currentTopicIndex(initialTopicIndex) {
+    , _currentTopicIndex(initialTopicIndex)
+    , _showColonialGovernment(gameState.isColonialGovernmentEnabled()) {
     assert(_gameData != nullptr && "ColonizopediaScreen requires loaded GameData");
 }
 
@@ -362,6 +364,7 @@ void ColonizopediaScreen::appendTopicsForCategory(ColonizopediaCategory cat) {
                 t.entryTag = "BUILDING" + std::to_string(i);
                 // Only the second set of buildings has the larger town halls and the Capitol
                 const bool isGovernment = i == 10 || i == 11 || i == 30 || i == 31;
+                if (isGovernment && !_showColonialGovernment) continue; // as in the original program
                 t.spriteSheet = isGovernment ? "BDARK.SS" : "BUILDING.SS";
                 t.spriteIndex = (i == 17) ? 46 : (i == 31) ? 30 : static_cast<size_t>(i);
                 _topics.push_back(std::move(t));
