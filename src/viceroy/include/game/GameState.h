@@ -623,13 +623,16 @@ public:
             _customBoolOptions.erase("allow_abandon_fortified_colony");
         }
     }
-    /** The larger town halls and the Capitol that the 1994 data describe, but that nobody could use. */
-    bool isColonialGovernmentEnabled() const { return getCustomBoolOption("colonial_government", true); }
+    /**
+     * Trial, off by default: the larger town halls and the Capitol that the 1994 data describe. The original
+     * program refuses to build them (VICEROY.EXE 0xba58..0xba74: buildings 10, 11 and 30).
+     */
+    bool isColonialGovernmentEnabled() const { return getCustomBoolOption("colonial_government", false); }
     void setColonialGovernmentEnabled(bool enabled) {
         if (enabled) {
-            _customBoolOptions.erase("colonial_government");
+            setCustomBoolOption("colonial_government", true);
         } else {
-            setCustomBoolOption("colonial_government", false);
+            _customBoolOptions.erase("colonial_government");
         }
     }
     int getForeignMoveSightRadius() const {

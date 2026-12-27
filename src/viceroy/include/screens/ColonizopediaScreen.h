@@ -118,6 +118,7 @@ private:
 
     ColonizopediaCategory _currentCategory{ColonizopediaCategory::Complete};
     int _currentTopicIndex = -1; // -1 = viewing topic list, >= 0 = viewing article
+    bool _showColonialGovernment = false; // the articles of the trial buildings
     int _topicPage = 0;
     static constexpr int kTopicsPerPage = 12;
 

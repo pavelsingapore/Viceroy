@@ -666,6 +666,12 @@ TEST(test_colonial_government_buildings) {
   };
   const auto bells = [&] { return Viceroy::Colony::calculateBellProduction(colony, *state, &gameData); };
 
+  // As in 1994, only the first town hall can be built, unless the trial is switched on
+  for (int building : {10, 11, 30, 31}) assert(!offered(building));
+  assert(!state->hasNonDefaultExtensions());
+  state->setColonialGovernmentEnabled(true);
+  assert(Viceroy::GameState::loadFromSaveGame(state->toSaveGame())->isColonialGovernmentEnabled());
+
   // Every step needs the one before it, and gives more bells
   int before = bells();
   assert(before > 0);
@@ -680,15 +686,13 @@ TEST(test_colonial_government_buildings) {
   }
   assert(before == 2 * classicBells);
 
-  // Switched off, everything is as in 1994, and the choice is kept in the saved game
+  // Switched off again, everything is as in 1994
   state->setColonialGovernmentEnabled(false);
   assert(bells() == classicBells);
   assert(Viceroy::Colony::getGovernmentBuilding(colony, *state) == 9);
   Viceroy::Colony::applyBuildingUpgrade(colony.buildings, 9);
   assert(!offered(10));
-  assert(!Viceroy::GameState::loadFromSaveGame(state->toSaveGame())->isColonialGovernmentEnabled());
-  state->setColonialGovernmentEnabled(true);
-  assert(state->isColonialGovernmentEnabled() && !state->hasNonDefaultExtensions());
+  assert(!state->hasNonDefaultExtensions());
 }
 
 TEST(test_fireworks_and_sky_cutout) {
