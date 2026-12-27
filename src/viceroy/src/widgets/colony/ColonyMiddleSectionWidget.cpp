@@ -1053,12 +1053,40 @@ void ColonyMiddleSectionWidget::renderBuildingTab(
   std::string buyText = _screen.getLabel("CTITLE", 2, "BUY");
   std::string changeText = _screen.getLabel("CTITLE", 3, "CHANGE");
 
-  // BUY is hidden when no project is selected; CHANGE blinks after a project is completed
+  // Inset 3D BUY button at (216, 138, 17, 9) - hidden when no project is selected
   if (colony.buildingInProduction != 255) {
-    _screen.drawPageButton(buyText, SDL_Rect{216, 138, 17, 9});
+    int buyX = 216, buyY = 138, buyW = 17, buyH = 9;
+    _screen.drawFilledRect(SDL_Rect{buyX, buyY, buyW, 1}, titleCol);
+    _screen.drawFilledRect(SDL_Rect{buyX, buyY, 1, buyH}, titleCol);
+    _screen.drawFilledRect(SDL_Rect{buyX + 1, buyY + buyH - 1, buyW - 1, 1},
+                           whiteCol);
+    _screen.drawFilledRect(SDL_Rect{buyX + buyW - 1, buyY + 1, 1, buyH - 1},
+                           whiteCol);
+    _screen.drawTextVirtual(buyText, buyX + buyW / 2 + 1, buyY + 2, whiteCol,
+                            FontType::Tiny, TextAlign::Center);
   }
-  _screen.drawPageButton(changeText, SDL_Rect{270, 138, 29, 9},
-                         _screen.isChangeButtonFlashInverted());
+
+  // Inset 3D CHANGE button at (270, 138, 29, 9) - flashes inverted when completion flag is set
+  int changeX = 270, changeY = 138, changeW = 29, changeH = 9;
+  const bool invertChange = _screen.isChangeButtonFlashInverted();
+  const SDL_Color topLeftEdge = invertChange ? whiteCol : titleCol;
+  const SDL_Color bottomRightEdge = invertChange ? titleCol : whiteCol;
+  const SDL_Color changeTextCol = invertChange ? titleCol : whiteCol;
+
+  if (invertChange) {
+    _screen.drawFilledRect(
+        SDL_Rect{changeX + 1, changeY + 1, changeW - 2, changeH - 2}, whiteCol);
+  }
+  _screen.drawFilledRect(SDL_Rect{changeX, changeY, changeW, 1}, topLeftEdge);
+  _screen.drawFilledRect(SDL_Rect{changeX, changeY, 1, changeH}, topLeftEdge);
+  _screen.drawFilledRect(
+      SDL_Rect{changeX + 1, changeY + changeH - 1, changeW - 1, 1},
+      bottomRightEdge);
+  _screen.drawFilledRect(
+      SDL_Rect{changeX + changeW - 1, changeY + 1, 1, changeH - 1},
+      bottomRightEdge);
+  _screen.drawTextVirtual(changeText, changeX + changeW / 2, changeY + 2,
+                          changeTextCol, FontType::Tiny, TextAlign::Center);
 
   // Render accumulated hammers (including while buildingInProduction == 255)
   // and tool requirement when an active project is selected (Story 2.5)
@@ -1156,16 +1184,30 @@ void ColonyMiddleSectionWidget::renderBuildingTab(
 
 void ColonyMiddleSectionWidget::renderModeSwitcherButtons(
     SDL_Renderer *renderer, float scaleX, float scaleY) {
-  // The pictures bring their own background; the frame is that of all buttons,
-  // with a second orange line for the view that is open.
-  const SDL_Color orange = _screen.getColor(PaletteIndex::MiniMapBorder);
-  const SDL_Color brown = _screen.getColor(PaletteIndex::BrownSelection);
+  const SDL_Color inactiveBorder =
+      _screen.getColor(PaletteIndex::InactiveBorder);
+  const SDL_Color shadowCol = _screen.getColor(PaletteIndex::StockBlue);
+
   auto drawModeButton = [&](int btnY, size_t iconIdx, bool isActive) {
-    _screen.drawSprite(renderer, "ICONS.SS", iconIdx, 303, btnY, scaleX,
-                       scaleY);
-    _screen.drawStrokedRect(SDL_Rect{303, btnY, 14, 13}, orange, 1, true);
-    _screen.drawStrokedRect(SDL_Rect{304, btnY + 1, 12, 11},
-                            isActive ? orange : brown, 1, true);
+    if (isActive) {
+      // Active button: shifted 1px right and 1px down into sunken state
+      SDL_Rect btnRect{304, btnY + 1, 14, 13};
+      // 1px drop shadow on the top-left (sunken)
+      _screen.drawFilledRect(SDL_Rect{303, btnY, 14, 1}, shadowCol);
+      _screen.drawFilledRect(SDL_Rect{303, btnY, 1, 13}, shadowCol);
+      _screen.drawStrokedRect(btnRect, inactiveBorder, 1, true);
+      _screen.drawSprite(renderer, "ICONS.SS", iconIdx, 304, btnY + 1, scaleX,
+                         scaleY);
+    } else {
+      // Inactive button: raised state at x = 303, y = btnY
+      SDL_Rect btnRect{303, btnY, 14, 13};
+      // 1px drop shadow on the bottom-right (raised)
+      _screen.drawFilledRect(SDL_Rect{304, btnY + 13, 14, 1}, shadowCol);
+      _screen.drawFilledRect(SDL_Rect{317, btnY + 1, 1, 13}, shadowCol);
+      _screen.drawStrokedRect(btnRect, inactiveBorder, 1, true);
+      _screen.drawSprite(renderer, "ICONS.SS", iconIdx, 303, btnY, scaleX,
+                         scaleY);
+    }
   };
 
   drawModeButton(132, 67,
