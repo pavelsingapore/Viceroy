@@ -10,23 +10,8 @@ namespace Viceroy {
 
 namespace {
 
-/** Drawn in 1994, but never shown by the game: it alone has the larger town halls, the Capitol and a shop. */
+/** Drawn in 1994, but never shown by the game: it alone has the larger town halls and the Capitol. */
 constexpr const char *kSecondBuildingSet = "BDARK.SS";
-constexpr int kShopPopulation = 6;
-
-/** A small shop stands on a free plot of a larger colony: that of the custom house or the printing press. */
-int findShopSlot(const BuildingLayout &layout, const Colonize::ColonyData &colony) {
-  if (colony.population < kShopPopulation)
-    return -1;
-  for (const BuildingPos &plot : {layout.customHouse, layout.printingPress}) {
-    for (int slot = 0; slot < 7; ++slot) {
-      if (!layout.slotBuilt[slot] && layout.slotCoords[slot].x == plot.x &&
-          layout.slotCoords[slot].y == plot.y)
-        return slot;
-    }
-  }
-  return -1;
-}
 
 } // namespace
 
@@ -48,15 +33,8 @@ void ColonyLotWidget::render(SDL_Renderer *renderer,
 
   // 2. Scenery elements: empty building lot tree clusters or fallback hills
   if (layout.hasDynamicSlots) {
-    const int shopSlot = governmentEnabled ? findShopSlot(layout, colony) : -1;
     for (int slotIdx = 0; slotIdx < 13; ++slotIdx) {
       if (!layout.slotBuilt[slotIdx]) {
-        if (slotIdx == shopSlot) {
-          _screen.drawSprite(renderer, kSecondBuildingSet, 17,
-                             layout.slotCoords[slotIdx].x,
-                             layout.slotCoords[slotIdx].y, scaleX, scaleY);
-          continue;
-        }
         const size_t treeSprite =
             (slotIdx < 7) ? 44 : ((slotIdx < 11) ? 43 : 42);
         _screen.drawSprite(renderer, "BUILDING.SS", treeSprite,

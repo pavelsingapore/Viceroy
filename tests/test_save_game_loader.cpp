@@ -652,7 +652,7 @@ TEST(test_departure_film_captions) {
 
 TEST(test_colonial_government_buildings) {
   Colonize::GameData gameData;
-  assert(gameData.load(ViceroyTest::getAssetsDirString() + "/NAMES.TXT"));
+  assert(gameData.load(ViceroyTest::getAssetsDirString()));
   auto state = Viceroy::GameState::createNewGame(static_cast<Colonize::Difficulty>(0), Colonize::Nation::English, "Test");
   Colonize::ColonyData colony{};
   colony.nation = 0;
