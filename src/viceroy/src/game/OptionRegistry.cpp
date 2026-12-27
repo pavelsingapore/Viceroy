@@ -794,6 +794,21 @@ void OptionRegistry::registerBuiltinViceroyOptions() {
         {},
         {}
     });
+
+    registerBoolOption(BooleanOptionBinding{
+        "turn_report",
+        OptionScope::GlobalConfig,
+        [](const OptionContext& ctx) {
+            return ctx.clientConfig ? ctx.clientConfig->isTurnReportEnabled() : false;
+        },
+        [](OptionContext& ctx, bool val) {
+            if (ctx.clientConfig) {
+                ctx.clientConfig->setTurnReportEnabled(val);
+            }
+        },
+        {},
+        {}
+    });
 }
 
 bool OptionRegistry::hasRegisteredOptions(const Dialog& dialog) const {

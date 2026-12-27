@@ -2,10 +2,12 @@
 
 #include "GameState.h"
 #include "PaletteConstants.h"
+#include "rendering/MapOverview.h"
 
 #include <SDL2/SDL.h>
 #include <array>
 #include <cstdint>
+#include <vector>
 
 namespace Viceroy {
 
@@ -78,16 +80,6 @@ private:
     SDL_Color getCellColor(int tileX, int tileY) const;
     void updateTexture(SDL_Renderer* renderer);
 
-    /** A colony, village or unit, in tiles of the visible part. */
-    struct Mark {
-        int x = 0;
-        int y = 0;
-        SDL_Color color{};
-        bool operator==(const Mark& other) const {
-            return x == other.x && y == other.y && color.r == other.color.r && color.g == other.color.g &&
-                   color.b == other.color.b;
-        }
-    };
     /** Smooth ground with round marks, for use with replacement art. Redrawn only after a change. */
     void updateSmoothTexture(SDL_Renderer* renderer);
 
@@ -101,10 +93,10 @@ private:
 
     std::vector<uint32_t> _pixelBuffer;
 
-    std::vector<Mark> _marks;
+    std::vector<MapOverview::Mark> _marks;
     SDL_Texture* _smoothTexture = nullptr;
     std::vector<uint32_t> _smoothPixels; // what the smooth texture shows
-    std::vector<Mark> _smoothMarks;
+    std::vector<MapOverview::Mark> _smoothMarks;
 };
 
 } // namespace Viceroy

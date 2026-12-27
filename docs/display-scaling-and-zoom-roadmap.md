@@ -79,7 +79,7 @@ Add a persistent display option letting players choose between two presentation 
   - Management & logistics screens: `ColonyScreen`, `EuropeScreen`, `EditTradeRouteScreen`
   - Reference, royal & endgame screens: `ColonizopediaScreen`, `ScoreScreen`, `RankScreen`, `HallOfFameScreen`, `KingAudienceScreen`
   - All Adviser screens (`F1`–`F9`): `TerrainInfoScreen`, `ReligiousAdviserScreen`, `CongressScreen`, `LaborAdviserScreen`, `EconomicAdviserScreen`, `ColonyAdviserScreen`, `NavalAdviserScreen`, `ForeignAffairsScreen`, `IndianAdviserScreen`
-- *(Standalone top-level flow, ceremony, and overlay screens—`OpeningCinematicScreen`, `MainMenuScreen`, `NewGameScreen`, `LoadGameScreen`, `WoodcutScreen`, `DeclarationSignatureScreen`, `ClosingCelebrationScreen`—remain full-window framed.)*
+- *(Standalone top-level flow, ceremony, and overlay screens—`OpeningCinematicScreen`, `MainMenuScreen`, `NewGameScreen`, `SaveBrowserScreen`, `WoodcutScreen`, `DeclarationSignatureScreen`, `ClosingCelebrationScreen`—remain full-window framed.)*
 
 ### 4.2 Mode Behavior
 1. **Fullscreen Mode (Classic Aspect-Corrected):**

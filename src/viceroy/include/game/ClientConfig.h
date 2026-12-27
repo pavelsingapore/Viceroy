@@ -116,6 +116,10 @@ public:
     bool isModernMapControlsEnabled() const { return _modernMapControls; }
     void setModernMapControlsEnabled(bool enabled) { _modernMapControls = enabled; }
 
+    // One report of the routine news at the start of a turn (off = a dialog for each, as in 1994)
+    bool isTurnReportEnabled() const { return _turnReport; }
+    void setTurnReportEnabled(bool enabled) { _turnReport = enabled; }
+
     // High-resolution replacement art and the layered map (off = original tiles and sprites)
     bool isHdArtEnabled() const { return _hdArt; }
     void setHdArtEnabled(bool enabled) { _hdArt = enabled; }
@@ -180,6 +184,7 @@ private:
     int _subScreenScale = kDefaultSubScreenScale;
     bool _modernMapControls = true;
     bool _hdArt = true;
+    bool _turnReport = true;
     int _masterVolume = 100;
     int _musicVolume = 75;
     int _sfxVolume = 75;

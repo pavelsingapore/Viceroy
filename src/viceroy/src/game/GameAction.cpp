@@ -8,7 +8,7 @@ namespace Viceroy {
 
 namespace {
 
-constexpr std::array<std::pair<ActionId, std::string_view>, 74> kActionNameTable{{
+constexpr std::array<std::pair<ActionId, std::string_view>, 75> kActionNameTable{{
     {ActionId::None, "None"},
     {ActionId::OpenGameOptionsDialog, "OpenGameOptionsDialog"},
     {ActionId::OpenColonyReportOptionsDialog, "OpenColonyReportOptionsDialog"},
@@ -61,6 +61,7 @@ constexpr std::array<std::pair<ActionId, std::string_view>, 74> kActionNameTable
     {ActionId::OpenForeignAffairsScreen, "OpenForeignAffairsScreen"},
     {ActionId::OpenIndianAdviserScreen, "OpenIndianAdviserScreen"},
     {ActionId::OpenScoreScreen, "OpenScoreScreen"},
+    {ActionId::OpenTurnReportScreen, "OpenTurnReportScreen"},
     {ActionId::OpenTradeSelectDialog, "OpenTradeSelectDialog"},
     {ActionId::OpenTradeDeleteDialog, "OpenTradeDeleteDialog"},
     {ActionId::CheatRevealMap, "CheatRevealMap"},

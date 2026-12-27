@@ -4,6 +4,7 @@
 #include "screens/EditTradeRouteScreen.h"
 #include "screens/KingAudienceScreen.h"
 #include "screens/MainMenuScreen.h"
+#include "screens/SaveBrowserScreen.h"
 #include "screens/OpeningCinematicScreen.h"
 #include "managers/SoundManager.h"
 #include "UnitActionSystem.h"
@@ -194,6 +195,10 @@ void GameScreen::openPickIndianDialog() {
 }
 
 void GameScreen::openSaveGameDialog() {
+    if (getScreenManager()) {
+        pushScreen(std::make_unique<SaveBrowserScreen>(SaveBrowserScreen::Mode::Save, &gameState()));
+        return;
+    }
     if (!getDialogManager()) {
         return;
     }
@@ -206,6 +211,10 @@ void GameScreen::openSaveGameDialog() {
 }
 
 void GameScreen::openLoadGameDialog() {
+    if (getScreenManager()) {
+        pushScreen(std::make_unique<SaveBrowserScreen>(SaveBrowserScreen::Mode::Load));
+        return;
+    }
     if (!getDialogManager()) {
         return;
     }
@@ -1557,6 +1566,11 @@ void GameScreen::closeActiveDialog() {
             }
             _turnAlerts.clear();
             _currentTurnAlert.reset();
+            _turnNews.clear();
+            _turnSaleMessages.clear();
+            _turnReport = TurnReport{};
+            _routePreviewKey = RoutePreviewKey{};
+            _mapViewport.setRoutePreview({});
             _queuedWoodcuts.clear();
             _processingTurnAlerts = false;
             _processingAutoMoves = false;

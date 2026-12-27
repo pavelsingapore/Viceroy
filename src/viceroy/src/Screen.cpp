@@ -1115,6 +1115,11 @@ void Screen::drawTitleBar(const std::string& title) {
     drawCloseButton();
 }
 
+void Screen::drawContentFrame() {
+    drawStrokedRect(SDL_Rect{2, 9, 316, 189}, getColor(PaletteIndex::MiniMapBorder), 1, true);
+    drawStrokedRect(SDL_Rect{3, 10, 314, 187}, getColor(PaletteIndex::BrownSelection), 1, true);
+}
+
 void Screen::drawPageButton(const std::string& label, const SDL_Rect& rect) {
     fillTiledRect(rect, "WOODTILE.SS", 0);
     drawStrokedRect(rect, getColor(PaletteIndex::DarkRed), 1, true);

@@ -11,4 +11,27 @@ Waiting for your turn
 Units to move: 
 Space: next unit
 
+@VICEROY_TURNREPORT
+TURN REPORT
+No news this turn.
+Elsewhere
+Continue
+
+@VICEROY_SAVEBROWSER
+LOAD GAME
+SAVE GAME
+New save
+Give this game a name of your own
+Empty
+Auto
+There are no saved games yet.
+Load
+Save
+Delete
+Colonies
+Population
+Gold
+Saved
+This file cannot be read.
+
 @END
