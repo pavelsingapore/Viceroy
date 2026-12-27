@@ -739,6 +739,9 @@ void test_builtin_extensions_viceroy_options() {
     assert(Panel::getUnitsNeedOrdersLabel(1, &lm, &gd) == "1 unit needs orders");
     assert(Panel::getUnitsNeedOrdersLabel(3, &lm, &gd) ==
            "3 units need orders");
+    assert(Panel::getWhoIsMovingLabel(-1, &lm, &gd) == "Others are moving");
+    assert(Panel::getWhoIsMovingLabel(3, &lm, &gd) == "Dutch are moving");
+    assert(Panel::getWhoIsMovingLabel(6, &lm, &gd) == "Arawaks are moving");
     assert(dm.createDialog("VICEROY_ENDTURN") != nullptr);
   }
 

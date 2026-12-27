@@ -1060,6 +1060,24 @@ std::string SidePanelWidget::getUnitsNeedOrdersLabel(int count, const LabelManag
     return label;
 }
 
+std::string SidePanelWidget::getWhoIsMovingLabel(int owner, const LabelManager* labels, const Colonize::GameData* gameData) {
+    std::string name;
+    if (gameData && owner >= 0 && owner < static_cast<int>(gameData->getCountries().size())) {
+        name = gameData->getCountries()[owner].nationality;
+    } else {
+        name = getForeignTurnFactionName(owner, gameData);
+    }
+    if (name.empty()) {
+        return resolveSectionLabel(labels, gameData, kTurnButtonSection, 6, "");
+    }
+    std::string label = resolveSectionLabel(labels, gameData, kTurnButtonSection, 7, "");
+    const std::string placeholder = "%STRING0";
+    if (const size_t at = label.find(placeholder); at != std::string::npos) {
+        label.replace(at, placeholder.size(), name);
+    }
+    return label;
+}
+
 std::string SidePanelWidget::getForeignTurnFactionName(int owner, const Colonize::GameData* gameData) {
     if (owner >= 0 && owner < 4) {
         if (gameData && owner < static_cast<int>(gameData->getCountries().size())) {
@@ -1154,7 +1172,10 @@ void SidePanelWidget::renderForeignTurnIndicator(SDL_Renderer* renderer, AssetMa
         return;
     }
 
-    const int stripeLocalY = std::max(kContextStartOffsetY, contentBottom(layout) - kForeignTurnStripeHeight);
+    // The turn button names the faction itself, so the stripe is only for the panel without that button.
+    const bool showsStripe = _turnButton.kind == TurnButton::Kind::Hidden;
+    const int stripeLocalY =
+        std::max(kContextStartOffsetY, contentBottom(layout) - (showsStripe ? kForeignTurnStripeHeight : 0));
     const int stripeScreenX = layout.toScreenX(kVirtualDividerThickness);
     const int stripeScreenW = std::max(1, (layout.screenX + layout.screenW) - stripeScreenX);
     const int stripeScreenY = layout.toScreenY(stripeLocalY);
@@ -1190,6 +1211,10 @@ void SidePanelWidget::renderForeignTurnIndicator(SDL_Renderer* renderer, AssetMa
                 }
             }
         }
+    }
+
+    if (!showsStripe) {
+        return;
     }
 
     const SDL_Color stripeCol = getPaletteColor(
@@ -2005,7 +2030,9 @@ void SidePanelWidget::renderTurnButton(SDL_Renderer* renderer, AssetManager* ass
             fillIndex = PaletteIndex::TextDarkGreen;
             break;
         case Kind::Wait:
-            detail = resolveSectionLabel(labelManager, gameData, kTurnButtonSection, 6, "");
+            // The king's troops move under the number of the player's own nation.
+            detail = getWhoIsMovingLabel(
+                _foreignTurnOwner == _gameState->getHumanPlayerIndex() ? -1 : _foreignTurnOwner, labelManager, gameData);
             fillIndex = PaletteIndex::PrivateerDark;
             break;
         case Kind::Hidden:
@@ -2037,8 +2064,8 @@ void SidePanelWidget::renderTurnButton(SDL_Renderer* renderer, AssetManager* ass
     };
     const std::string title = getTurnButtonTitle(_turnButton.kind, labelManager, gameData);
     const bool fits = smallFont && SmoothText::measure(*smallFont, title) <= innerWidth;
-    drawCentered(fits ? smallFont : tinyFont, title, top + 4, frame);
-    drawCentered(tinyFont, detail, top + 13, waiting ? frame : light);
+    drawCentered(fits ? smallFont : tinyFont, title, top + 4, waiting ? light : frame);
+    drawCentered(tinyFont, detail, top + 13, light);
 }
 
 } // namespace Viceroy

@@ -184,6 +184,7 @@ public:
     static std::string getWaitingForTurnLabel(const LabelManager* labels, const Colonize::GameData* gameData);
     static std::string getPressSpaceToSkipLabel(const LabelManager* labels, const Colonize::GameData* gameData);
     static std::string getTurnButtonTitle(TurnButton::Kind kind, const LabelManager* labels, const Colonize::GameData* gameData);
+    static std::string getWhoIsMovingLabel(int owner, const LabelManager* labels, const Colonize::GameData* gameData);
     static std::string getUnitsNeedOrdersLabel(int count, const LabelManager* labels, const Colonize::GameData* gameData);
     static std::string getForeignTurnFactionName(int owner, const Colonize::GameData* gameData);
     static uint8_t getForeignTurnColorIndex(int owner, const Colonize::GameData* gameData);

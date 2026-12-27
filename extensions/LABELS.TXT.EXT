@@ -17,6 +17,7 @@ PLEASE WAIT
 %NUMBER0 unit needs orders
 %NUMBER0 units need orders
 Others are moving
+%STRING0 are moving
 
 @VICEROY_TURNREPORT
 TURN REPORT
