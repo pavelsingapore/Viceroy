@@ -51,6 +51,10 @@ public:
                                             const Colonize::Palette* palette = nullptr,
                                             const Colonize::GameData* gameData = nullptr,
                                             int humanNation = -1);
+    /** Size of a unit label in original pixels. */
+    static constexpr int kBadgeWidth = 6;
+    static constexpr int kBadgeHeight = 8;
+
     /**
      * The label of a unit without its letter: a frame in the color of the letter around the color of the
      * nation, slightly lighter at the top than at the bottom. In screen pixels. The original look has a

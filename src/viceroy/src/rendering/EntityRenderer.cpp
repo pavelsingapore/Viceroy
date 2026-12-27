@@ -401,8 +401,8 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
     const SDL_Point badgeOffset = getUnitBadgeNativeOffset(unit, spriteW);
     const int badgeNativeX = badgeOffset.x;
     const int badgeNativeY = badgeOffset.y;
-    const int badgeNativeW = 6;
-    const int badgeNativeH = 8;
+    const int badgeNativeW = kBadgeWidth;
+    const int badgeNativeH = kBadgeHeight;
 
     const int badgeScreenX = screenCellX + static_cast<int>(std::lround(badgeNativeX * zoomFactor * scaleX));
     const int badgeScreenY = screenCellY + static_cast<int>(std::lround(badgeNativeY * zoomFactor * scaleY));

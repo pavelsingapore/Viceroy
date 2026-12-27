@@ -1127,8 +1127,10 @@ void Screen::drawContentFrame() {
 
 void Screen::drawPageButton(const std::string& label, const SDL_Rect& rect) {
     fillTiledRect(rect, "WOODTILE.SS", 0);
-    drawStrokedRect(rect, getColor(PaletteIndex::DarkRed), 1, true);
-    drawTextVirtual(label, rect.x + rect.w / 2, rect.y + (rect.h - 5) / 2, getColor(PaletteIndex::BrightYellow),
+    // Frame and text in the orange of the window frame and its closing cross.
+    const SDL_Color orange = getColor(PaletteIndex::MiniMapBorder);
+    drawStrokedRect(rect, orange, 1, true);
+    drawTextVirtual(label, rect.x + rect.w / 2, rect.y + (rect.h - 5) / 2, orange,
                     FontType::Tiny, TextAlign::Center);
 }
 
