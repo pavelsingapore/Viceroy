@@ -89,6 +89,7 @@ public:
     const Dialog* getActiveDialog() const { return _activeDialog.get(); }
     float getViewportScrollX() const { return _mapViewport.getScrollTileX(); }
     float getViewportScrollY() const { return _mapViewport.getScrollTileY(); }
+    MapViewportWidget& getMapViewport() { return _mapViewport; }
     SidePanelWidget& getSidePanel() { return _sidePanel; }
     const SidePanelWidget& getSidePanel() const { return _sidePanel; }
     void openLoadGameDialog();
@@ -293,6 +294,7 @@ private:
     void focusNextMovableUnit();
     // Explicit player request (Space / W / F / side panel) to jump to the next unit awaiting orders.
     void activateNextMovableUnit();
+    void showActivatedUnit(int unitIndex);
     void releaseFinishedUnit();
     bool isModernMapControls() const;
     void handleModernMapClick(int screenX, int screenY);
@@ -301,6 +303,8 @@ private:
     void endMapPan();
     // Shows where the selected unit would go if it were sent to the tile under the mouse.
     void updateRoutePreview();
+    // The unit without orders closest to the middle of the map view, other than the selected one; -1 = none.
+    int findClosestMovableUnit() const;
     void updateSidePanelTurnState();
     bool handleTurnButtonEvent(const SDL_Event& event);
     void openColonyConstruction(int colonyIndex);
