@@ -4,7 +4,6 @@
 #include "Screen.h"
 #include "MapViewportWidget.h"
 #include "RenderedTextTexture.h"
-#include "colonize/SpriteIndex.h"
 #include "colonize/GameData.h"
 #include "rendering/RenderUtils.h"
 #include "rendering/SettlementRenderer.h"
@@ -2203,16 +2202,29 @@ void SidePanelWidget::renderTurnNote(SDL_Renderer* renderer, AssetManager* asset
                                         palette, gameData);
             }
         } else {
+            // The colony as it looks on the map; a line for several colonies shows the one that it opens.
             if (task.index >= 0 && task.index < static_cast<int>(colonies.size())) {
-                colonyName = colonies[task.index].name;
+                const auto& colony = colonies[task.index];
+                colonyName = colony.name;
+                if (icons) {
+                    ColonyRenderOptions opts;
+                    opts.scaleX = layout.scaleX;
+                    opts.scaleY = layout.scaleY;
+                    opts.centerOverCell = false;
+                    opts.targetInScreenPixels = true;
+                    SettlementRenderer::renderColony(renderer, *icons, colony.buildings.stockade, colony.nation,
+                                                     layout.toScreenX(left + 3), layout.toScreenY(rowTop + 1), opts);
+                }
             }
-            drawSprite(renderer, assetManager, "ICONS.SS", static_cast<size_t>(Colonize::Icons::Production::Hammer),
-                       layout.toScreenX(left + 7) / layout.scaleX, layout.toScreenY(rowTop + 3) / layout.scaleY,
-                       layout.scaleX, layout.scaleY);
         }
-        const auto [who, what] = getTurnTaskLabels(task, colonyName, labelManager, gameData);
-        drawPanelText(renderer, tinyFont, who, layout, left + 21, rowTop + 2, light);
-        drawPanelText(renderer, tinyFont, what, layout, left + 21, rowTop + 9, green);
+        auto [who, what] = getTurnTaskLabels(task, colonyName, labelManager, gameData);
+        const int textX = left + 24;
+        const int textRight = kVirtualWidth - kTurnButtonMargin - 3;
+        while (!who.empty() && SmoothText::measure(*tinyFont, who) > textRight - textX) {
+            who.pop_back(); // a long colony name stays inside the frame
+        }
+        drawPanelText(renderer, tinyFont, who, layout, textX, rowTop + 2, light);
+        drawPanelText(renderer, tinyFont, what, layout, textX, rowTop + 9, green);
     }
 }
 
