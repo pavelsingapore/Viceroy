@@ -1892,7 +1892,7 @@ void EuropeScreen::render(SDL_Renderer *renderer) {
   renderDockColonists(renderer, sx, sy);
 
   // 6. Render Action Buttons (Recruit, Purchase, Train, Exit)
-  renderActionButtons();
+  renderActionButtons(renderer, sx, sy);
 
   // 7. Render Bottom Warehouse Bins
   renderWarehouseBins();
@@ -2247,12 +2247,63 @@ void EuropeScreen::renderDockColonists(SDL_Renderer *renderer, float sx,
   }
 }
 
-void EuropeScreen::renderActionButtons() {
+void EuropeScreen::renderActionButtons(SDL_Renderer * /*renderer*/,
+                                       float /*sx*/, float /*sy*/) {
+  // Authentic MS-DOS VICEROY.EXE (0x31ab6..0x31c95) Europe button colors:
+  // Normal:  top/left=InactiveBorder(57), bottom/right=ButtonHighlight(48),
+  //          transparent fill, hotkey=NationSpain(14), rest=White(15).
+  // Sunken:  top/left=ButtonHighlight(48), bottom/right=InactiveBorder(57),
+  //          White(15) interior fill, hotkey=LightGray(7), rest=Black(0).
+  const SDL_Color shadowCol =
+      getColor(PaletteIndex::InactiveBorder); // Index 57: RGB(64, 88, 164)
+  const SDL_Color highlightCol =
+      getColor(PaletteIndex::ButtonHighlight); // Index 48: RGB(216, 236, 252)
+  const SDL_Color yellowCol =
+      getColor(PaletteIndex::NationSpain); // Index 14: Yellow hotkey
+  const SDL_Color whiteCol = getColor(PaletteIndex::White);
+  const SDL_Color lightGrayCol = getColor(PaletteIndex::LightGray);
+  const SDL_Color blackCol = getColor(PaletteIndex::Black);
+
   const EuropeActionButton activeBtn = getPressedActionButton();
-  drawPageButton("RECRUIT", getRecruitButtonRect(), activeBtn == EuropeActionButton::Recruit);
-  drawPageButton("PURCHASE", getPurchaseButtonRect(), activeBtn == EuropeActionButton::Purchase);
-  drawPageButton("TRAIN", getTrainButtonRect(), activeBtn == EuropeActionButton::Train);
-  drawPageButton("EXIT", getExitButtonRect(), activeBtn == EuropeActionButton::Exit);
+
+  auto drawBtn = [&](SDL_Rect r, char hotkey, const std::string &rest,
+                     EuropeActionButton btn) {
+    const bool isSunken = (activeBtn == btn);
+    const SDL_Color topLeftCol = isSunken ? highlightCol : shadowCol;
+    const SDL_Color bottomRightCol = isSunken ? shadowCol : highlightCol;
+    const SDL_Color hotkeyCol = isSunken ? lightGrayCol : yellowCol;
+    const SDL_Color restCol = isSunken ? blackCol : whiteCol;
+
+    // Draw 1-pixel button borders matching DOS order (bottom/right then top/left)
+    drawFilledRect(SDL_Rect{r.x, r.y + r.h - 1, r.w, 1}, bottomRightCol, true);
+    drawFilledRect(SDL_Rect{r.x + r.w - 1, r.y, 1, r.h}, bottomRightCol, true);
+    drawFilledRect(SDL_Rect{r.x, r.y, r.w, 1}, topLeftCol, true);
+    drawFilledRect(SDL_Rect{r.x, r.y, 1, r.h}, topLeftCol, true);
+
+    if (isSunken && r.w > 2 && r.h > 2) {
+      drawFilledRect(SDL_Rect{r.x + 1, r.y + 1, r.w - 2, r.h - 2}, whiteCol,
+                     true);
+    }
+
+    // Center text horizontally in button
+    std::string fullText = std::string(1, hotkey) + rest;
+    int textW = measureText(fullText, FontType::Tiny);
+    int textX = r.x + (r.w - textW) / 2;
+    int textY = r.y + 2;
+
+    std::string hkStr(1, hotkey);
+    drawTextVirtual(hkStr, textX, textY, hotkeyCol, FontType::Tiny,
+                    TextAlign::Left);
+    int hkW = measureText(hkStr, FontType::Tiny);
+    drawTextVirtual(rest, textX + hkW, textY, restCol, FontType::Tiny,
+                    TextAlign::Left);
+  };
+
+  drawBtn(getRecruitButtonRect(), 'R', "ECRUIT", EuropeActionButton::Recruit);
+  drawBtn(getPurchaseButtonRect(), 'P', "URCHASE",
+          EuropeActionButton::Purchase);
+  drawBtn(getTrainButtonRect(), 'T', "RAIN", EuropeActionButton::Train);
+  drawBtn(getExitButtonRect(), 'E', "XIT", EuropeActionButton::Exit);
 }
 
 void EuropeScreen::renderWarehouseBins() {
