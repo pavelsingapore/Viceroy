@@ -559,8 +559,12 @@ public:
     /** Draw the frame around everything below the title bar of a window. */
     void drawContentFrame();
 
-    /** Draw the button that turns the page of a report. */
-    void drawPageButton(const std::string& label, const SDL_Rect& rect = getPageButtonRect());
+    /** Draw a wooden button like the one that turns the page of a report. Highlighted: pressed or blinking. */
+    void drawPageButton(const std::string& label, const SDL_Rect& rect = getPageButtonRect(),
+                        bool isHighlighted = false);
+
+    /** Draw such a button without its label. */
+    void drawButtonFrame(const SDL_Rect& rect, bool isHighlighted = false);
 
     /** Draw a picture of ICONS.SS around a point, reduced to the given size if it is larger. */
     void drawIconCentered(size_t spriteIdx, float centerX, float centerY, float maxSize);

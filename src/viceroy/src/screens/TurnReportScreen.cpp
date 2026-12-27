@@ -195,7 +195,6 @@ void TurnReportScreen::render(SDL_Renderer* renderer) {
 
     const SDL_Color white = getColor(PaletteIndex::White);
     const SDL_Color yellow = getColor(PaletteIndex::BrightYellow);
-    const SDL_Color warning = getColor(PaletteIndex::NationNetherlands);
     const SDL_Color gold = getColor(PaletteIndex::GoldEmphasis);
     const SDL_Color line = getColor(PaletteIndex::BrownHighlight);
 
@@ -237,7 +236,7 @@ void TurnReportScreen::render(SDL_Renderer* renderer) {
             drawIconCentered(entry.iconSprite, static_cast<float>(kIconCenterX),
                              static_cast<float>(y) + kRowHeight * 0.5f + 0.5f, 12.0f);
         }
-        drawTextVirtual(row.text, kTextX, y + 4, entry.isWarning ? warning : white, FontType::Tiny, TextAlign::Left);
+        drawTextVirtual(row.text, kTextX, y + 4, entry.isWarning ? gold : white, FontType::Tiny, TextAlign::Left);
     }
 
     drawPageButton(getLabel(kSection, kLabelContinue), kContinueButton);

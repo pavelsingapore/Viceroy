@@ -907,13 +907,7 @@ void ColonizopediaScreen::renderTopicList(SDL_Renderer* renderer) {
         drawTextVirtual(pageBuf, 18, getCenteredTinyTextY(kMoreBtnRect, false),
                         textGreen, FontType::Tiny, TextAlign::Left);
 
-        const bool morePressed = isButtonPressed(PressedButton::More);
-        const int moreOffset = morePressed ? 1 : 0;
-        drawWoodenBevelBox(kMoreBtnRect, morePressed);
-        const std::string moreStr = getLabel(kLabelMore);
-        drawTextVirtual(moreStr, kMoreBtnRect.x + kMoreBtnRect.w / 2 + moreOffset,
-                        getCenteredTinyTextY(kMoreBtnRect, morePressed),
-                        pediaGold, FontType::Tiny, TextAlign::Center);
+        drawPageButton(getLabel(kLabelMore), kMoreBtnRect, isButtonPressed(PressedButton::More));
     }
 }
 
@@ -1286,13 +1280,7 @@ void ColonizopediaScreen::renderArticle(SDL_Renderer* renderer) {
     }
 
     // Navigation Buttons at bottom
-    const bool backPressed = isButtonPressed(PressedButton::ArticleBack);
-    const int backOffset = backPressed ? 1 : 0;
-    drawWoodenBevelBox(kArticleBackBtnRect, backPressed);
-    const std::string backStr = "Back";
-    drawTextVirtual(backStr, kArticleBackBtnRect.x + kArticleBackBtnRect.w / 2 + backOffset,
-                    getCenteredTinyTextY(kArticleBackBtnRect, backPressed),
-                    textGreen, FontType::Tiny, TextAlign::Center);
+    drawPageButton("Back", kArticleBackBtnRect, isButtonPressed(PressedButton::ArticleBack));
 
     char navBuf[48];
     std::snprintf(navBuf, sizeof(navBuf), "%d / %d", _currentTopicIndex + 1, static_cast<int>(_topics.size()));
