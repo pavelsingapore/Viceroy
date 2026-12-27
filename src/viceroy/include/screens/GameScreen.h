@@ -24,10 +24,8 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <unordered_map>
-#include <utility>
 #include <vector>
 
 namespace Viceroy::AI {
@@ -107,6 +105,9 @@ public:
     bool isProcessingAITurn() const { return _aiPlayback.active; }
     void endTurn();
     SidePanelWidget::TurnButton currentTurnButton() const;
+    // What the player has not finished in this turn, for the note above the turn button.
+    std::vector<SidePanelWidget::TurnTask> openTurnTasks() const;
+    bool isTurnNoteOpen() const { return _turnNoteOpen; }
     void executeDragMove(int targetX, int targetY, bool goToEurope = false);
 
     using CustomMenuActionHandler = std::function<void(const std::string& itemId)>;
@@ -300,8 +301,8 @@ private:
     void endMapPan();
     // Shows where the selected unit would go if it were sent to the tile under the mouse.
     void updateRoutePreview();
+    void updateSidePanelTurnState();
     bool handleTurnButtonEvent(const SDL_Event& event);
-    void openEndTurnAnywayDialog();
     void openColonyConstruction(int colonyIndex);
     void followMovingUnit();
     void advanceFocusAfterVillageAction();
@@ -435,9 +436,7 @@ private:
     bool _processingAutoMoves = false;
     bool _canAutoEndTurn = false;
     bool _awaitingEndOfTurn = false;
-    // Colonies whose building list the turn button has opened this turn. It does not ask twice, so that a player
-    // who wants to build nothing can go on.
-    std::set<std::pair<int, int>> _askedForBuilding;
+    bool _turnNoteOpen = false;
 
     // Modern map controls: a press on the map is a click until it travels past the drag threshold.
     struct MapPanState {

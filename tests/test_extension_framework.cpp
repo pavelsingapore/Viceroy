@@ -730,19 +730,26 @@ void test_builtin_extensions_viceroy_options() {
   // Turn button of the side panel
   {
     using Panel = Viceroy::SidePanelWidget;
-    using Kind = Panel::TurnButton::Kind;
-    assert(Panel::getTurnButtonTitle(Kind::NextUnit, &lm, &gd) == "NEXT UNIT");
-    assert(Panel::getTurnButtonTitle(Kind::ChooseBuilding, &lm, &gd) ==
-           "CHOOSE BUILDING");
-    assert(Panel::getTurnButtonTitle(Kind::EndTurn, &lm, &gd) == "NEXT TURN");
-    assert(Panel::getTurnButtonTitle(Kind::Wait, &lm, &gd) == "PLEASE WAIT");
-    assert(Panel::getUnitsNeedOrdersLabel(1, &lm, &gd) == "1 unit needs orders");
-    assert(Panel::getUnitsNeedOrdersLabel(3, &lm, &gd) ==
-           "3 units need orders");
+    using Button = Panel::TurnButton;
+    using Task = Panel::TurnTask;
+    using Lines = std::pair<std::string, std::string>;
+    assert(Panel::getUnitsAwaitingOrdersLabel(3, &lm, &gd) ==
+           "Units to move: 3");
+    assert(Panel::getNextUnitHintLabel(&lm, &gd) == "Space: next unit");
+    assert(Panel::getTurnButtonTitle(Button::EndTurn, &lm, &gd) == "NEXT TURN");
+    assert(Panel::getTurnButtonTitle(Button::Wait, &lm, &gd) == "PLEASE WAIT");
+    const auto lines = [&](Task::Kind kind, int count) {
+      return Panel::getTurnTaskLabels(Task{kind, count, 0}, "Jamestown", &lm,
+                                      &gd);
+    };
+    assert(lines(Task::Kind::Units, 1) == Lines("1 unit", "can still move"));
+    assert(lines(Task::Kind::Units, 3) == Lines("3 units", "can still move"));
+    assert(lines(Task::Kind::Colony, 1) == Lines("Jamestown", "builds nothing"));
+    assert(lines(Task::Kind::Colonies, 4) ==
+           Lines("4 colonies", "build nothing"));
     assert(Panel::getWhoIsMovingLabel(-1, &lm, &gd) == "Others are moving");
     assert(Panel::getWhoIsMovingLabel(3, &lm, &gd) == "Dutch are moving");
     assert(Panel::getWhoIsMovingLabel(6, &lm, &gd) == "Arawaks are moving");
-    assert(dm.createDialog("VICEROY_ENDTURN") != nullptr);
   }
 
   // EUROPE menu-bar button runs its action on click without opening a dropdown

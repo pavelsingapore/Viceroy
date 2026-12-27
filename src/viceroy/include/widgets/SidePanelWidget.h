@@ -69,15 +69,23 @@ public:
     static constexpr int kSettlementClickTopOffsetY = 63;
     static constexpr int kSettlementClickBottomOffsetY = 153;
     static constexpr int kForeignTurnStripeHeight = 8;
+    static constexpr int kUnitsAwaitingHintHeight = 18;
     static constexpr int kTurnButtonHeight = 22;
     static constexpr int kTurnButtonMargin = 3;
+    static constexpr int kTurnButtonBottomOffset = kUnitsAwaitingHintHeight + 1;
+    static constexpr int kTurnNoteHeaderHeight = 13;
+    static constexpr int kTurnNoteRowHeight = 18;
+    static constexpr int kTurnNoteBottomPad = 2;
 
-    // The button in the bottom right corner (modern map controls). It says what is left to do in this turn.
-    struct TurnButton {
-        enum class Kind { Hidden, NextUnit, ChooseBuilding, EndTurn, Wait };
-        Kind kind = Kind::Hidden;
-        int unitCount = 0;    // NextUnit: units that wait for orders
-        int colonyIndex = -1; // ChooseBuilding: the colony without a construction project
+    // The button in the bottom right corner, above the two status lines (modern map controls).
+    enum class TurnButton { Hidden, EndTurn, Wait };
+
+    // A line of the note above the button: something the player has not finished in this turn.
+    struct TurnTask {
+        enum class Kind { Units, Colony, Colonies };
+        Kind kind = Kind::Units;
+        int count = 0;  // Units and Colonies: how many
+        int index = -1; // The first unit or colony it is about
     };
 
     struct PanelLayout {
@@ -118,13 +126,25 @@ public:
     void setAwaitingEndOfTurn(bool awaiting) { _awaitingEndOfTurn = awaiting; }
     bool isAwaitingEndOfTurn() const { return _awaitingEndOfTurn; }
 
-    void setTurnButton(const TurnButton& button, bool hovered) {
-        _turnButton = button;
-        _turnButtonHovered = hovered;
-    }
-    const TurnButton& getTurnButton() const { return _turnButton; }
+    // Units still waiting for orders while none is selected (modern map controls); 0 hides the hint.
+    void setUnitsAwaitingOrders(int count) { _unitsAwaitingOrders = count; }
+    int getUnitsAwaitingOrders() const { return _unitsAwaitingOrders; }
+    bool isPointInUnitsAwaitingHint(int screenX, int screenY) const;
+
+    void setTurnButton(TurnButton button) { _turnButton = button; }
+    TurnButton getTurnButton() const { return _turnButton; }
     static SDL_Rect getTurnButtonRect(const PanelLayout& layout);
     bool isPointInTurnButton(int screenX, int screenY) const;
+
+    // An empty list hides the note.
+    void setTurnNote(std::vector<TurnTask> tasks) { _turnNote = std::move(tasks); }
+    const std::vector<TurnTask>& getTurnNote() const { return _turnNote; }
+    static SDL_Rect getTurnNoteRect(const PanelLayout& layout, int rowCount);
+    bool isPointInTurnNote(int screenX, int screenY) const;
+    int getTurnNoteRowAt(int screenX, int screenY) const; // -1 = none
+
+    // Mouse position for the highlight of the button and the note; (-1, -1) = none.
+    void setHoverPoint(int screenX, int screenY) { _hoverPoint = SDL_Point{screenX, screenY}; }
 
     void setForeignTurnOwner(int owner) { _foreignTurnOwner = owner; }
     void clearForeignTurnOwner() { _foreignTurnOwner = -1; }
@@ -183,9 +203,14 @@ public:
     static uint8_t getEndOfTurnBlinkColorIndex(bool blinkVisible);
     static std::string getWaitingForTurnLabel(const LabelManager* labels, const Colonize::GameData* gameData);
     static std::string getPressSpaceToSkipLabel(const LabelManager* labels, const Colonize::GameData* gameData);
-    static std::string getTurnButtonTitle(TurnButton::Kind kind, const LabelManager* labels, const Colonize::GameData* gameData);
+    static std::string getUnitsAwaitingOrdersLabel(int count, const LabelManager* labels, const Colonize::GameData* gameData);
+    static std::string getNextUnitHintLabel(const LabelManager* labels, const Colonize::GameData* gameData);
+    static std::string getTurnButtonTitle(TurnButton button, const LabelManager* labels, const Colonize::GameData* gameData);
     static std::string getWhoIsMovingLabel(int owner, const LabelManager* labels, const Colonize::GameData* gameData);
-    static std::string getUnitsNeedOrdersLabel(int count, const LabelManager* labels, const Colonize::GameData* gameData);
+    // The two lines of a task: who, and what is not finished.
+    static std::pair<std::string, std::string> getTurnTaskLabels(const TurnTask& task, const std::string& colonyName,
+                                                                 const LabelManager* labels,
+                                                                 const Colonize::GameData* gameData);
     static std::string getForeignTurnFactionName(int owner, const Colonize::GameData* gameData);
     static uint8_t getForeignTurnColorIndex(int owner, const Colonize::GameData* gameData);
     static uint8_t getForeignTurnDarkColorIndex(int owner, const Colonize::GameData* gameData);
@@ -235,8 +260,10 @@ private:
     int contentBottom(const PanelLayout& layout) const;
 
     void renderTurnButton(SDL_Renderer* renderer, AssetManager* assetManager, FontManager* fontManager,
-                          LabelManager* labelManager, const Colonize::GameData* gameData,
-                          const std::string& seasonYear, const PanelLayout& layout);
+                          LabelManager* labelManager, const Colonize::GameData* gameData, const PanelLayout& layout);
+
+    void renderTurnNote(SDL_Renderer* renderer, AssetManager* assetManager, FontManager* fontManager,
+                        LabelManager* labelManager, const Colonize::GameData* gameData, const PanelLayout& layout);
 
     void drawPanelText(SDL_Renderer* renderer, const Colonize::Font* font, const std::string& text,
                        const PanelLayout& layout, int localX, int localY, SDL_Color color,
@@ -252,8 +279,10 @@ private:
     float _cachedTextScaleX = 0.0f;
     float _cachedTextScaleY = 0.0f;
     bool _awaitingEndOfTurn = false;
-    TurnButton _turnButton;
-    bool _turnButtonHovered = false;
+    int _unitsAwaitingOrders = 0;
+    TurnButton _turnButton = TurnButton::Hidden;
+    std::vector<TurnTask> _turnNote;
+    SDL_Point _hoverPoint{-1, -1};
     int _foreignTurnOwner = -1;
     bool _canSkipForeignTurn = false;
 };
