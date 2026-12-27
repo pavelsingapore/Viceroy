@@ -254,8 +254,9 @@ void EntityRenderer::drawBadge(SDL_Renderer* renderer, const SDL_Rect& rect, int
         };
         return SDL_Color{channel(color.r), channel(color.g), channel(color.b), 255};
     };
-    const SDL_Color light = mix(fill, 255.0f, 0.28f);
-    const SDL_Color dark = mix(fill, 0.0f, 0.14f);
+    // Only the fill has the gradient. It gets lighter, not darker, so that the letter stands out all the way down.
+    const SDL_Color light = mix(fill, 255.0f, 0.45f);
+    const SDL_Color dark = fill;
     const auto x0 = static_cast<float>(inner.x);
     const auto y0 = static_cast<float>(inner.y);
     const auto x1 = static_cast<float>(inner.x + inner.w);
@@ -534,6 +535,8 @@ void EntityRenderer::renderUnitComposite(SDL_Renderer* renderer,
             const int glyphDstY = badgeScreenY + (badgeScreenH - drawGH) / 2;
             SDL_Rect glyphDstRect{glyphDstX, glyphDstY, drawGW, drawGH};
             HdArt::renderCopy(renderer, glyphTex, nullptr, &glyphDstRect);
+            // Thin smooth strokes let the fill shine through. A second pass gives them the full color of the frame.
+            if (smoothGlyph) HdArt::renderCopy(renderer, glyphTex, nullptr, &glyphDstRect);
         }
     }
 
