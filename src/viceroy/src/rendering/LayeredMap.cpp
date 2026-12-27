@@ -482,6 +482,29 @@ float irregularCoast(float share, float wobble, float broad) {
                        std::min(1.0f, 5.0f * std::max(0.0f, 1.0f - share));
 }
 
+/**
+ * Settlements are wider than a tile and would stand in the water on a narrow coast. This is the
+ * distance from the waterline of the ground kept dry below one, for a point relative to its tile.
+ */
+float settlementGround(float x, float y) {
+    constexpr float kHalfWidth = 0.64f; // the pictures are 21 pixels wide on tiles of 16
+    constexpr float kHalfHeight = 0.36f;
+    constexpr float kCenterY = 0.62f; // roofs may reach over the water, walls may not
+    constexpr float kCorner = 0.20f;
+    constexpr float kMargin = 0.07f;
+    const float dx = std::abs(x - 0.5f) - kHalfWidth + kCorner;
+    const float dy = std::abs(y - kCenterY) - kHalfHeight + kCorner;
+    const float outside = std::hypot(std::max(dx, 0.0f), std::max(dy, 0.0f)) + std::min(std::max(dx, dy), 0.0f) - kCorner;
+    return kMargin - outside;
+}
+
+/** The larger of two distances, with a smooth bend where they meet. */
+float smoothMax(float a, float b) {
+    constexpr float kBend = 0.16f;
+    const float h = std::max(kBend - std::abs(a - b), 0.0f) / kBend;
+    return std::max(a, b) + 0.25f * kBend * h * h;
+}
+
 /** Width of the beach here, in tiles: from almost nothing to a quarter of a tile. */
 float beachWidth(const NoisePoint& at, const NoiseSet& noise) {
     const float wide = std::clamp(0.5f + 0.28f * at.sample(noise.patchA), 0.0f, 1.0f);
@@ -856,7 +879,14 @@ float seaDistanceAt(const LayeredMap::ChunkInput& input, float x, float y, int f
         }
     }
     const NoisePoint at(static_cast<float>(firstTileX) + x, static_cast<float>(firstTileY) + y);
-    return distanceFromShare(irregularCoast(share, at.sample(noiseSet().wobble), at.sample(noiseSet().broad)));
+    float distance = distanceFromShare(irregularCoast(share, at.sample(noiseSet().wobble), at.sample(noiseSet().broad)));
+    for (int j = ty - 1; j <= ty + 1; ++j) {
+        for (int i = tx - 1; i <= tx + 1; ++i) {
+            if (tileAt(input, i, j).settlement == 0) continue;
+            distance = smoothMax(distance, settlementGround(x - static_cast<float>(i), y - static_cast<float>(j)));
+        }
+    }
+    return distance;
 }
 
 /** Put a straight-alpha sprite on a premultiplied canvas. With `shore`, nothing lands on water. */
@@ -1080,6 +1110,12 @@ SDLUtil::RgbaImage paintMapChunk(const LayeredMap::Art& art, const LayeredMap::C
                     float coastal = 0.0f; // 1 at the sea, 0 up the river
                     if (atWater) {
                         if (anyWater) fromSea = anyLand ? distanceFromShare(irregularCoast(shape, wobble, broad)) : -kFarInland;
+                        for (size_t k = 0; anyWater && k < near.size(); ++k) {
+                            if (near[k]->settlement == 0) continue;
+                            const float x = (static_cast<float>(px) + 0.5f) * pixel + 1.0f - static_cast<float>(k % 3);
+                            const float y = (static_cast<float>(py) + 0.5f) * pixel + 1.0f - static_cast<float>(k / 3);
+                            fromSea = smoothMax(fromSea, settlementGround(x, y) + 0.02f * wobble);
+                        }
                         if (anyRiver && !rivers.empty()) {
                             // A river widens into a funnel where it reaches the sea.
                             const float open = 1.0f - std::clamp((shape - 0.5f) / 0.45f, 0.0f, 1.0f);
@@ -1658,6 +1694,15 @@ LayeredMap::ChunkInput LayeredMap::readTiles(const GameState& gameState, int chu
             }
         }
     }
+    const auto addSettlement = [&](int x, int y) {
+        const int i = x - chunkX * kChunkTiles + kMargin;
+        const int j = y - chunkY * kChunkTiles + kMargin;
+        if (i < 0 || j < 0 || i >= kInputTiles || j >= kInputTiles) return;
+        Tile& tile = input[static_cast<size_t>(j * kInputTiles + i)];
+        if (tile.isLand() && !tile.hidden) tile.settlement = 1;
+    };
+    for (const auto& colony : gameState.getColonies()) addSettlement(colony.x, colony.y);
+    for (const auto& village : gameState.getTribes()) addSettlement(village.x, village.y);
     return input;
 }
 

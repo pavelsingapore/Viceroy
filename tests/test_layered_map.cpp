@@ -62,6 +62,29 @@ void testTileCentersShowTheirTerrain() {
     std::cout << "  tile centers show their own terrain\n";
 }
 
+/** The walls of a settlement stand on dry ground even where its tile is the only land. */
+void testSettlementsStandOnLand() {
+    constexpr int tilePixels = 64;
+    const auto art = Viceroy::makeFlatMapArt(tilePixels);
+    for (int round = 0; round < 20; ++round) {
+        LayeredMap::ChunkInput input{};
+        for (auto& tile : input) tile.ground = 10;
+        auto& home = input[static_cast<size_t>((LayeredMap::kMargin + 3) * LayeredMap::kInputTiles + LayeredMap::kMargin + 3)];
+        home.ground = 4;
+        home.settlement = 1;
+        const auto image = Viceroy::paintMapChunk(*art, input, round, 2 * round);
+        for (const float x : {-0.10f, 0.2f, 0.5f, 0.8f, 1.10f}) {
+            for (const float y : {0.45f, 0.7f, 0.95f}) {
+                assert(image.at(static_cast<int>((3.0f + x) * tilePixels), static_cast<int>((3.0f + y) * tilePixels))[3] == 255);
+            }
+        }
+        for (const auto& [x, y] : {std::pair{2, 3}, {4, 3}, {3, 2}, {3, 4}}) { // the sea around it stays sea
+            assert(center(image, tilePixels, x, y)[3] < 255);
+        }
+    }
+    std::cout << "  settlements stand on land\n";
+}
+
 void testUnexploredTilesStayHidden() {
     uint32_t random = 77;
     const auto art = Viceroy::makeFlatMapArt(32);
@@ -185,6 +208,7 @@ void testReplacementKeepsOriginalSize() {
 int main(int, char**) {
     std::cout << "Layered map tests\n";
     testTileCentersShowTheirTerrain();
+    testSettlementsStandOnLand();
     testUnexploredTilesStayHidden();
     testChunksJoinWithoutSeam();
     testResize();

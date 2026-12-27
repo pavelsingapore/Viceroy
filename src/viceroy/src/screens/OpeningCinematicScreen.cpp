@@ -100,6 +100,9 @@ void OpeningCinematicScreen::loadShipPath() {
 
 void OpeningCinematicScreen::onEnter() {
     _currentTimelineFrame = 0;
+    const auto logo = _assetManager ? _assetManager->loadSpriteSheet("MPSLOGO.SS") : nullptr;
+    const auto name = _assetManager ? _assetManager->loadSpriteSheet("MPSNAME.SS") : nullptr;
+    _logoFrame = logo && name && logo->getSpriteCount() > 0 && name->getSpriteCount() > 0 ? 0 : kLogoEnds;
     _timeAccumulator = 0.0f;
     _elapsedTotalTime = 0.0f;
     _isFinished = false;
@@ -127,8 +130,8 @@ void OpeningCinematicScreen::onEnter() {
         }
     }
     
-    // AUDIO TRIGGER: Start opening theme music track
-    playMusic(MusicTrack::OpeningVoyage);
+    // AUDIO TRIGGER: Start opening theme music track (after the logo, so that it stays in step with the film)
+    if (_logoFrame >= kLogoEnds) playMusic(MusicTrack::OpeningVoyage);
 }
 
 void OpeningCinematicScreen::onExit() {
@@ -262,6 +265,10 @@ ScreenResult OpeningCinematicScreen::update(float deltaTime) {
     
     while (_timeAccumulator >= framePeriod) {
         _timeAccumulator -= framePeriod;
+        if (_logoFrame < kLogoEnds) {
+            if (++_logoFrame == kLogoEnds) playMusic(MusicTrack::OpeningVoyage);
+            continue;
+        }
         _currentTimelineFrame++;
         
         updateTimeline(_currentTimelineFrame);
@@ -276,14 +283,50 @@ ScreenResult OpeningCinematicScreen::update(float deltaTime) {
         }
     }
     
-    _compositor.update(deltaTime);
+    if (_logoFrame >= kLogoEnds) _compositor.update(deltaTime);
     return ScreenResult::Continue;
+}
+
+void OpeningCinematicScreen::renderLogo(SDL_Renderer* renderer) {
+    int screenW = 0, screenH = 0;
+    getScreenSize(renderer, screenW, screenH);
+    const SDL_Rect viewRect = _compositor.calculateViewport(screenW, screenH);
+    const SDL_Rect screenRect{0, 0, screenW, screenH};
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderFillRect(renderer, &screenRect);
+
+    const auto draw = [&](const char* file, int frame) {
+        const auto sheet = _assetManager->loadSpriteSheet(file);
+        if (!sheet || sheet->getSpriteCount() == 0) return;
+        SpriteTrack track;
+        track.useAnchors = true;
+        track.startFrame = track.currentFrame = std::min(frame, static_cast<int>(sheet->getSpriteCount()) - 1);
+        track.endFrame = track.startFrame;
+        track.render(renderer, *sheet, viewRect, static_cast<float>(viewRect.w) / 320.0f, static_cast<float>(viewRect.h) / 200.0f);
+    };
+    // A quarter turn brings the next side to the front. The first and the last picture are the same side,
+    // so the turn goes on from the second one; three of them end on the last picture.
+    constexpr int kTurn = 15;
+    const int turned = std::min(_logoFrame, 3 * kTurn);
+    draw("MPSLOGO.SS", turned == 3 * kTurn ? kTurn : turned % kTurn);
+    if (_logoFrame >= kNameAppears) draw("MPSNAME.SS", _logoFrame - kNameAppears);
+
+    if (_logoFrame > kLogoFades) {
+        const int dark = 255 * (_logoFrame - kLogoFades) / (kLogoEnds - kLogoFades);
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, static_cast<uint8_t>(std::min(255, dark)));
+        SDL_RenderFillRect(renderer, &screenRect);
+    }
 }
 
 void OpeningCinematicScreen::render(SDL_Renderer* renderer) {
     assert(renderer != nullptr && "OpeningCinematicScreen::render called with null renderer");
     setRenderer(renderer);
     if (!_assetManager) return;
+    if (_logoFrame < kLogoEnds) {
+        renderLogo(renderer);
+        return;
+    }
     
     int screenW = 0, screenH = 0;
     getScreenSize(renderer, screenW, screenH);

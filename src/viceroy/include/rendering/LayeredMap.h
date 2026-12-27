@@ -70,7 +70,7 @@ public:
         uint8_t riverMouths = 0;   // PhysConnection bits that lead into the sea
         uint8_t roadHub = 0;
         uint8_t roadLinks = 0;     // bit n = PhysRoad::North + n
-        uint8_t reserved = 0;
+        uint8_t settlement = 0;    // 1 below a colony or a native village
         int16_t forest = -1;       // PHYS0.SS indices, -1 for none
         int16_t relief = -1;
         int16_t improvement = -1;

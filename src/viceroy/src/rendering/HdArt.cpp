@@ -130,6 +130,23 @@ void detach(SDL_Texture* texture) {
 
 namespace {
 
+/** Resource icons are shown a little smaller than their art, around the middle of the tile. */
+SDLUtil::RgbaImage shrink(const SDLUtil::RgbaImage& image) {
+    constexpr float kResourceScale = 0.9f;
+    const auto scaled = [](int length) {
+        return std::max(1, static_cast<int>(std::lround(kResourceScale * static_cast<float>(length))));
+    };
+    const auto small = SDLUtil::resizeImage(image, scaled(image.width), scaled(image.height));
+    SDLUtil::RgbaImage out = image;
+    std::fill(out.pixels.begin(), out.pixels.end(), uint8_t{0});
+    const int left = (image.width - small.width) / 2;
+    const int top = (image.height - small.height) / 2;
+    for (int y = 0; y < small.height; ++y) {
+        std::copy_n(small.at(0, y), static_cast<size_t>(small.width) * 4, out.at(left, top + y));
+    }
+    return out;
+}
+
 /** Resources lie on forests and fields of their own color; a thin black line keeps them apart. */
 SDLUtil::RgbaImage withOutline(const SDLUtil::RgbaImage& image) {
     const float radius = 0.021f * static_cast<float>(image.width); // about one screen pixel at normal zoom
@@ -389,10 +406,12 @@ std::optional<SDLUtil::RgbaImage> loadSprite(const std::string& root, const std:
     std::string number = std::to_string(index);
     number.insert(0, number.size() < 3 ? 3 - number.size() : 0, '0');
     auto image = loadIfPresent(std::filesystem::path(root) / "sprites" / stem(sheetFile) / (number + suffix + ".png"));
-    // Resources on land. The fish is left out: its rings belong to the water.
-    const bool resource = stem(sheetFile) == "PHYS0" && index >= Colonize::PhysBase::Resource &&
-                          index <= Colonize::PhysSpecial::LostCityRumour && index != kFishSprite;
-    return image && resource ? withOutline(*image) : image;
+    const bool onMap = stem(sheetFile) == "PHYS0" && index >= Colonize::PhysBase::Resource &&
+                       index <= Colonize::PhysSpecial::LostCityRumour;
+    if (!image || !onMap) return image;
+    if (index != Colonize::PhysSpecial::LostCityRumour) image = shrink(*image);
+    // The fish has no outline: its rings belong to the water.
+    return index == kFishSprite ? image : withOutline(*image);
 }
 
 std::optional<SDLUtil::RgbaImage> loadMapArt(const std::string& root, const std::string& name, int variant) {

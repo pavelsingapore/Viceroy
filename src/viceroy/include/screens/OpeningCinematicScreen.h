@@ -50,9 +50,16 @@ private:
     void initTimelineEvents();
     void loadShipPath();
     void updateTimeline(int frame);
+    void renderLogo(SDL_Renderer* renderer);
 
     std::function<void()> _onFinished;
     
+    // The company logo turns on a black screen before the timeline starts (MPSLOGO.SS, MPSNAME.SS).
+    static constexpr int kNameAppears = 15;   // the cube has made its first quarter turn
+    static constexpr int kLogoFades = 78;     // the cube rests, the name has been read
+    static constexpr int kLogoEnds = 88;
+    int _logoFrame = 0;
+
     float _timeAccumulator = 0.0f;
     float _elapsedTotalTime = 0.0f;
     float _frameRate = 16.0f;           // Master timeline frame rate (~16 FPS)
