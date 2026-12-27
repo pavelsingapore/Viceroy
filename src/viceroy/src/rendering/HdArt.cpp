@@ -92,8 +92,9 @@ void attach(SDL_Renderer* renderer, SDL_Texture* texture, const SDLUtil::RgbaIma
         return;
     }
     const int scale = maxUsefulScale(renderer);
-    int width = std::min(image.width, replacement.originalWidth * scale);
-    int height = std::min(image.height, replacement.originalHeight * scale);
+    // Sprites at 16 times the original can have a margin around the original frame, which needs its share too.
+    int width = std::min(image.width, std::max(replacement.originalWidth, image.width / 16) * scale);
+    int height = std::min(image.height, std::max(replacement.originalHeight, image.height / 16) * scale);
     SDL_RendererInfo info{};
     if (SDL_GetRendererInfo(renderer, &info) == 0) {
         if (info.max_texture_width > 0) width = std::min(width, info.max_texture_width);

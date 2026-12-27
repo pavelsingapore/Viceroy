@@ -31,6 +31,7 @@ struct SpriteTrack {
     float frameDuration = 1.0f / 15.0f;     // Seconds per frame
     float elapsedTime = 0.0f;               // Seconds accumulated on current frame
     float initialDelay = 0.0f;              // Delay before track starts animating
+    float repeatDelay = 0.0f;               // Pause before each further loop; the track is hidden meanwhile
     
     bool active = true;                     // Whether track is running
     bool visible = true;                    // Whether track is rendered

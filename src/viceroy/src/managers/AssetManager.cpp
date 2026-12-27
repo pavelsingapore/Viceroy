@@ -1,8 +1,12 @@
 #include "AssetManager.h"
 #include "TextureUtils.h"
 #include "rendering/LayeredMap.h"
+#include <algorithm>
 #include <fstream>
+#include <future>
 #include <iostream>
+#include <optional>
+#include <thread>
 
 namespace Viceroy {
 
@@ -76,6 +80,17 @@ static SDLUtil::RgbaImage toImage(const std::vector<uint8_t>& pixels, int width,
     }
     SDL_FreeSurface(surface);
     return image;
+}
+
+/** Original pixels by which film art at 16 or 8 times the original size is larger on every side. */
+static int filmArtMargin(const SDLUtil::RgbaImage& art, int width, int height) {
+    for (const int scale : {16, 8}) {
+        const int margin = (art.width / scale - width) / 2;
+        if (margin >= 0 && art.width == scale * (width + 2 * margin) && art.height == scale * (height + 2 * margin)) {
+            return margin;
+        }
+    }
+    return 0;
 }
 
 /** The films and the signature have hundreds of small frames; without art of their own they are smoothed. */
@@ -248,7 +263,19 @@ std::shared_ptr<const CachedSpriteSheet> AssetManager::loadSpriteSheet(const std
         const bool trackWaterCycle = isWaterCycledSpriteSheet(filename) && _waterColorCycle.hasActiveBands();
         Colonize::Palette effectivePalette = trackWaterCycle ? getEffectiveMapPalette(palette) : *palette;
 
+        // Films have many large frames. Reading some at a time in parallel keeps the wait and the memory small.
+        const size_t batch = isFilmSheet(filename) ? std::clamp<size_t>(std::thread::hardware_concurrency(), 1, 8) : 1;
+        std::vector<std::future<std::optional<SDLUtil::RgbaImage>>> art;
+
         for (size_t i = 0; i < spriteSheetData->getSpriteCount(); ++i) {
+            if (i % batch == 0) {
+                art.clear();
+                for (size_t k = i; k < std::min(i + batch, spriteSheetData->getSpriteCount()); ++k) {
+                    art.push_back(std::async(batch > 1 ? std::launch::async : std::launch::deferred, [this, &filename, k] {
+                        return HdArt::loadSprite(getHdArtPath(), filename, k);
+                    }));
+                }
+            }
             const auto& sprite = spriteSheetData->getSprite(i);
             int width = sprite.getWidth();
             int height = sprite.getHeight();
@@ -272,15 +299,9 @@ std::shared_ptr<const CachedSpriteSheet> AssetManager::loadSpriteSheet(const std
             spriteTexture.width = width;
             spriteTexture.height = height;
             if (texture) {
-                if (const auto hd = HdArt::loadSprite(getHdArtPath(), filename, i)) {
+                if (const auto hd = art[i % batch].get()) {
                     HdArt::attach(_renderer, texture, *hd);
-                    if (isFilmSheet(filename)) {
-                        // Art at 16 times the original may have the same margin on all sides.
-                        const int margin = (hd->width / 16 - width) / 2;
-                        if (margin > 0 && hd->width == 16 * (width + 2 * margin) && hd->height == 16 * (height + 2 * margin)) {
-                            spriteTexture.artMargin = margin;
-                        }
-                    }
+                    if (isFilmSheet(filename)) spriteTexture.artMargin = filmArtMargin(*hd, width, height);
                     if (filename == "ICONS.SS" && !isShipIcon(i)) HdArt::attachShadow(_renderer, texture, *hd);
                 } else if (isFilmSheet(filename) && !getHdArtPath().empty()) {
                     auto original = toImage(pixels, width, height, effectivePalette, false, transparentGray);

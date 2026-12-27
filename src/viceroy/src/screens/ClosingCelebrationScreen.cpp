@@ -13,17 +13,17 @@ void ClosingCelebrationScreen::initConcurrentLayers() {
     _compositor.setBackgroundPicture("CLOS-BKG.PIK");
     _compositor.clearTracks();
     
-    // Order and start frames from CLOSING.TXT. Every frame knows its own place in the picture.
+    // Order and delays (before each loop) from CLOSING.TXT. Every frame knows its own place in the picture.
     struct Layer {
         const char* sheet;
         int seriesId;
-        int startFrame;
+        int delay;
     };
     constexpr float kFramesPerSecond = 16.0f; // as in the opening
     constexpr Layer kLayers[] = {
         {"CLOS-FWK.SS", 4, 0},   // fireworks
         {"CLOS-BEL.SS", 6, 0},   // Liberty Bell
-        {"CLOS-ROC.SS", 5, 100}, // rocket
+        {"CLOS-ROC.SS", 5, 100}, // a stone hits the sign of the inn
         {"CLOS-HAT.SS", 0, 16},  // hat thrown into the air
         {"CLOS-LDY.SS", 1, 0},
         {"CLOS-MAN.SS", 2, 0},
@@ -40,7 +40,7 @@ void ClosingCelebrationScreen::initConcurrentLayers() {
         track.endFrame = sheet->getSpriteCount() - 1;
         track.repeatCount = -1;
         track.frameDuration = 1.0f / kFramesPerSecond;
-        track.initialDelay = static_cast<float>(layer.startFrame) / kFramesPerSecond;
+        track.initialDelay = track.repeatDelay = static_cast<float>(layer.delay) / kFramesPerSecond;
         track.reset();
         if (layer.seriesId == 4) {
             // A bang for each of the bursts in the drawn sequence.

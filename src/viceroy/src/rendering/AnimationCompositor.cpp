@@ -47,6 +47,11 @@ void SpriteTrack::update(float deltaTime) {
                 break;
             } else {
                 currentFrame = startFrame;
+                if (repeatDelay > 0.0f) {
+                    initialDelay = repeatDelay;
+                    elapsedTime = 0.0f;
+                    break;
+                }
             }
         } else {
             currentFrame = nextFrame;
