@@ -266,7 +266,11 @@ ScreenResult OpeningCinematicScreen::update(float deltaTime) {
     while (_timeAccumulator >= framePeriod) {
         _timeAccumulator -= framePeriod;
         if (_logoFrame < kLogoEnds) {
-            if (++_logoFrame == kLogoEnds) playMusic(MusicTrack::OpeningVoyage);
+            if (++_logoFrame == kLogoEnds) {
+                playMusic(MusicTrack::OpeningVoyage);
+                _assetManager->unloadSpriteSheet("MPSLOGO.SS"); // large, and not shown again
+                _assetManager->unloadSpriteSheet("MPSNAME.SS");
+            }
             continue;
         }
         _currentTimelineFrame++;
@@ -386,11 +390,14 @@ void OpeningCinematicScreen::render(SDL_Renderer* renderer) {
                 if (tex) {
                     int sw = 0, sh = 0;
                     SDL_QueryTexture(tex, nullptr, nullptr, &sw, &sh);
+                    const int margin = sheet->sprites[static_cast<size_t>(credit.sprite)].artMargin;
+                    sw += 2 * margin;
+                    sh += 2 * margin;
                     SDL_Rect dst;
                     dst.w = static_cast<int>(sw * scaleX);
                     dst.h = static_cast<int>(sh * scaleY);
                     dst.x = viewRect.x + (viewRect.w - dst.w) / 2;
-                    dst.y = viewRect.y + static_cast<int>(164 * scaleY);
+                    dst.y = viewRect.y + static_cast<int>((164 - margin) * scaleY);
                     HdArt::renderCopy(renderer, tex, nullptr, &dst);
                 }
             }

@@ -62,4 +62,4 @@ The original `.FF` fonts still decide the line height, the colors and the greate
 
 `layered_map_tests` checks that each tile shows its own terrain, that hidden tiles stay hidden, that chunks join without a seam, and that replaced images keep their original size.
 
-The opening, the victory celebration and the signature consist of hundreds of small frames (`OPEN*`, `CLOS-*`, `DEC-*`, `MPS*`). Frames without a file are enlarged smoothly by `HdArt::smoothOriginal`, and so are pictures (`*.PIK`) without a file. All other sprites without a file stay as they are.
+The opening, the victory celebration and the signature consist of hundreds of small frames (`OPEN*`, `CLOS-*`, `DEC-*`, `MPS*`). Frames without a file are enlarged smoothly by `HdArt::smoothOriginal`, and so are pictures (`*.PIK`) without a file. All other sprites without a file stay as they are. Frames of these sheets drawn at exactly 16 times the original may be larger than the 1994 frame by the same margin on all sides, so that nothing is cut off at the old edges; positions and the step from letter to letter stay those of the original frame.

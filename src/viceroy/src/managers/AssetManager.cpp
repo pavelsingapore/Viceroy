@@ -274,6 +274,13 @@ std::shared_ptr<const CachedSpriteSheet> AssetManager::loadSpriteSheet(const std
             if (texture) {
                 if (const auto hd = HdArt::loadSprite(getHdArtPath(), filename, i)) {
                     HdArt::attach(_renderer, texture, *hd);
+                    if (isFilmSheet(filename)) {
+                        // Art at 16 times the original may have the same margin on all sides.
+                        const int margin = (hd->width / 16 - width) / 2;
+                        if (margin > 0 && hd->width == 16 * (width + 2 * margin) && hd->height == 16 * (height + 2 * margin)) {
+                            spriteTexture.artMargin = margin;
+                        }
+                    }
                     if (filename == "ICONS.SS" && !isShipIcon(i)) HdArt::attachShadow(_renderer, texture, *hd);
                 } else if (isFilmSheet(filename) && !getHdArtPath().empty()) {
                     auto original = toImage(pixels, width, height, effectivePalette, false, transparentGray);

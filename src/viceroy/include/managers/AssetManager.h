@@ -21,6 +21,7 @@ struct CachedTexture {
     SDL_Texture* texture = nullptr;
     int width = 0;
     int height = 0;
+    int artMargin = 0; // original pixels by which the replacement art is larger on every side
     
     ~CachedTexture() {
         reset();
@@ -39,7 +40,7 @@ struct CachedTexture {
     CachedTexture(const CachedTexture&) = delete;
     CachedTexture& operator=(const CachedTexture&) = delete;
     CachedTexture(CachedTexture&& other) noexcept 
-        : texture(other.texture), width(other.width), height(other.height) {
+        : texture(other.texture), width(other.width), height(other.height), artMargin(other.artMargin) {
         other.texture = nullptr;
     }
     CachedTexture& operator=(CachedTexture&& other) noexcept {
@@ -48,6 +49,7 @@ struct CachedTexture {
             texture = other.texture;
             width = other.width;
             height = other.height;
+            artMargin = other.artMargin;
             other.texture = nullptr;
         }
         return *this;

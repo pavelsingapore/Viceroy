@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The main menu can show its title as a separate transparent picture (`hd/pictures/OPENMENU_TITLE.png`).
 - Added the departure film of the original game: a new game opens with the ten pictures of the ship leaving the home port and their captions (`LEVN0001.PIK` to `LEVN0010.PIK`, `GAME.TXT` `@BUILD1` to `@BUILD10`), with cross-fades. Any key or click skips it.
 - The opening starts with the turning company logo and its name (`MPSLOGO.SS`, `MPSNAME.SS`), as in the original game. Any key or click skips it together with the opening.
+- Replacement frames of the films and of the handwriting may be larger than the original frame (see `docs/hd-art.md`), so that nothing is cut off at its edges.
 - With `hd_art` on, the ground reaches out below colonies and native villages, so that they no longer stand in the water on narrow coasts.
 - Text is drawn with a smooth outline font (Alegreya Sans Bold, `fonts/`; Caudex Bold for the map and the tutorial) at screen resolution while `hd_art` is on. Its letters are slightly smaller than those of the original pixel fonts, with the same colors, and no text is wider than before. The pixel fonts return when `hd_art` is off or the font file is missing.
 - Added the `export_art` tool, which writes the original images in the `hd` folder layout.

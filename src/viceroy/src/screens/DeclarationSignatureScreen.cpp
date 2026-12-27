@@ -8,6 +8,19 @@
 
 namespace Viceroy {
 
+namespace {
+
+/** One frame of handwriting. New art reaches over its neighbours, so it may have a margin around the 1994 frame. */
+void drawStroke(SDL_Renderer* renderer, const CachedTexture& frame, int originX, int originY, int x, int y, float scale) {
+    const int margin = frame.artMargin;
+    const auto edge = [scale](int position) { return static_cast<int>(static_cast<float>(position) * scale); };
+    const SDL_Rect dst{originX + edge(x - margin), originY + edge(y - margin),
+                       edge(frame.width + 2 * margin), edge(frame.height + 2 * margin)};
+    HdArt::renderCopy(renderer, frame.texture, nullptr, &dst);
+}
+
+} // namespace
+
 std::string DeclarationSignatureScreen::getLetterAssetPath(char c) {
     if (std::isupper(static_cast<unsigned char>(c))) {
         char upper = static_cast<char>(c);
@@ -251,17 +264,8 @@ void DeclarationSignatureScreen::render(SDL_Renderer* renderer) {
         auto sheet = _assetManager ? _assetManager->loadSpriteSheet(letter.assetPath) : nullptr;
         size_t frameToDraw = letter.completed ? (letter.totalFrames > 0 ? letter.totalFrames - 1 : 0) : letter.currentFrame;
         if (sheet && frameToDraw < sheet->getSpriteCount()) {
-            SDL_Texture* tex = sheet->getSprite(frameToDraw);
-            if (tex) {
-                int sw = 0, sh = 0;
-                SDL_QueryTexture(tex, nullptr, nullptr, &sw, &sh);
-                SDL_Rect dst;
-                dst.x = originX + static_cast<int>(letter.posX * scale);
-                dst.y = originY + static_cast<int>((letter.posY + 2) * scale);
-                dst.w = static_cast<int>(sw * scale);
-                dst.h = static_cast<int>(sh * scale);
-                HdArt::renderCopy(renderer, tex, nullptr, &dst);
-            }
+            const CachedTexture& frame = sheet->sprites[frameToDraw];
+            if (frame.texture) drawStroke(renderer, frame, originX, originY, letter.posX, letter.posY + 2, scale);
         }
     }
     
@@ -270,17 +274,8 @@ void DeclarationSignatureScreen::render(SDL_Renderer* renderer) {
         auto sheet = _assetManager ? _assetManager->loadSpriteSheet(_squiggleAsset) : nullptr;
         size_t sqigFrameToDraw = _isSquiggleFinished ? (_squiggleTotalFrames > 0 ? _squiggleTotalFrames - 1 : 0) : _squiggleFrame;
         if (sheet && sqigFrameToDraw < sheet->getSpriteCount()) {
-            SDL_Texture* tex = sheet->getSprite(sqigFrameToDraw);
-            if (tex) {
-                int sw = 0, sh = 0;
-                SDL_QueryTexture(tex, nullptr, nullptr, &sw, &sh);
-                SDL_Rect dst;
-                dst.x = originX + static_cast<int>(_squiggleX * scale);
-                dst.y = originY + static_cast<int>((_squiggleY + 2) * scale);
-                dst.w = static_cast<int>(sw * scale);
-                dst.h = static_cast<int>(sh * scale);
-                HdArt::renderCopy(renderer, tex, nullptr, &dst);
-            }
+            const CachedTexture& frame = sheet->sprites[sqigFrameToDraw];
+            if (frame.texture) drawStroke(renderer, frame, originX, originY, _squiggleX, _squiggleY + 2, scale);
         }
     }
 }

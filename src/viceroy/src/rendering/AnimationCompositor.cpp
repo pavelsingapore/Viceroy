@@ -96,6 +96,13 @@ void SpriteTrack::render(SDL_Renderer* renderer, const CachedSpriteSheet& sprite
         return;
     }
     
+    // New art may reach beyond the 1994 frame.
+    const int margin = spriteSheet.sprites[currentFrame].artMargin;
+    drawX -= margin;
+    drawY -= margin;
+    spriteW += 2 * margin;
+    spriteH += 2 * margin;
+
     SDL_Rect dstRect;
     dstRect.x = viewportRect.x + static_cast<int>(std::lround(static_cast<float>(drawX) * scaleX));
     dstRect.y = viewportRect.y + static_cast<int>(std::lround(static_cast<float>(drawY) * scaleY));
