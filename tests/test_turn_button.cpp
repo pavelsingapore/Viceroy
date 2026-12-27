@@ -241,6 +241,31 @@ void test_note_leads_to_unfinished_work() {
   std::cout << "[PASS] test_note_leads_to_unfinished_work" << std::endl;
 }
 
+void test_units_line_selects_the_closest_unit() {
+  std::cout << "Testing the closest unit from the note..." << std::endl;
+  Game game(true);
+  auto &state = game.state();
+  auto &map = game.screen->getMapViewport();
+  state.getUnit(0)->x = 5;
+  state.getUnit(0)->y = 5;
+  state.getUnit(1)->x = 50;
+  state.getUnit(1)->y = 60;
+  for (const int expected : {1, 0}) {
+    const auto unit = *state.getUnit(expected);
+    state.setActiveUnitIndex(-1);
+    map.centerOnTile(unit.x, unit.y);
+    game.clickButton();
+    game.clickNoteRow(0);
+    assert(state.getActiveUnitIndex() == expected);
+  }
+
+  // From the selected unit the line goes on to another one.
+  game.clickButton();
+  game.clickNoteRow(0);
+  assert(state.getActiveUnitIndex() == 1);
+  std::cout << "[PASS] test_units_line_selects_the_closest_unit" << std::endl;
+}
+
 void test_second_press_ends_the_turn_anyway() {
   std::cout << "Testing the second press of the turn button..." << std::endl;
   Game game(true);
@@ -337,6 +362,7 @@ int main() {
     return 0;
   }
   test_note_leads_to_unfinished_work();
+  test_units_line_selects_the_closest_unit();
   test_second_press_ends_the_turn_anyway();
   test_many_idle_colonies_share_a_line();
   test_status_lines_stay_below_the_button();

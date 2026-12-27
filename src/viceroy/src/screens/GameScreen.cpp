@@ -1090,11 +1090,9 @@ std::vector<SidePanelWidget::TurnTask> GameScreen::openTurnTasks() const {
 
   Task units{Task::Kind::Units};
   for (int i = 0; i < static_cast<int>(state.getUnits().size()); ++i) {
-    if (UnitActionSystem::isUnitMovable(state, i)) {
-      units.index = units.count == 0 ? i : units.index;
-      ++units.count;
-    }
+    units.count += UnitActionSystem::isUnitMovable(state, i) ? 1 : 0;
   }
+  units.index = findClosestMovableUnit();
 
   constexpr uint8_t kNoProject = 255;
   const auto *gameData = getGameData().get();
@@ -1125,6 +1123,35 @@ std::vector<SidePanelWidget::TurnTask> GameScreen::openTurnTasks() const {
     tasks.insert(tasks.end(), idleColonies.begin(), idleColonies.end());
   }
   return tasks;
+}
+
+int GameScreen::findClosestMovableUnit() const {
+  const GameState &state = *_gameState;
+  const float centerX =
+      _mapViewport.getScrollTileX() + _mapViewport.getVisibleTilesW() / 2.0f;
+  const float centerY =
+      _mapViewport.getScrollTileY() + _mapViewport.getVisibleTilesH() / 2.0f;
+  const int activeUnit = state.getActiveUnitIndex();
+  int closest = -1;
+  float closestDistance = 0.0f;
+  for (int i = 0; i < static_cast<int>(state.getUnits().size()); ++i) {
+    if (i == activeUnit || !UnitActionSystem::isUnitMovable(state, i)) {
+      continue;
+    }
+    const auto &unit = state.getUnits()[i];
+    const float distance = std::hypot(unit.x + 0.5f - centerX,
+                                      unit.y + 0.5f - centerY);
+    if (closest < 0 || distance < closestDistance) {
+      closest = i;
+      closestDistance = distance;
+    }
+  }
+  // The selected unit is only an answer when no other one is left.
+  if (closest < 0 && activeUnit >= 0 &&
+      UnitActionSystem::isUnitMovable(state, activeUnit)) {
+    return activeUnit;
+  }
+  return closest;
 }
 
 void GameScreen::updateSidePanelTurnState() {
@@ -1184,7 +1211,10 @@ bool GameScreen::handleTurnButtonEvent(const SDL_Event &event) {
       const auto task = _sidePanel.getTurnNote()[row];
       _turnNoteOpen = false;
       if (task.kind == SidePanelWidget::TurnTask::Kind::Units) {
-        activateNextMovableUnit();
+        const auto &unit = gameState().getUnits()[task.index];
+        gameState().setActiveUnitIndex(task.index);
+        gameState().setActiveUnitMapPosition(unit.x, unit.y);
+        showActivatedUnit(task.index);
       } else {
         openColonyConstruction(task.index);
       }
@@ -3590,16 +3620,7 @@ void GameScreen::activateNextMovableUnit() {
   }
   const int nextUnit = UnitActionSystem::focusNextMovableUnit(gameState());
   if (nextUnit >= 0) {
-    _canAutoEndTurn = true;
-    setAwaitingEndOfTurn(false);
-    const auto *u = gameState().getUnit(nextUnit);
-    if (u) {
-      _mapViewport.setSelectedTile(u->x, u->y);
-      _mapViewport.centerOnSelectedTile();
-      if (!_activeDialog) {
-        checkContextualTutorials(nextUnit);
-      }
-    }
+    showActivatedUnit(nextUnit);
   } else {
     if (_canAutoEndTurn && !gameState().isEndOfTurnEnabled() &&
         !isModernMapControls()) {
@@ -3609,6 +3630,19 @@ void GameScreen::activateNextMovableUnit() {
       return;
     }
     setAwaitingEndOfTurn(true);
+  }
+  _mapViewport.markMapDirty();
+}
+
+void GameScreen::showActivatedUnit(int unitIndex) {
+  _canAutoEndTurn = true;
+  setAwaitingEndOfTurn(false);
+  if (const auto *unit = gameState().getUnit(unitIndex)) {
+    _mapViewport.setSelectedTile(unit->x, unit->y);
+    _mapViewport.centerOnSelectedTile();
+    if (!_activeDialog) {
+      checkContextualTutorials(unitIndex);
+    }
   }
   _mapViewport.markMapDirty();
 }
