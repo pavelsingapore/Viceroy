@@ -110,6 +110,8 @@ SaveSlotInfo makeSlotFromSummary(
     info.filePath = summary.filePath;
     info.format = format;
     info.occupied = true;
+    std::error_code timeError;
+    info.modified = std::filesystem::last_write_time(summary.filePath, timeError);
     info.year = summary.year;
     info.autumn = summary.autumn;
     info.leaderName = summary.leaderName;
@@ -126,11 +128,6 @@ SaveSlotInfo makeSlotFromSummary(
     }
     return info;
 }
-
-struct DiscoveredVsvEntry {
-    SaveSlotInfo info;
-    std::filesystem::file_time_type mtime{};
-};
 
 } // namespace
 
@@ -201,7 +198,7 @@ std::vector<SaveSlotInfo> enumerateAllSaveSlots(
         std::error_code ec;
         const std::filesystem::path dirPath(vsvSavesPath);
         if (std::filesystem::exists(dirPath, ec) && std::filesystem::is_directory(dirPath, ec)) {
-            std::vector<DiscoveredVsvEntry> discovered;
+            std::vector<SaveSlotInfo> discovered;
             for (const auto& entry : std::filesystem::directory_iterator(dirPath, ec)) {
                 if (ec) {
                     break;
@@ -215,36 +212,32 @@ std::vector<SaveSlotInfo> enumerateAllSaveSlots(
                 }
                 SaveSlotSummary summary;
                 if (readSaveSlotSummary(entry.path().string(), summary) && summary.isVsv()) {
-                    DiscoveredVsvEntry item;
-                    item.info = makeSlotFromSummary(
+                    discovered.push_back(makeSlotFromSummary(
                         -1,
                         entry.path().filename().string(),
                         entry.path().stem().string(),
                         SaveFileFormat::ViceroyVsv,
                         summary,
                         gameData,
-                        labelManager);
-                    std::error_code timeEc;
-                    item.mtime = entry.last_write_time(timeEc);
-                    discovered.push_back(std::move(item));
+                        labelManager));
                 }
             }
 
             // Manual saves before rotating autosaves; newest first within each group,
             // tie-broken case-insensitively by filename.
             std::sort(discovered.begin(), discovered.end(),
-                      [](const DiscoveredVsvEntry& a, const DiscoveredVsvEntry& b) {
-                          if (a.info.isAutosave != b.info.isAutosave) {
-                              return !a.info.isAutosave;
+                      [](const SaveSlotInfo& a, const SaveSlotInfo& b) {
+                          if (a.isAutosave != b.isAutosave) {
+                              return !a.isAutosave;
                           }
-                          if (a.mtime != b.mtime) {
-                              return a.mtime > b.mtime;
+                          if (a.modified != b.modified) {
+                              return a.modified > b.modified;
                           }
-                          return toLowerAscii(a.info.filename) < toLowerAscii(b.info.filename);
+                          return toLowerAscii(a.filename) < toLowerAscii(b.filename);
                       });
 
             for (auto& item : discovered) {
-                saveSlots.push_back(std::move(item.info));
+                saveSlots.push_back(std::move(item));
             }
         }
     }

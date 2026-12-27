@@ -3,10 +3,9 @@
 #include "rendering/HdArt.h"
 #include "Screen.h"
 #include "MapViewportWidget.h"
-#include "colonize/Map.h"
 #include "rendering/EntityRenderer.h"
+#include "rendering/MapOverview.h"
 #include "rendering/RenderUtils.h"
-#include "rendering/TileRenderer.h"
 #include "game/FogOfWarSystem.h"
 #include "game/NativeSystem.h"
 
@@ -77,67 +76,7 @@ SDL_Color MiniMapWidget::getCellColor(int tileX, int tileY) const {
     if (!_gameState) {
         return _screen.getColor(PaletteIndex::Black);
     }
-
-    const int mapWidth = _gameState->getMapWidth();
-    const int mapHeight = _gameState->getMapHeight();
-
-    if (tileX < 0 || tileX >= mapWidth || tileY < 0 || tileY >= mapHeight) {
-        return _screen.getColor(PaletteIndex::Black);
-    }
-
-    // 1. Base terrain byte from GameState layer 0
-    const uint8_t terrainByte = _gameState->getTile(0, tileX, tileY).full;
-
-    // 2. Arctic check (map borders or Sea=0x18 with type 0)
-    if (TileRenderer::isArcticTile(terrainByte, tileY, mapHeight)) {
-        return _screen.getColor(PaletteIndex::MiniMapArctic);
-    }
-
-    // 3. Water check
-    const bool isWater = (terrainByte & Colonize::TerrainFeature::Sea) == Colonize::TerrainFeature::Sea;
-    if (isWater) {
-        const int seaType = terrainByte & Colonize::TerrainFeature::TerrainTypeMask;
-        if (seaType == 2) {
-            return _screen.getColor(PaletteIndex::MiniMapSeaLane);
-        }
-        return _screen.getColor(PaletteIndex::MiniMapOcean);
-    }
-
-    // 4. Land features
-    const bool hasMajorRiver = (terrainByte & Colonize::TerrainFeature::MajorRiver) == Colonize::TerrainFeature::MajorRiver;
-    const bool hasRiver = (terrainByte & Colonize::TerrainFeature::River) != 0;
-    const bool hasMountain = (terrainByte & Colonize::TerrainFeature::Mountain) != 0 && !hasMajorRiver;
-    const bool hasHills = (terrainByte & Colonize::TerrainFeature::Hills) != 0;
-    const bool hasForest = (terrainByte & Colonize::TerrainFeature::LightForest) != 0 ||
-                           (terrainByte & Colonize::TerrainFeature::HeavyForest) != 0;
-
-    const int baseTile = terrainByte & Colonize::TerrainFeature::TerrainTypeMask;
-
-    if (hasMountain) {
-        return _screen.getColor(PaletteIndex::MiniMapMountain);
-    }
-    if (hasHills) {
-        return _screen.getColor(PaletteIndex::MiniMapHills);
-    }
-    if (hasForest && baseTile != 1) { // Exclude desert cacti
-        return _screen.getColor(PaletteIndex::MiniMapForest);
-    }
-    if (hasMajorRiver || hasRiver) {
-        return _screen.getColor(PaletteIndex::MiniMapRiver);
-    }
-
-    // 5. Base land terrain type
-    switch (baseTile) {
-        case 0: return _screen.getColor(PaletteIndex::MiniMapTundra);
-        case 1: return _screen.getColor(PaletteIndex::MiniMapDesert);
-        case 2: return _screen.getColor(PaletteIndex::MiniMapPlains);
-        case 3: return _screen.getColor(PaletteIndex::MiniMapPrairie);
-        case 4: return _screen.getColor(PaletteIndex::MiniMapGrassland);
-        case 5: return _screen.getColor(PaletteIndex::MiniMapSavannah);
-        case 6: return _screen.getColor(PaletteIndex::MiniMapMarsh);
-        case 7: return _screen.getColor(PaletteIndex::MiniMapSwamp);
-        default: return _screen.getColor(PaletteIndex::MiniMapGrassland);
-    }
+    return MapOverview::getTerrainColor(_screen, *_gameState, tileX, tileY);
 }
 
 void MiniMapWidget::updateSmoothTexture(SDL_Renderer* renderer) {
@@ -156,31 +95,7 @@ void MiniMapWidget::updateSmoothTexture(SDL_Renderer* renderer) {
             ground.pixels.push_back(static_cast<uint8_t>(pixel >> shift));
         }
     }
-    SDLUtil::RgbaImage image = HdArt::smoothOriginal(ground);
-
-    // Colonies, villages and units are round dots, a little larger than their tile.
-    const float cell = static_cast<float>(image.width) / static_cast<float>(kInteriorWidth);
-    const float radius = 0.62f * cell;
-    for (const Mark& mark : _marks) {
-        const float centerX = (static_cast<float>(mark.x) + 0.5f) * cell;
-        const float centerY = (static_cast<float>(mark.y) + 0.5f) * cell;
-        const int reach = static_cast<int>(std::ceil(radius + 1.0f));
-        const int fromX = std::max(0, static_cast<int>(centerX) - reach);
-        const int toX = std::min(image.width - 1, static_cast<int>(centerX) + reach);
-        const int fromY = std::max(0, static_cast<int>(centerY) - reach);
-        const int toY = std::min(image.height - 1, static_cast<int>(centerY) + reach);
-        for (int y = fromY; y <= toY; ++y) {
-            for (int x = fromX; x <= toX; ++x) {
-                const float distance = std::hypot(static_cast<float>(x) + 0.5f - centerX, static_cast<float>(y) + 0.5f - centerY);
-                const float cover = std::clamp(radius + 0.5f - distance, 0.0f, 1.0f);
-                uint8_t* pixel = image.at(x, y);
-                const uint8_t color[3] = {mark.color.r, mark.color.g, mark.color.b};
-                for (int c = 0; c < 3; ++c) {
-                    pixel[c] = static_cast<uint8_t>(static_cast<float>(pixel[c]) * (1.0f - cover) + static_cast<float>(color[c]) * cover + 0.5f);
-                }
-            }
-        }
-    }
+    const SDLUtil::RgbaImage image = MapOverview::smoothWithMarks(ground, _marks);
 
     if (!_smoothTexture) {
         _smoothTexture = HdArt::createTexture(renderer, image);
@@ -410,15 +325,7 @@ void MiniMapWidget::renderAt(SDL_Renderer* renderer, int outerScreenX, int outer
         }
     }
 
-    // Nation colors from NAMES.TXT:
-    // 0=England (Red), 1=France (Blue), 2=Spain (Yellow), 3=Netherlands (Orange)
-    const SDL_Color nationColors[4] = {
-        _screen.getColor(PaletteIndex::NationEngland),     // England (Palette index 12)
-        _screen.getColor(PaletteIndex::NationFrance),      // France (Palette index 9)
-        _screen.getColor(PaletteIndex::NationSpain),       // Spain (Palette index 14)
-        _screen.getColor(PaletteIndex::NationNetherlands)  // Netherlands (Palette index 13)
-    };
-
+    const auto nationColor = [this](int nation) { return MapOverview::getNationColor(_screen, nation); };
     const SDL_Color blackCol = _screen.getColor(PaletteIndex::Black);
     const SDL_Color privateerCol = _screen.getColor(PaletteIndex::BrownSelection);
 
@@ -446,7 +353,7 @@ void MiniMapWidget::renderAt(SDL_Renderer* renderer, int outerScreenX, int outer
                     // Priority 1: European Colonies
                     if (colonyGrid[winIdx] >= 0) {
                         const int nation = colonyGrid[winIdx] & 0x03;
-                        color = nationColors[nation];
+                        color = nationColor(nation);
                     }
                     // Priority 2: Indian Villages (tribal colors)
                     else if (villageGrid[winIdx] >= 0) {
@@ -464,7 +371,7 @@ void MiniMapWidget::renderAt(SDL_Renderer* renderer, int outerScreenX, int outer
                             color = _screen.getColor(tribeColorIdx);
                         } else {
                             const int nation = unitGrid[winIdx] & 0x03;
-                            color = nationColors[nation];
+                            color = nationColor(nation);
                         }
                     }
                     // Priority 4: Base Terrain & Features
@@ -472,7 +379,7 @@ void MiniMapWidget::renderAt(SDL_Renderer* renderer, int outerScreenX, int outer
                         color = getCellColor(tileX, tileY);
                     }
                     if (smooth && (colonyGrid[winIdx] >= 0 || villageGrid[winIdx] >= 0 || unitGrid[winIdx] != -1)) {
-                        _marks.push_back(Mark{px, py, color});
+                        _marks.push_back(MapOverview::Mark{px, py, color});
                         color = getCellColor(tileX, tileY);
                     }
                 }

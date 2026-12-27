@@ -29,7 +29,7 @@
 #include "rendering/DialogRenderer.h"
 #include "rendering/LabelManager.h"
 #include "screens/HallOfFameScreen.h"
-#include "screens/LoadGameScreen.h"
+#include "screens/SaveBrowserScreen.h"
 #include "screens/MainMenuScreen.h"
 #include "screens/NewGameScreen.h"
 #include "widgets/Dialog.h"
@@ -2735,7 +2735,7 @@ void test_main_menu_viceroy_options_and_campaign_disable() {
     assert(std::abs(mmSm.getScaleXForScreen(*mmScreen) - 1.0f) < 0.001f);
     mmSm.render(mmRend);
 
-    // 4. NewGameScreen and LoadGameScreen respect windowed_subscreens over
+    // 4. NewGameScreen and SaveBrowserScreen respect windowed_subscreens over
     // MainMenuScreen
     mmCfg.setUiScale(2);
     mmCfg.setWindowedSubScreensEnabled(false);
@@ -2770,8 +2770,8 @@ void test_main_menu_viceroy_options_and_campaign_disable() {
 
     mmCfg.setWindowedSubScreensEnabled(false);
     mmSm.applyDisplayConfig();
-    auto lgPtr = std::make_unique<Viceroy::LoadGameScreen>();
-    Viceroy::LoadGameScreen *lgScreen = lgPtr.get();
+    auto lgPtr = std::make_unique<Viceroy::SaveBrowserScreen>(Viceroy::SaveBrowserScreen::Mode::Load);
+    Viceroy::SaveBrowserScreen *lgScreen = lgPtr.get();
     mmSm.pushScreen(std::move(lgPtr));
     mmSm.applyPendingTransitions();
     assert(lgScreen->supportsWindowedSubScreen());

@@ -1360,6 +1360,9 @@ std::vector<SDL_Point> MovementSystem::findPath(
         bool operator>(const Node& other) const { return f > other.f; }
     };
 
+    // Among equally fast routes take the one with the fewest diagonal steps: it looks straight on the map.
+    // A route has far fewer steps than kCostUnit, so this never outweighs a real difference in cost.
+    constexpr int kCostUnit = 4096;
     const int mapW = state.getMapWidth();
     auto coordKey = [mapW](int x, int y) { return y * mapW + x; };
 
@@ -1369,7 +1372,7 @@ std::vector<SDL_Point> MovementSystem::findPath(
 
     const int startKey = coordKey(unit.x, unit.y);
     gScore[startKey] = 0;
-    const int startH = std::max(std::abs(static_cast<int>(unit.x) - targetX), std::abs(static_cast<int>(unit.y) - targetY));
+    const int startH = kCostUnit * std::max(std::abs(static_cast<int>(unit.x) - targetX), std::abs(static_cast<int>(unit.y) - targetY));
     openSet.push({unit.x, unit.y, 0, startH});
 
     const int dxs[] = {-1,  0,  1, -1, 1, -1, 0, 1};
@@ -1425,13 +1428,14 @@ std::vector<SDL_Point> MovementSystem::findPath(
             }
 
             const int stepCost = calculateMovementCost(state, gameData, unit, current.x, current.y, nx, ny);
-            const int tentativeG = current.g + stepCost;
+            const int diagonal = (dxs[i] != 0 && dys[i] != 0) ? 1 : 0;
+            const int tentativeG = current.g + stepCost * kCostUnit + diagonal;
             const int neighborKey = coordKey(nx, ny);
 
             if (gScore.find(neighborKey) == gScore.end() || tentativeG < gScore[neighborKey]) {
                 gScore[neighborKey] = tentativeG;
                 cameFrom[neighborKey] = {current.x, current.y};
-                const int h = std::max(std::abs(nx - targetX), std::abs(ny - targetY));
+                const int h = kCostUnit * std::max(std::abs(nx - targetX), std::abs(ny - targetY));
                 openSet.push({nx, ny, tentativeG, tentativeG + h});
             }
         }

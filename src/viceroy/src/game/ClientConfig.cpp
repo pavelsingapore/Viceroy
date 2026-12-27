@@ -285,6 +285,7 @@ bool ClientConfig::load(const std::string& path) {
     _subScreenScale = kDefaultSubScreenScale;
     _modernMapControls = true;
     _hdArt = true;
+    _turnReport = true;
     _masterVolume = 100;
     _musicVolume = 75;
     _sfxVolume = 75;
@@ -419,6 +420,10 @@ bool ClientConfig::load(const std::string& path) {
             if (auto b = parseBool(val)) {
                 _smoothMouseWheelZoom = *b;
             }
+        } else if (key == "turn_report") {
+            if (auto b = parseBool(val)) {
+                _turnReport = *b;
+            }
         } else if (key == "hd_art") {
             if (auto b = parseBool(val)) {
                 _hdArt = *b;
@@ -498,6 +503,8 @@ bool ClientConfig::save(const std::string& path) const {
             << "windowed_subscreens = " << (_windowedSubScreens ? "true" : "false") << "\n"
             << "subscreen_scale = " << _subScreenScale << "\n"
             << "hd_art = " << (_hdArt ? "true" : "false") << "\n"
+            << "\n[gameplay]\n"
+            << "turn_report = " << (_turnReport ? "true" : "false") << "\n"
             << "\n[controls]\n"
             << "modern_map_controls = " << (_modernMapControls ? "true" : "false") << "\n"
             << "edge_scroll = " << edgeScrollModeToString(_edgeScrollMode) << "\n"

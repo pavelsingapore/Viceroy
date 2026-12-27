@@ -10,6 +10,7 @@
 #include "game/CongressSystem.h"
 #include "game/HallOfFame.h"
 #include "game/OptionRegistry.h"
+#include "game/RoutePreview.h"
 #include "game/UnitSelectionDialog.h"
 #include "managers/AssetManager.h"
 #include "models/Colony.h"
@@ -31,6 +32,7 @@
 #include "screens/ReligiousAdviserScreen.h"
 #include "screens/ScoreScreen.h"
 #include "screens/TerrainInfoScreen.h"
+#include "screens/TurnReportScreen.h"
 
 #include <cassert>
 #include <cctype>
@@ -192,6 +194,12 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
     _dragActive = false;
     _dragArmed = false;
     endMapPan();
+    _hoverX = -1;
+    _hoverY = -1;
+  }
+  if (event.type == SDL_MOUSEMOTION) {
+    _hoverX = event.motion.x;
+    _hoverY = event.motion.y;
   }
 
   if (_mapPan.armed && (_activeDialog || _aiPlayback.active)) {
@@ -1000,6 +1008,7 @@ void GameScreen::render(SDL_Renderer *renderer) {
   int screenWidth = 320;
   int screenHeight = 200;
   getScreenSize(screenWidth, screenHeight);
+  updateRoutePreview();
   _mapViewport.render(renderer);
 
   int unitsAwaitingOrders = 0;
@@ -1412,6 +1421,9 @@ void GameScreen::reduce(const Action &action) {
   case ActionId::OpenIndianAdviserScreen:
     pushScreen(std::make_unique<IndianAdviserScreen>(gameState(),
                                                      getGameData().get()));
+    break;
+  case ActionId::OpenTurnReportScreen:
+    openTurnReportScreen();
     break;
   case ActionId::OpenScoreScreen:
     pushScreen(std::make_unique<ScoreScreen>(gameState(), getGameData().get()));
@@ -1973,6 +1985,72 @@ bool GameScreen::handleMapPanEvent(const SDL_Event &event) {
     return true;
   }
   return event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP;
+}
+
+void GameScreen::updateRoutePreview() {
+  RoutePreviewKey key;
+  auto *manager = getScreenManager();
+  const bool isOnTop = !manager || manager->getCurrentScreen() == this;
+  int tileX = 0;
+  int tileY = 0;
+  if (isOnTop && getGameData() && (isModernMapControls() || _dragActive) &&
+      !_mapPan.panning && !_activeDialog && !_pendingDialog &&
+      !_menu.isOpen() && !_aiPlayback.active && !_combatAnim.active &&
+      !_processingTurnAlerts && !_processingAutoMoves &&
+      !isUnitMoveAnimating() && gameState().getHeader().viewMode == 0 &&
+      _hoverX >= 0 &&
+      _mapViewport.screenPointToMapTile(_hoverX, _hoverY, tileX, tileY)) {
+    const int humanNation = gameState().getHumanPlayerIndex();
+    const int active = gameState().getActiveUnitIndex();
+    const auto *unit = gameState().getUnit(active);
+    const bool hasUnit =
+        unit && unit->type != 0xFF && !unit->isInEuropeOrTransit();
+    if (hasUnit && (unit->x != tileX || unit->y != tileY)) {
+      key.unitIndex = active;
+    } else if (humanNation >= 0) {
+      // Pointing at a unit that is on its way shows the rest of that way.
+      for (const int index :
+           getPlayerUnitsAtTile(gameState(), humanNation, tileX, tileY)) {
+        const auto *candidate = gameState().getUnit(index);
+        if (candidate && candidate->order == UnitActionSystem::kOrderGoTo &&
+            (!hasUnit || index == active)) {
+          key.unitIndex = index;
+          key.currentOrder = true;
+          tileX = candidate->getGotoX();
+          tileY = candidate->getGotoY();
+          break;
+        }
+      }
+    }
+    if (const auto *moving = gameState().getUnit(key.unitIndex)) {
+      key.unitX = moving->x;
+      key.unitY = moving->y;
+      key.unitMoves = moving->moves;
+      key.turn = gameState().getTurn();
+      key.targetX = tileX;
+      key.targetY = tileY;
+      key.showAll = _mapViewport.isShowingHiddenTerrain();
+    }
+  }
+  if (key == _routePreviewKey) {
+    return;
+  }
+  _routePreviewKey = key;
+
+  PlannedRoute route;
+  if (key.unitIndex >= 0) {
+    route = key.currentOrder
+                ? RoutePreview::planCurrentOrder(gameState(), *getGameData(),
+                                                 key.unitIndex)
+                : RoutePreview::planOrder(gameState(), *getGameData(),
+                                          key.unitIndex, key.targetX,
+                                          key.targetY);
+    if (!key.showAll) {
+      RoutePreview::hideUnexplored(route, gameState(),
+                                   gameState().getUnit(key.unitIndex)->owner);
+    }
+  }
+  _mapViewport.setRoutePreview(std::move(route));
 }
 
 void GameScreen::handleModernMapClick(int screenX, int screenY) {
@@ -3852,6 +3930,9 @@ void GameScreen::endTurn() {
   _processingTurnAlerts = false;
   _currentTurnAlert.reset();
   _turnAlerts.clear();
+  _turnNews.clear();
+  _turnSaleMessages.clear();
+  _turnReport = TurnReport{};
   _queuedWoodcuts.clear();
   _activeDialogOnDismiss = nullptr;
   _pendingDialog.reset();
@@ -3905,10 +3986,18 @@ void GameScreen::endTurn() {
   for (auto wc : result.woodcutEvents) {
     _queuedWoodcuts.push_back(wc);
   }
+  const bool useReport = usesTurnReport();
   for (const auto &alert : result.alerts) {
-    _turnAlerts.push_back(alert);
+    auto &target = (useReport && TurnReportBuilder::isRoutineNews(alert.kind))
+                       ? _turnNews
+                       : _turnAlerts;
+    target.push_back(alert);
   }
-  enqueueStatusMessages(result.statusMessages);
+  if (useReport) {
+    _turnSaleMessages = result.statusMessages;
+  } else {
+    enqueueStatusMessages(result.statusMessages);
+  }
 
   startAITurnPhase();
 }
@@ -4448,52 +4537,15 @@ void GameScreen::processNextTurnAlert() {
       if (alert.kind == TurnAlertKind::NewColonistBorn) {
         dlg->setPortraitAsset("MSS4.SS");
       }
-      if (!alert.placeholderString0.empty()) {
-        dlg->setPlaceholder("%STRING0", alert.placeholderString0);
-      }
-      if (!alert.placeholderString1.empty()) {
-        dlg->setPlaceholder("%STRING1", alert.placeholderString1);
-      }
-      if (!alert.placeholderString2.empty()) {
-        dlg->setPlaceholder("%STRING2", alert.placeholderString2);
-      }
-      if (!alert.placeholderString3.empty()) {
-        dlg->setPlaceholder("%STRING3", alert.placeholderString3);
-      }
-      if (!alert.placeholderString4.empty()) {
-        dlg->setPlaceholder("%STRING4", alert.placeholderString4);
-      }
-      if (!alert.extraString0.empty()) {
-        dlg->setPlaceholder("%COUNTRY", alert.extraString0);
-      }
-      dlg->setPlaceholder("%NUMBER0%%",
-                          std::to_string(alert.placeholderNumber0) + "%");
-      dlg->setPlaceholder("%NUMBER0%",
-                          std::to_string(alert.placeholderNumber0) + "%");
-      dlg->setPlaceholder("%NUMBER0$",
-                          std::to_string(alert.placeholderNumber0));
-      dlg->setPlaceholder("%NUMBER0",
-                          std::to_string(alert.placeholderNumber0));
-      dlg->setPlaceholder("%NUMBER1%%",
-                          std::to_string(alert.placeholderNumber1) + "%");
-      dlg->setPlaceholder("%NUMBER1%",
-                          std::to_string(alert.placeholderNumber1) + "%");
-      dlg->setPlaceholder("%NUMBER1$",
-                          std::to_string(alert.placeholderNumber1));
-      dlg->setPlaceholder("%NUMBER1",
-                          std::to_string(alert.placeholderNumber1));
-      dlg->setPlaceholder("%NUMBER2%%",
-                          std::to_string(alert.placeholderNumber2) + "%");
-      dlg->setPlaceholder("%NUMBER2%",
-                          std::to_string(alert.placeholderNumber2) + "%");
-      dlg->setPlaceholder("%NUMBER2$",
-                          std::to_string(alert.placeholderNumber2));
-      dlg->setPlaceholder("%NUMBER2",
-                          std::to_string(alert.placeholderNumber2));
+      TurnReportBuilder::applyPlaceholders(*dlg, alert);
       setActiveDialog(std::move(dlg));
       _mapViewport.markMapDirty();
       return;
     }
+  }
+
+  if (presentTurnReport()) {
+    return; // Closing the report leads back here.
   }
 
   _processingTurnAlerts = false;
@@ -4501,6 +4553,81 @@ void GameScreen::processNextTurnAlert() {
   processNextAutoMoveUnit();
   _mapViewport.markMapDirty();
   updateMenuItemState();
+}
+
+bool GameScreen::usesTurnReport() const {
+  const auto *cfg = getClientConfig();
+  return cfg && cfg->isTurnReportEnabled() && getScreenManager() &&
+         getDialogManager();
+}
+
+bool GameScreen::presentTurnReport() {
+  if (_turnNews.empty() && _turnSaleMessages.empty()) {
+    return false;
+  }
+  _currentTurnAlert.reset();
+  _turnReport =
+      TurnReportBuilder::build(gameState(), *getGameData(), *getDialogManager(),
+                               _turnNews, _turnSaleMessages);
+  _turnNews.clear();
+  _turnSaleMessages.clear();
+  if (_turnReport.entries.empty()) {
+    return false;
+  }
+  openTurnReportScreen([this]() {
+    if (_processingTurnAlerts) {
+      processNextTurnAlert();
+    }
+  });
+  return true;
+}
+
+void GameScreen::openTurnReportScreen(std::function<void()> onClosed) {
+  TurnReport report = _turnReport;
+  if (report.entries.empty()) { // Nothing to show but the date and the treasury
+    report = TurnReportBuilder::build(gameState(), *getGameData(),
+                                      *getDialogManager(), {}, {});
+  }
+  std::weak_ptr<bool> alive = _aliveToken;
+  const auto isAlive = [alive]() {
+    const auto guard = alive.lock();
+    return guard && *guard;
+  };
+  TurnReportScreen::Callbacks callbacks;
+  callbacks.onOpenPlace = [this, isAlive](const TurnReportEntry &entry) {
+    if (!isAlive()) {
+      return;
+    }
+    if (entry.target == TurnReportEntry::Target::Europe) {
+      pushScreen(std::make_unique<EuropeScreen>(&gameState()));
+      return;
+    }
+    const int colonyIndex = TurnReportBuilder::findColony(gameState(), entry);
+    if (colonyIndex < 0) {
+      return;
+    }
+    const auto *colony = gameState().getColony(colonyIndex);
+    const auto *unit = gameState().getUnit(entry.unitIndex);
+    const bool isUnitThere = unit && unit->type != 0xFF &&
+                             unit->owner == colony->nation &&
+                             unit->x == colony->x && unit->y == colony->y;
+    openColonyScreen(colonyIndex, entry.colonyView, nullptr,
+                     isUnitThere ? entry.unitIndex : -1);
+  };
+  callbacks.onShowOnMap = [this, isAlive](int tileX, int tileY) {
+    if (isAlive()) {
+      _mapViewport.setSelectedTile(tileX, tileY);
+      _mapViewport.centerOnSelectedTile();
+    }
+  };
+  callbacks.onClosed = [isAlive, onClosed = std::move(onClosed)]() {
+    if (onClosed && isAlive()) {
+      onClosed();
+    }
+  };
+  pushScreen(std::make_unique<TurnReportScreen>(
+      gameState(), getGameData().get(), std::move(report),
+      std::move(callbacks)));
 }
 
 void GameScreen::presentEndgameScoreAndExit(bool wonIndependence,

@@ -36,7 +36,7 @@
 #include "rendering/TileRenderer.h"
 #include "screens/ColonyScreen.h"
 #include "screens/GameScreen.h"
-#include "screens/LoadGameScreen.h"
+#include "screens/SaveBrowserScreen.h"
 #include "screens/DepartureFilmScreen.h"
 #include "screens/NewGameScreen.h"
 #include "screens/WoodcutScreen.h"
@@ -3743,9 +3743,9 @@ TEST(test_render_load_and_message_boxes_to_png) {
 
   Viceroy::SoundManager soundManager;
 
-  // 1. Render LoadGameScreen
+  // 1. Render SaveBrowserScreen
   {
-    auto loadScreen = std::make_unique<Viceroy::LoadGameScreen>();
+    auto loadScreen = std::make_unique<Viceroy::SaveBrowserScreen>(Viceroy::SaveBrowserScreen::Mode::Load);
     loadScreen->setRenderer(renderer);
     loadScreen->setDialogManager(&dialogManager);
     loadScreen->setDialogRenderer(&dialogRenderer);

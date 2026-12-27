@@ -78,6 +78,7 @@ void MapViewportWidget::clearTextureCaches() {
     }
     _terrainBlender.clearCache();
     _unitRenderer.clearCache();
+    _routeRenderer.clearCache();
     _masterMapWidth = 0;
     _masterMapHeight = 0;
     std::fill(_tileHasCycling.begin(), _tileHasCycling.end(), 0);
@@ -1521,8 +1522,17 @@ void MapViewportWidget::renderImpl(SDL_Renderer* renderer, AssetManager& assetMa
     // Draw dynamic colony labels (population count + colony name)
     renderColonyLabels(renderer, fontManager, viewportRect, scaleX, scaleY);
 
+    RouteRenderer::MapGeometry geometry;
+    geometry.tileWidth = nativeTileSize * scaleX;
+    geometry.tileHeight = nativeTileSize * scaleY;
+    geometry.originX = static_cast<float>(viewportRect.x) - scrollX * geometry.tileWidth;
+    geometry.originY = static_cast<float>(viewportRect.y) - scrollY * geometry.tileHeight;
+    geometry.uiScale = std::min(scaleX, scaleY);
+    _routeRenderer.drawLine(renderer, _screen, _routePreview, geometry);
+
     // Draw all units (inactive and active flashing units) above colony labels
     renderUnits(renderer, assetManager, fontManager, viewportRect, scaleX, scaleY, UnitRenderPass::All);
+    _routeRenderer.drawMarks(renderer, _screen, _routePreview, geometry);
 
     // Draw selection frame on top
     const int startTileX = std::max(0, static_cast<int>(std::floor(scrollX)));

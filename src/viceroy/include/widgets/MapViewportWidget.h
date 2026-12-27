@@ -5,6 +5,7 @@
 #include "MapCameraController.h"
 #include "RoadRenderer.h"
 #include "TerrainBlender.h"
+#include "rendering/RouteRenderer.h"
 #include "rendering/UnitRenderer.h"
 
 #include "colonize/SpriteSheet.h"
@@ -136,6 +137,9 @@ public:
     }
     bool isUnitAnimating() const { return _animatingUnitIdx >= 0 || _hasAnimatingSnapshot; }
     int getAnimatingUnitIndex() const { return _animatingUnitIdx; }
+    /** The route to draw from now on. An empty one draws nothing. */
+    void setRoutePreview(PlannedRoute route) { _routePreview = std::move(route); }
+    const PlannedRoute& getRoutePreview() const { return _routePreview; }
     void ensureMoveVisibleInViewport(int fromX, int fromY, int toX, int toY);
 
 private:
@@ -214,6 +218,8 @@ private:
     std::vector<uint8_t> _tileHasCycling;
     std::vector<uint64_t> _tileCycleGen;
     UnitRenderer _unitRenderer;
+    RouteRenderer _routeRenderer;
+    PlannedRoute _routePreview;
 
     struct TileUnitGroup {
         int topUnitIdx = -1;
