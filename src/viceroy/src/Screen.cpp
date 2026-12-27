@@ -1125,20 +1125,31 @@ void Screen::drawContentFrame() {
     drawStrokedRect(SDL_Rect{3, 10, 314, 187}, getColor(PaletteIndex::BrownSelection), 1, true);
 }
 
-void Screen::drawPageButton(const std::string& label, const SDL_Rect& rect) {
-    fillTiledRect(rect, "WOODTILE.SS", 0);
-    // Like the frame of the window: an orange line with a dark brown one inside. The letters have the same pair.
+void Screen::drawButtonFrame(const SDL_Rect& rect, bool isHighlighted) {
+    // Like the frame of the window: an orange line with a dark brown one inside
     const SDL_Color orange = getColor(PaletteIndex::MiniMapBorder);
+    if (isHighlighted) {
+        drawFilledRect(rect, orange, true);
+    } else {
+        fillTiledRect(rect, "WOODTILE.SS", 0);
+        drawStrokedRect(rect, orange, 1, true);
+    }
+    drawStrokedRect(SDL_Rect{rect.x + 1, rect.y + 1, rect.w - 2, rect.h - 2}, getColor(PaletteIndex::BrownSelection), 1,
+                    true);
+}
+
+void Screen::drawPageButton(const std::string& label, const SDL_Rect& rect, bool isHighlighted) {
+    drawButtonFrame(rect, isHighlighted);
+    // The letters have the same pair of colors; on a highlighted button they are light instead
+    const SDL_Color text = getColor(isHighlighted ? PaletteIndex::LightBeige : PaletteIndex::MiniMapBorder);
     const SDL_Color brown = getColor(PaletteIndex::BrownSelection);
-    drawStrokedRect(rect, orange, 1, true);
-    drawStrokedRect(SDL_Rect{rect.x + 1, rect.y + 1, rect.w - 2, rect.h - 2}, brown, 1, true);
 
     const int x = static_cast<int>(std::lround(static_cast<float>(rect.x + rect.w / 2) * getScaleX()));
     const int y = static_cast<int>(std::lround(static_cast<float>(rect.y + (rect.h - 5) / 2) * getScaleY()));
     const int shadow = std::max(1, static_cast<int>(std::lround(getScaleX() * 0.5f)));
     for (const int offset : {shadow, 0}) {
         Viceroy::drawText(_renderer, _fontManager.get(), _textCache.get(), label, x + offset, y + offset,
-                          offset > 0 ? brown : orange, FontType::Tiny, TextAlign::Center, getScaleX(), getScaleY());
+                          offset > 0 ? brown : text, FontType::Tiny, TextAlign::Center, getScaleX(), getScaleY());
     }
 }
 
