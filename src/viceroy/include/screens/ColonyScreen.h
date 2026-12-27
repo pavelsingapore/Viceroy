@@ -270,9 +270,6 @@ private:
     };
     static std::vector<WorkBuilding> getWorkBuildings(const Colonize::ColonyData& col, const BuildingLayout& layout);
 
-    // Where the item that is being dragged can be dropped
-    std::vector<SDL_Rect> getDropPlaces() const;
-
     // Keyboard play as in 1994: Tab goes from view to view, arrows move within
     // a view, Enter acts on the selected item and F1 explains it.
     Colonize::ColonyData* getShownColony() const;

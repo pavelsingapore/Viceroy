@@ -689,38 +689,22 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
   case SDLK_h:
     dispatch(Action::fromShortcut(ActionId::ToggleHiddenTerrain));
     break;
-  // The number pad and Home, End, Page Up and Page Down belong to the units and never move the map
+  // These keys move the selected unit, or the square cursor in view mode. Only the mouse moves the map.
   case SDLK_KP_8:
+  case SDLK_UP:
     tryMoveActiveUnitStep(0, -1);
     break;
-  case SDLK_UP:
-    if (!tryMoveActiveUnitStep(0, -1) && gameState().getActiveUnitIndex() < 0) {
-      _mapViewport.nudgeScroll(0, -32);
-    }
-    break;
   case SDLK_KP_2:
+  case SDLK_DOWN:
     tryMoveActiveUnitStep(0, 1);
     break;
-  case SDLK_DOWN:
-    if (!tryMoveActiveUnitStep(0, 1) && gameState().getActiveUnitIndex() < 0) {
-      _mapViewport.nudgeScroll(0, 32);
-    }
-    break;
   case SDLK_KP_4:
+  case SDLK_LEFT:
     tryMoveActiveUnitStep(-1, 0);
     break;
-  case SDLK_LEFT:
-    if (!tryMoveActiveUnitStep(-1, 0) && gameState().getActiveUnitIndex() < 0) {
-      _mapViewport.nudgeScroll(-32, 0);
-    }
-    break;
   case SDLK_KP_6:
-    tryMoveActiveUnitStep(1, 0);
-    break;
   case SDLK_RIGHT:
-    if (!tryMoveActiveUnitStep(1, 0) && gameState().getActiveUnitIndex() < 0) {
-      _mapViewport.nudgeScroll(32, 0);
-    }
+    tryMoveActiveUnitStep(1, 0);
     break;
   case SDLK_KP_7:
   case SDLK_HOME:
