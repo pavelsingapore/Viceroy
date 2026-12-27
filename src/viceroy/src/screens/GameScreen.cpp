@@ -669,6 +669,8 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
     return ScreenResult::Continue;
   }
 
+  // The keys of 1994, as listed in the manual. Letters never move the map.
+  const bool hasActiveUnit = gameState().getActiveUnitIndex() >= 0;
   switch (event.key.keysym.sym) {
   case SDLK_ESCAPE:
     openExitToDosDialog();
@@ -677,7 +679,15 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
     dispatch(Action::fromShortcut(ActionId::OpenEuropeScreen));
     break;
   case SDLK_v:
-    dispatch(Action::fromShortcut(ActionId::ViewPieces));
+  case SDLK_m: { // View mode on, and back to move mode
+    const bool isViewing = gameState().getHeader().viewMode != 0;
+    if (isViewing == (event.key.keysym.sym == SDLK_m)) {
+      dispatch(Action::fromShortcut(ActionId::ViewPieces));
+    }
+    break;
+  }
+  case SDLK_h:
+    dispatch(Action::fromShortcut(ActionId::ToggleHiddenTerrain));
     break;
   // The number pad and Home, End, Page Up and Page Down belong to the units and never move the map
   case SDLK_KP_8:
@@ -729,30 +739,24 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
     tryMoveActiveUnitStep(1, 1);
     break;
   case SDLK_a:
-    _mapViewport.nudgeScroll(-32, 0);
+    dispatch(Action::fromShortcut(ActionId::ActivateUnitAtSelection));
     break;
   case SDLK_w:
-    if (gameState().getActiveUnitIndex() >= 0) {
+    if (hasActiveUnit) {
       dispatch(Action::fromShortcut(ActionId::WaitForNextUnit));
-    } else {
-      _mapViewport.nudgeScroll(0, -32);
     }
     break;
   case SDLK_SPACE:
     dispatch(Action::fromShortcut(ActionId::NoOrders));
     break;
   case SDLK_s:
-    if (gameState().getActiveUnitIndex() >= 0) {
+    if (hasActiveUnit) {
       dispatch(Action::fromShortcut(ActionId::SentryActiveUnit));
-    } else {
-      _mapViewport.nudgeScroll(0, 32);
     }
     break;
   case SDLK_f:
-    if (gameState().getActiveUnitIndex() >= 0) {
+    if (hasActiveUnit) {
       dispatch(Action::fromShortcut(ActionId::FortifyActiveUnit));
-    } else {
-      dispatch(Action::fromShortcut(ActionId::FocusNextMovableUnit));
     }
     break;
   case SDLK_z:
@@ -761,27 +765,29 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
   case SDLK_x:
     dispatch(Action::fromShortcut(ActionId::ZoomOut));
     break;
-  case SDLK_r:
-    dispatch(Action::fromShortcut(ActionId::BuildRoad));
+  case SDLK_r: {
+    const auto *u = hasActiveUnit ? gameState().getUnit(gameState().getActiveUnitIndex()) : nullptr;
+    const bool isShip = u && getGameData() && MovementSystem::isNavalUnit(*getGameData(), u->type);
+    dispatch(Action::fromShortcut(isShip ? ActionId::ReturnToEurope : ActionId::BuildRoad));
     break;
+  }
   case SDLK_p: {
-    const int active = gameState().getActiveUnitIndex();
-    const auto *u = (active >= 0) ? gameState().getUnit(active) : nullptr;
-    if (u && u->type == static_cast<uint8_t>(Colonize::UnitType::Pioneer)) {
-      if (UnitActionSystem::canClearForest(gameState(), u->x, u->y)) {
-        dispatch(Action::fromShortcut(ActionId::ClearForest));
-      } else if (UnitActionSystem::canPlowField(gameState(), u->x, u->y)) {
-        dispatch(Action::fromShortcut(ActionId::PlowFields));
-      }
+    const auto *u = hasActiveUnit ? gameState().getUnit(gameState().getActiveUnitIndex()) : nullptr;
+    if (!u) {
+      break;
+    }
+    if (u->type != static_cast<uint8_t>(Colonize::UnitType::Pioneer)) {
+      dispatch(Action::fromShortcut(ActionId::Pillage));
+    } else if (UnitActionSystem::canClearForest(gameState(), u->x, u->y)) {
+      dispatch(Action::fromShortcut(ActionId::ClearForest));
+    } else if (UnitActionSystem::canPlowField(gameState(), u->x, u->y)) {
+      dispatch(Action::fromShortcut(ActionId::PlowFields));
     }
     break;
   }
   case SDLK_d:
-    if ((event.key.keysym.mod & KMOD_SHIFT) ||
-        gameState().getActiveUnitIndex() >= 0) {
+    if (hasActiveUnit && (event.key.keysym.mod & KMOD_SHIFT) != 0) {
       openSureDisbandDialog();
-    } else {
-      _mapViewport.nudgeScroll(32, 0);
     }
     break;
   case SDLK_b:
@@ -869,9 +875,15 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
   case SDLK_F12:
     openRuntimeToolsDialog();
     break;
+  case SDLK_c: // Center on the active unit, otherwise on the cursor
+    if (const auto *u = hasActiveUnit ? gameState().getUnit(gameState().getActiveUnitIndex()) : nullptr;
+        u && u->type != 0xFF && !u->isInEuropeOrTransit()) {
+      _mapViewport.setSelectedTile(u->x, u->y);
+    }
+    dispatch(Action::fromShortcut(ActionId::CenterView));
+    break;
   case SDLK_RETURN:
-  case SDLK_KP_ENTER:
-  case SDLK_c: {
+  case SDLK_KP_ENTER: {
     const int humanNation = gameState().getHumanPlayerIndex();
     if (humanNation >= 0) {
       SDL_Point selTile = _mapViewport.getSelectedTile();
@@ -884,9 +896,7 @@ ScreenResult GameScreen::handleEvent(const SDL_Event &event) {
         }
       }
     }
-    if ((event.key.keysym.sym == SDLK_RETURN ||
-         event.key.keysym.sym == SDLK_KP_ENTER) &&
-        _awaitingEndOfTurn && gameState().getActiveUnitIndex() < 0) {
+    if (_awaitingEndOfTurn && gameState().getActiveUnitIndex() < 0) {
       dispatch(Action::fromShortcut(ActionId::EndTurn));
     }
     break;

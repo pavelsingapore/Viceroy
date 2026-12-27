@@ -137,7 +137,7 @@ void RouteRenderer::drawBadge(SDL_Renderer* renderer, const Screen& screen, floa
     const int height = scaled(EntityRenderer::kBadgeHeight);
     const SDL_Rect rect{static_cast<int>(std::lround(centerX - static_cast<float>(width) * 0.5f)),
                         static_cast<int>(std::lround(centerY - static_cast<float>(height) * 0.5f)), width, height};
-    EntityRenderer::drawBadge(renderer, rect, border, border, color, black);
+    EntityRenderer::drawBadge(renderer, rect, border, border, color);
     if (image.empty()) {
         return;
     }

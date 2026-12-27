@@ -873,10 +873,17 @@ void testColonizopediaScreen() {
     assert(deepScreen.getCurrentTopicIndex() == 3);
     assert(deepScreen.getTopics()[3].entryTag == "TERRAIN3");
 
-    // When viewing an article, Escape goes back to topic list.
+    // An article opened for an item closes with Escape, as in 1994
     SDL_Event escArticle{};
     escArticle.type = SDL_KEYDOWN;
     escArticle.key.keysym.sym = SDLK_ESCAPE;
+    assert(deepScreen.handleEvent(escArticle) == ScreenResult::PopScreen);
+
+    // The Back button leads to the topic list; articles chosen there return to it
+    deepScreen.handleEvent(backDown);
+    assert(deepScreen.handleEvent(backUp) == ScreenResult::Continue);
+    assert(deepScreen.getCurrentTopicIndex() == -1);
+    deepScreen.selectTopic(3);
     assert(deepScreen.handleEvent(escArticle) == ScreenResult::Continue);
     assert(deepScreen.getCurrentTopicIndex() == -1);
 

@@ -119,7 +119,9 @@ public:
         GrassSoldier,
         SettlementSentry,
         MilitaryTabUnit,
-        DockCarrier
+        DockCarrier,
+        WarehouseBin,
+        AreaCursor
     };
 
     ActiveUnitType getActiveUnitType() const { return _activeUnitType; }
@@ -194,7 +196,7 @@ public:
     void promptHowMuchLoadDialog(int cargoBin, int carrierUnitIndex);
     void promptHowMuchUnloadDialog(int carrierUnitIndex, int slot);
     void loadMostValuableCargo();
-    void unloadAllFromSelectedCarrier();
+    void unloadLastHoldFromSelectedCarrier();
 
     std::string getLabel(const std::string& section, size_t index, const std::string& fallback = "") const;
 
@@ -260,6 +262,16 @@ private:
 
     ScreenResult handleKeyDown(const SDL_KeyboardEvent& keyEvent);
     ScreenResult handleMouseDown(int vx, int vy, uint8_t button);
+
+    // Keyboard play as in 1994: Tab goes from view to view, arrows move within
+    // a view, Enter acts on the selected item and F1 explains it.
+    Colonize::ColonyData* getShownColony() const;
+    int getKeyCursorUnitIndex() const;
+    void focusNextView();
+    void moveKeyCursor(int stepX, int stepY);
+    void activateKeyCursor();
+    void openSelectedItemInfo();
+
     ScreenResult handleMouseDrop(int vx, int vy, int draggedCitizen, int draggedOutsideUnit,
                                  int draggedCargo, int draggedCarrierSlot, int draggedCarrierUnit);
     ScreenResult handleCargoDrop(int vx, int vy, int draggedCargo, Colonize::ColonyData& col);
@@ -300,6 +312,7 @@ private:
     int _initialGateUnitGlobalIndex = -1;
     std::vector<int> _customMilitaryUnitOrder;
     std::vector<int> _customDockUnitOrder;
+    SDL_Point _areaCursor{1, 1}; // Key cursor on the 3x3 squares around the colony
     int _activeViewMode = 0; // 0=Resource Output, 1=Units Present, 2=Building (Make)
     int _layoutOverride = -1;
     bool _alwaysShowNumbers = false; // Toggled by 'N' key in colony screen

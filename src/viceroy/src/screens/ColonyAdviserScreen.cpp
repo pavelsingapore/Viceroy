@@ -299,7 +299,7 @@ void ColonyAdviserScreen::render(SDL_Renderer *renderer) {
           const SDL_Color letter = getColor(PaletteIndex::Black);
           EntityRenderer::drawBadge(_renderer, scaleRect(badge), std::max(1, static_cast<int>(std::lround(getScaleX()))),
                                     std::max(1, static_cast<int>(std::lround(getScaleY()))),
-                                    EntityRenderer::getUnitNationColor(unit), letter);
+                                    EntityRenderer::getUnitNationColor(unit));
           drawTextVirtual("F", badge.x + 3, badge.y + 1, letter,
                           FontType::BookTiny, TextAlign::Center);
         }

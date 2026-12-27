@@ -47,7 +47,12 @@ void ColonyWarehouseWidget::render(SDL_Renderer* renderer, const Colonize::Colon
 
         // Active bin green selection outline with scaled stroke framing the cell
         if (i == _screen._selectedCargoBin) {
-            _screen.drawStrokedRect(ColonyScreen::getStockBinRect(i), greenBorder, 1, true);
+            _screen.drawStrokedRect(ColonyScreen::getStockBinRect(i),
+                                    _screen._focusTarget == ColonyScreen::FocusTarget::WarehouseBin &&
+                                            ((SDL_GetTicks() / 500) % 2) == 0
+                                        ? goldCol
+                                        : greenBorder,
+                                    1, true);
         }
 
         // Cargo commodity icon: always use colored version, even if stock == 0
