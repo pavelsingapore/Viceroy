@@ -543,37 +543,6 @@ ColonyData fromDosColony(const DosColonyData& d) {
     return c;
 }
 
-// The workers on the outer squares of a large town hall are not part of the colony records: both
-// formats keep them in the extension block, so the records stay as they were and old saves load.
-constexpr size_t kVsvColonyDataSize = offsetof(ColonyData, outerWorkers);
-static_assert(kVsvColonyDataSize == 204, "The colony record of .VSV files must not change");
-constexpr std::string_view kOuterWorkersKey = "outer_workers_";
-
-SaveExtensions withOuterWorkers(SaveExtensions ext, const std::vector<ColonyData>& colonies) {
-    for (size_t i = 0; i < colonies.size(); ++i) {
-        const uint32_t packed = readU32LE(colonies[i].outerWorkers);
-        if (packed != 0) {
-            ext.customIntOptions[std::string(kOuterWorkersKey) + std::to_string(i)] = static_cast<int32_t>(packed);
-        }
-    }
-    return ext;
-}
-
-void takeOuterWorkers(SaveExtensions& ext, std::vector<ColonyData>& colonies) {
-    for (size_t i = 0; i < colonies.size(); ++i) {
-        const auto it = ext.customIntOptions.find(std::string(kOuterWorkersKey) + std::to_string(i));
-        if (it == ext.customIntOptions.end()) {
-            continue;
-        }
-        for (int b = 0; b < 4; ++b) {
-            const uint32_t worker = (static_cast<uint32_t>(it->second) >> (8 * b)) & 0xFFu;
-            colonies[i].outerWorkers[b] = static_cast<uint8_t>(worker <= colonies[i].population ? worker : 0);
-        }
-    }
-    std::erase_if(ext.customIntOptions, [](const auto& option) { return option.first.starts_with(kOuterWorkersKey); });
-    ext.hasExtensionBlock = !ext.isDefault();
-}
-
 bool toDosColony(const ColonyData& c, DosColonyData& out) {
     if (c.x > MAX_MAP_WIDTH || c.y > MAX_MAP_HEIGHT) {
         return false;
@@ -1148,9 +1117,6 @@ bool SaveGame::loadSavFromStream(std::istream& file, std::streamoff fileSize, co
         (!tmp.extensions_.hasExtensionBlock || tmp.extensions_.enforceClassicLimits)) {
         return false;
     }
-    if (tmp.extensions_.hasExtensionBlock) {
-        takeOuterWorkers(tmp.extensions_, tmp.colonies_);
-    }
 
     *this = std::move(tmp);
     return true;
@@ -1189,10 +1155,8 @@ bool SaveGame::loadVsvFromStream(std::istream& file, std::streamoff fileSize, co
         return false;
     }
     tmp.colonies_.resize(colonyCount);
-    for (auto& colony : tmp.colonies_) {
-        if (!readBytes(p, total, pos, &colony, kVsvColonyDataSize)) {
-            return false;
-        }
+    if (!readBytes(p, total, pos, tmp.colonies_.data(), sizeof(ColonyData) * colonyCount)) {
+        return false;
     }
 
     uint32_t unitCount = 0;
@@ -1276,7 +1240,6 @@ bool SaveGame::loadVsvFromStream(std::istream& file, std::streamoff fileSize, co
     if ((flags & kVsvFlagClassicSavIncompatible) != 0) {
         tmp.extensions_.classicSavIncompatible = true;
     }
-    takeOuterWorkers(tmp.extensions_, tmp.colonies_);
     tmp.extensions_.hasExtensionBlock = !tmp.extensions_.isDefault();
 
     *this = std::move(tmp);
@@ -1417,9 +1380,8 @@ bool SaveGame::saveSav(const std::string& path) const {
         // Write trade routes
         file.write(reinterpret_cast<const char*>(dosRoutes.data()), sizeof(TradeRouteData) * MAX_TRADE_ROUTES);
         // Hybrid strategy: append "VCRYEXT\0" trailer only when non-default extensions are active
-        const SaveExtensions extensions = withOuterWorkers(extensions_, colonies_);
-        if (!extensions.isDefault()) {
-            const auto trailer = serializeExtensionsTrailer(extensions);
+        if (!extensions_.isDefault()) {
+            const auto trailer = serializeExtensionsTrailer(extensions_);
             file.write(reinterpret_cast<const char*>(trailer.data()),
                        static_cast<std::streamsize>(trailer.size()));
         }
@@ -1494,7 +1456,6 @@ bool SaveGame::saveVsv(const std::string& path) const {
         map_.width < MIN_MAP_WIDTH || map_.height < MIN_MAP_HEIGHT ||
         map_.width > MAX_MAP_WIDTH || map_.height > MAX_MAP_HEIGHT;
     extCopy.classicSavIncompatible = isSavIncompatible;
-    extCopy = withOuterWorkers(std::move(extCopy), colonies_);
     extCopy.hasExtensionBlock = !extCopy.isDefault();
     const std::vector<uint8_t> extPayload = serializeExtensionsPayload(extCopy);
 
@@ -1503,7 +1464,7 @@ bool SaveGame::saveVsv(const std::string& path) const {
         sizeof(SaveGameHeader) +
         sizeof(PlayerData) * NUM_NATIONS +
         sizeof(OtherData) +
-        sizeof(uint32_t) + kVsvColonyDataSize * colonies_.size() +
+        sizeof(uint32_t) + sizeof(ColonyData) * colonies_.size() +
         sizeof(uint32_t) + sizeof(UnitData) * units_.size() +
         sizeof(NationData) * NUM_NATIONS +
         sizeof(uint32_t) + sizeof(TribeData) * tribes_.size() +
@@ -1519,8 +1480,8 @@ bool SaveGame::saveVsv(const std::string& path) const {
     appendBytes(payload, &other_, sizeof(OtherData));
 
     writeU32LE(payload, static_cast<uint32_t>(colonies_.size()));
-    for (const auto& colony : colonies_) {
-        appendBytes(payload, &colony, kVsvColonyDataSize);
+    if (!colonies_.empty()) {
+        appendBytes(payload, colonies_.data(), sizeof(ColonyData) * colonies_.size());
     }
 
     writeU32LE(payload, static_cast<uint32_t>(units_.size()));

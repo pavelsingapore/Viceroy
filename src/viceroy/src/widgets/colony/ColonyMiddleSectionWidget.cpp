@@ -541,8 +541,8 @@ void ColonyMiddleSectionWidget::renderResourceOutputTab(
     if (idx >= 0 && idx < 16)
       tileProd[idx] += cy.count;
   }
-  for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
-    if (colony.getTileWorker(t) >= 0) {
+  for (int t = 0; t < 8; ++t) {
+    if (colony.tiles[t] >= 0) {
       auto ty = colonyModel.calculateWorkedTileYield(t);
       int idx = static_cast<int>(ty.cargo);
       if (idx >= 0 && idx < 16)

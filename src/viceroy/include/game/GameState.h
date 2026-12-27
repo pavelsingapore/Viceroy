@@ -815,6 +815,9 @@ private:
     // TODO: Future improvement: allow naval units to navigate rivers as a configurable gameplay option
     bool _allowRiverNavigation = false;
     bool _colonyNumberMode = false;
+    /// Brings saves with the withdrawn second town hall back to eight work squares
+    static void retireLargeTownHall(GameState& state);
+
     std::map<std::string, bool> _customBoolOptions;
     std::map<std::string, int32_t> _customIntOptions;
 };

@@ -666,14 +666,13 @@ TEST(test_colonial_government_buildings) {
   };
   const auto bells = [&] { return Viceroy::Colony::calculateBellProduction(colony, *state, &gameData); };
 
-  // The large town hall is always there; the later steps are a trial
-  assert(offered(10));
-  for (int building : {11, 30, 31}) assert(!offered(building));
+  // As in 1994, only the first town hall can be built, unless the trial is switched on
+  for (int building : {10, 11, 30, 31}) assert(!offered(building));
   assert(!state->hasNonDefaultExtensions());
   state->setColonialGovernmentEnabled(true);
   assert(Viceroy::GameState::loadFromSaveGame(state->toSaveGame())->isColonialGovernmentEnabled());
 
-  // Every step needs the one before it; from the Colonial Assembly on, each gives more bells
+  // Every step needs the one before it, and gives more bells
   int before = bells();
   assert(before > 0);
   const int classicBells = before;
@@ -682,104 +681,62 @@ TEST(test_colonial_government_buildings) {
     for (size_t j = i; j < steps.size(); ++j) assert(offered(steps[j]) == (j == i));
     Viceroy::Colony::applyBuildingUpgrade(colony.buildings, steps[i]);
     assert(Viceroy::Colony::getGovernmentBuilding(colony, *state) == steps[i]);
-    assert(i == 0 ? bells() == before : bells() > before);
+    assert(bells() > before);
     before = bells();
   }
   assert(before == 2 * classicBells);
 
-  // Switched off again, only the large town hall is left
+  // Switched off again, everything is as in 1994
   state->setColonialGovernmentEnabled(false);
   assert(bells() == classicBells);
-  assert(Viceroy::Colony::getGovernmentBuilding(colony, *state) == 10);
+  assert(Viceroy::Colony::getGovernmentBuilding(colony, *state) == 9);
+  Viceroy::Colony::applyBuildingUpgrade(colony.buildings, 9);
+  assert(!offered(10));
   assert(!state->hasNonDefaultExtensions());
 }
 
-TEST(test_large_town_hall_squares) {
-  using Viceroy::Colony;
-  Colonize::GameData gameData;
-  assert(gameData.load(ViceroyTest::getAssetsDirString()));
+// Saves made while the second town hall opened four more work squares
+TEST(test_saves_with_large_town_hall) {
   auto state = Viceroy::GameState::createNewGame(static_cast<Colonize::Difficulty>(0), Colonize::Nation::English, "Test");
   state->getColonies().clear();
-
-  // A colony on explored grassland, with open sea only two squares to the east
   const int cx = 20, cy = 20;
-  const auto set = [&](int layer, int x, int y, uint8_t value) {
-    Colonize::MapTile tile{};
-    tile.full = value;
-    state->setTile(layer, x, y, tile);
-  };
   for (int y = cy - 5; y <= cy + 5; ++y) {
     for (int x = cx - 5; x <= cx + 5; ++x) {
-      set(0, x, y, x == cx + 2 ? 25 : 3);
-      set(1, x, y, 0);
-      set(2, x, y, 0);
-      set(3, x, y, 0xF0);
+      for (int layer = 0; layer < 4; ++layer) {
+        Colonize::MapTile tile{};
+        tile.full = layer == 0 ? 3 : layer == 3 ? 0xF0 : 0;
+        state->setTile(layer, x, y, tile);
+      }
     }
   }
-  Colonize::ColonyData fresh{};
-  fresh.x = cx;
-  fresh.y = cy;
-  fresh.nation = 0;
-  fresh.population = 6;
-  for (int t = 0; t < 8; ++t) fresh.tiles[t] = -1;
-  for (int c = 0; c < 6; ++c) {
-    fresh.profession[c] = 19;
-    fresh.occupation[c] = 19;
-  }
-  Colony::applyBuildingUpgrade(fresh.buildings, 9);
-  state->addColony(fresh);
-  auto colony = [&]() -> Colonize::ColonyData & { return state->getColonies()[0]; };
-  const auto offersDocks = [&] {
-    const auto projects = Colony::getAvailableConstructionProjects(colony(), *state, &gameData);
-    return std::find(projects.begin(), projects.end(), 6) != projects.end();
-  };
+  Colonize::ColonyData colony{};
+  colony.x = cx;
+  colony.y = cy;
+  colony.population = 10;
+  for (int c = 0; c < 10; ++c) colony.profession[c] = 19;
+  for (int t = 0; t < 8; ++t) colony.tiles[t] = static_cast<int8_t>(t < 7 ? t : -1);
+  colony.buildings.townHall = 3;
+  colony.buildingInProduction = 10;
+  colony.hammers = 40;
+  state->addColony(colony);
+  // Citizens 7 and 8 on the squares two steps north and west
+  state->setCustomIntOption("outer_workers_0", (7 + 1) | ((8 + 1) << 24));
 
-  // Eight squares with the first town hall, twelve with the large one, and docks for the sea
-  assert(Colony::getWorkTileCount(colony()) == 8);
-  assert(!Colony::canAssignToTile(colony(), 8, 0, *state, &gameData));
-  assert(!offersDocks());
-  Colony::applyBuildingUpgrade(colony().buildings, 10);
-  assert(Colony::getWorkTileCount(colony()) == 12);
-  assert(offersDocks());
-  assert(!Colony::canAssignToTile(colony(), 9, 0, *state, &gameData)); // water needs docks
-  const int food = Colony::calculateGrossFoodProduction(colony(), *state, &gameData);
-  Colony::assignToTile(colony(), 8, 0, *state, &gameData);
-  Colony::assignToTile(colony(), 11, 1, *state, &gameData);
-  assert(colony().getTileWorker(8) == 0 && colony().getTileWorker(11) == 1);
-  colony().occupation[0] = colony().occupation[1] = 0;
-  assert(Colony::calculateGrossFoodProduction(colony(), *state, &gameData) > food);
-
-  // Both save formats keep the workers, and leave nothing behind in the options
   for (const char *name : {"large_town_hall.sav", "large_town_hall.vsv"}) {
     const std::string path = (std::filesystem::temp_directory_path() / name).string();
     assert(state->toSaveGame().save(path));
     Colonize::SaveGame save;
     assert(save.load(path));
+    std::filesystem::remove(path);
     const auto loaded = Viceroy::GameState::loadFromSaveGame(save);
     const auto &copy = loaded->getColonies()[0];
-    for (int t = 0; t < 12; ++t) assert(copy.getTileWorker(t) == colony().getTileWorker(t));
+    assert(copy.buildingInProduction == 255 && copy.hammers == 40);
+    assert(copy.tiles[7] == 7 && copy.occupation[7] <= 8); // the last free square
+    assert(copy.occupation[8] == 19);                      // no square left
+    for (int t = 0; t < 7; ++t) assert(copy.tiles[t] == t);
+    assert(Viceroy::Colony::getGovernmentBuilding(copy, *loaded) == 9);
     assert(!loaded->hasNonDefaultExtensions());
-    std::filesystem::remove(path);
   }
-
-  // A second colony cannot take a square that is worked already
-  Colonize::ColonyData second = fresh;
-  second.x = cx - 3;
-  state->addColony(second);
-  const int shared = Colony::getTileIndexFromOffset(1, 0);
-  assert(!Colony::canAssignToTile(state->getColonies()[1], shared, 0, *state, &gameData));
-  colony().setTileWorker(11, -1);
-  assert(Colony::canAssignToTile(state->getColonies()[1], shared, 0, *state, &gameData));
-  Colony::assignToTile(state->getColonies()[1], shared, 0, *state, &gameData);
-  assert(!Colony::canAssignToTile(colony(), 11, 1, *state, &gameData));
-
-  // Without the large town hall its workers come home
-  colony().buildings.townHall = 1;
-  Colony::releaseLostWorkTiles(colony(), *state);
-  assert(colony().getTileWorker(8) == -1);
-  bool working = false;
-  for (int t = 0; t < 8; ++t) working = working || colony().getTileWorker(t) == 0;
-  assert(working);
 }
 
 TEST(test_fireworks_and_sky_cutout) {
@@ -6647,7 +6604,7 @@ void run_save_game_loader_tests() {
   test_throne_room_texts_and_pictures_runner r13throne;
   test_fireworks_and_sky_cutout_runner r13fireworks;
   test_colonial_government_buildings_runner r13government;
-  test_large_town_hall_squares_runner r13squares;
+  test_saves_with_large_town_hall_runner r13largehall;
   test_game_screen_side_panel_season_year_gold_tax_runner r14;
   test_unit_sprite_index_mapping_runner r15;
   test_artillery_damaged_flag_and_display_name_runner r15b;

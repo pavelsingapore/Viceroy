@@ -137,8 +137,11 @@ bool NativeSystem::isTileBlockedForColonyTotem(const GameState& state,
         }
         const int dx = tileX - other.x;
         const int dy = tileY - other.y;
-        if (other.getTileWorker(Colony::getTileIndexFromOffset(dx, dy)) >= 0) {
-            return true;
+        if (std::abs(dx) <= 1 && std::abs(dy) <= 1) {
+            const int slot = Colony::getTileIndexFromOffset(dx, dy);
+            if (slot >= 0 && slot < 8 && other.tiles[slot] >= 0) {
+                return true;
+            }
         }
     }
 

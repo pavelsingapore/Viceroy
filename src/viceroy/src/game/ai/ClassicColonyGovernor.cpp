@@ -116,8 +116,8 @@ void ClassicColonyGovernor::reassignCitizens(
     const int pop = std::min<int>(colony->population, 32);
 
     // Pull all citizens off non-school worked slots while preserving active school apprenticeships
-    for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
-        colony->setTileWorker(t, -1);
+    for (int t = 0; t < 8; ++t) {
+        colony->tiles[t] = -1;
     }
     std::vector<bool> assigned(static_cast<size_t>(pop), false);
     for (int c = 0; c < pop; ++c) {
@@ -160,8 +160,8 @@ void ClassicColonyGovernor::reassignCitizens(
         for (int c = 0; c < pop; ++c) {
             if (assigned[c]) continue;
             uint8_t prof = colony->profession[c];
-            for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
-                if (colony->getTileWorker(t) != -1) continue;
+            for (int t = 0; t < 8; ++t) {
+                if (colony->tiles[t] != -1) continue;
                 for (uint8_t job : {uint8_t{0}, uint8_t{8}}) {
                     if (!Colony::canAssignToTile(*colony, t, c, ctx.state, &ctx.gameData)) {
                         continue;
@@ -253,8 +253,8 @@ void ClassicColonyGovernor::reassignCitizens(
         uint8_t bestJob = 0;
         int bestValue = 0;
 
-        for (int t = 0; t < Colonize::ColonyData::kMaxWorkTiles; ++t) {
-            if (colony->getTileWorker(t) != -1) continue;
+        for (int t = 0; t < 8; ++t) {
+            if (colony->tiles[t] != -1) continue;
             if (!Colony::canAssignToTile(*colony, t, c, ctx.state, &ctx.gameData)) continue;
             for (uint8_t job = 1; job <= 7; ++job) {
                 auto yld = Colony::calculatePotentialWorkedTileYield(

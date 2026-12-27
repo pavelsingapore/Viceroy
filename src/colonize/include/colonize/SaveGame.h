@@ -584,26 +584,6 @@ struct ColonyData {
     uint8_t seenFortLevel[NUM_NATIONS];  // Last fortification tier spotted through fog of war per nation
     uint32_t rebelDividend;
     uint32_t rebelDivisor;
-    uint8_t outerWorkers[4];          // Work squares 8..11 of a large town hall: citizen index + 1, 0 = free (see SaveGame.cpp)
-
-    // The eight squares around the colony, and the four behind them that a large town hall adds
-    static constexpr int kInnerWorkTiles = 8;
-    static constexpr int kMaxWorkTiles = 12;
-
-    /// Index of the citizen who works a square (0..11), or -1
-    int getTileWorker(int tile) const {
-        if (tile < 0 || tile >= kMaxWorkTiles) return -1;
-        return tile < kInnerWorkTiles ? tiles[tile] : static_cast<int>(outerWorkers[tile - kInnerWorkTiles]) - 1;
-    }
-
-    void setTileWorker(int tile, int citizen) {
-        if (tile < 0 || tile >= kMaxWorkTiles) return;
-        if (tile < kInnerWorkTiles) {
-            tiles[tile] = static_cast<int8_t>(citizen);
-        } else {
-            outerWorkers[tile - kInnerWorkTiles] = static_cast<uint8_t>(citizen + 1);
-        }
-    }
 
     uint8_t getColonistSkillProgress(int idx) const {
         if (idx < 0 || idx >= 32) return 0;
