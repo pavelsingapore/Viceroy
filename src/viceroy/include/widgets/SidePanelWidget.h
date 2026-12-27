@@ -76,6 +76,7 @@ public:
     static constexpr int kTurnNoteHeaderHeight = 13;
     static constexpr int kTurnNoteRowHeight = 18;
     static constexpr int kTurnNoteBottomPad = 2;
+    static constexpr int kUnitOrderRowHeight = 8;
 
     // The button in the bottom right corner, above the two status lines (modern map controls).
     enum class TurnButton { Hidden, EndTurn, Wait };
@@ -87,6 +88,16 @@ public:
         int count = 0;  // Units and Colonies: how many
         int index = -1; // The first unit or colony it is about
     };
+
+    // The orders that the selected unit can take now, listed below its current order (modern map controls).
+    // The values are the lines of @VICEROY_ORDERS in LABELS.TXT.EXT.
+    enum class UnitOrder {
+        GoToPlace, GoToPort, BuildColony, JoinColony, ClearForest, PlowField, BuildRoad, LoadCargo, UnloadCargo,
+        Fortify, Sentry, TradeRoute, ReturnToEurope, DumpCargo, Wait, Skip
+    };
+    static SDL_Keycode getUnitOrderKey(UnitOrder order);
+    static std::string getUnitOrderKeyName(UnitOrder order, const LabelManager* labels, const Colonize::GameData* gameData);
+    static std::string getUnitOrderLabel(UnitOrder order, const LabelManager* labels, const Colonize::GameData* gameData);
 
     struct PanelLayout {
         int screenX = kVirtualX;
@@ -143,7 +154,12 @@ public:
     bool isPointInTurnNote(int screenX, int screenY) const;
     int getTurnNoteRowAt(int screenX, int screenY) const; // -1 = none
 
-    // Mouse position for the highlight of the button and the note; (-1, -1) = none.
+    // An empty list hides the orders.
+    void setUnitOrders(std::vector<UnitOrder> orders) { _unitOrders = std::move(orders); }
+    const std::vector<UnitOrder>& getUnitOrders() const { return _unitOrders; }
+    int getUnitOrderRowAt(int screenX, int screenY) const; // -1 = none
+
+    // Mouse position for the highlight of the button, the note and the orders; (-1, -1) = none.
     void setHoverPoint(int screenX, int screenY) { _hoverPoint = SDL_Point{screenX, screenY}; }
 
     void setForeignTurnOwner(int owner) { _foreignTurnOwner = owner; }
@@ -265,6 +281,10 @@ private:
     void renderTurnNote(SDL_Renderer* renderer, AssetManager* assetManager, FontManager* fontManager,
                         LabelManager* labelManager, const Colonize::GameData* gameData, const PanelLayout& layout);
 
+    void renderUnitOrders(SDL_Renderer* renderer, AssetManager* assetManager, const Colonize::Font* tinyFont,
+                          FontManager* fontManager, LabelManager* labelManager, const Colonize::GameData* gameData,
+                          const PanelLayout& layout, int& curLocalY);
+
     void drawPanelText(SDL_Renderer* renderer, const Colonize::Font* font, const std::string& text,
                        const PanelLayout& layout, int localX, int localY, SDL_Color color,
                        bool flatColor = false);
@@ -282,6 +302,9 @@ private:
     int _unitsAwaitingOrders = 0;
     TurnButton _turnButton = TurnButton::Hidden;
     std::vector<TurnTask> _turnNote;
+    std::vector<UnitOrder> _unitOrders;
+    int _unitOrdersTop = 0;      // Where the last frame drew the orders (panel-relative)
+    int _unitOrderRowsDrawn = 0; // and how many of them had room
     SDL_Point _hoverPoint{-1, -1};
     int _foreignTurnOwner = -1;
     bool _canSkipForeignTurn = false;

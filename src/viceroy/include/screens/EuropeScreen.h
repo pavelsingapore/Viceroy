@@ -183,6 +183,9 @@ private:
     ScreenResult handleKeyDown(const SDL_KeyboardEvent& key);
     ScreenResult handleMouseDown(int vx, int vy, uint8_t button);
 
+    // Where the item that is being dragged can be dropped
+    std::vector<SDL_Rect> getDropPlaces() const;
+
     // Keyboard play as in 1994, see ColonyScreen
     void focusNextArea();
     void moveKeyCursor(int step);

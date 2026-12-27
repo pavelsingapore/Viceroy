@@ -24,6 +24,25 @@ builds nothing
 %NUMBER0 colonies
 build nothing
 
+@VICEROY_ORDERS
+Go to place
+Go to port
+Build colony
+Join colony
+Clear forest
+Plow field
+Build road
+Load cargo
+Unload cargo
+Fortify
+Sentry
+Trade route
+Return to Europe
+Dump cargo
+Wait
+Skip this turn
+Space
+
 @VICEROY_TURNREPORT
 TURN REPORT
 No news this turn.

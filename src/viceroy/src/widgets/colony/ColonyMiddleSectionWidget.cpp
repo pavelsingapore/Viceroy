@@ -318,7 +318,6 @@ void ColonyMiddleSectionWidget::renderSentimentAndColonists(
 void ColonyMiddleSectionWidget::renderHarborPier(
     SDL_Renderer *renderer, const Colonize::ColonyData &colony, float scaleX,
     float scaleY) {
-  const SDL_Color whiteCol = _screen.getColor(PaletteIndex::White);
   const SDL_Color titleCol = _screen.getColor(PaletteIndex::StockBlue);
   const SDL_Color greenBorder = _screen.getColor(PaletteIndex::SelectionGreen);
   const SDL_Color blackCol = _screen.getColor(PaletteIndex::Black);
