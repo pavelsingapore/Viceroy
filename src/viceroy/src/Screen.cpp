@@ -1127,11 +1127,19 @@ void Screen::drawContentFrame() {
 
 void Screen::drawPageButton(const std::string& label, const SDL_Rect& rect) {
     fillTiledRect(rect, "WOODTILE.SS", 0);
-    // Frame and text in the orange of the window frame and its closing cross.
+    // Like the frame of the window: an orange line with a dark brown one inside. The letters have the same pair.
     const SDL_Color orange = getColor(PaletteIndex::MiniMapBorder);
+    const SDL_Color brown = getColor(PaletteIndex::BrownSelection);
     drawStrokedRect(rect, orange, 1, true);
-    drawTextVirtual(label, rect.x + rect.w / 2, rect.y + (rect.h - 5) / 2, orange,
-                    FontType::Tiny, TextAlign::Center);
+    drawStrokedRect(SDL_Rect{rect.x + 1, rect.y + 1, rect.w - 2, rect.h - 2}, brown, 1, true);
+
+    const int x = static_cast<int>(std::lround(static_cast<float>(rect.x + rect.w / 2) * getScaleX()));
+    const int y = static_cast<int>(std::lround(static_cast<float>(rect.y + (rect.h - 5) / 2) * getScaleY()));
+    const int shadow = std::max(1, static_cast<int>(std::lround(getScaleX() * 0.5f)));
+    for (const int offset : {shadow, 0}) {
+        Viceroy::drawText(_renderer, _fontManager.get(), _textCache.get(), label, x + offset, y + offset,
+                          offset > 0 ? brown : orange, FontType::Tiny, TextAlign::Center, getScaleX(), getScaleY());
+    }
 }
 
 int Screen::measureText(const std::string& text, FontType fontType) const {

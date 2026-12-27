@@ -198,7 +198,10 @@ void RouteRenderer::drawMarks(SDL_Renderer* renderer, const Screen& screen, cons
         }
     }
 
-    // The selection frame of the map, around the target tile
+    const int lastTurn = route.steps.empty() ? 1 : route.steps.back().turn;
+    const SDL_Color color = turnColor(screen, route.continuesUnseen ? 2 : lastTurn);
+
+    // Like the selection frame of the map, around the target tile, in the color of its number
     const auto edge = [](float origin, float size, int tile) {
         return static_cast<int>(std::lround(origin + size * static_cast<float>(tile)));
     };
@@ -206,15 +209,12 @@ void RouteRenderer::drawMarks(SDL_Renderer* renderer, const Screen& screen, cons
     const int top = edge(map.originY, map.tileHeight, route.targetY);
     const SDL_Rect frame{left, top, edge(map.originX, map.tileWidth, route.targetX + 1) - left,
                          edge(map.originY, map.tileHeight, route.targetY + 1) - top};
-    drawStrokedRect(renderer, screen.getColor(PaletteIndex::White),
-                    std::max(1, static_cast<int>(std::lround(map.uiScale))), frame);
+    drawStrokedRect(renderer, color, std::max(1, static_cast<int>(std::lround(map.uiScale))), frame);
 
     // In the upper right corner of the tile, where ships have their badge
-    const int lastTurn = route.steps.empty() ? 1 : route.steps.back().turn;
     drawBadge(renderer, screen, static_cast<float>(frame.x + frame.w) - pixel * static_cast<float>(EntityRenderer::kBadgeWidth) * 0.5f,
               static_cast<float>(frame.y) + pixel * static_cast<float>(EntityRenderer::kBadgeHeight) * 0.5f, pixel,
-              route.continuesUnseen ? "?" : std::to_string(lastTurn),
-              turnColor(screen, route.continuesUnseen ? 2 : lastTurn));
+              route.continuesUnseen ? "?" : std::to_string(lastTurn), color);
 }
 
 } // namespace Viceroy
