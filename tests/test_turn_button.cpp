@@ -20,7 +20,8 @@
 #include <memory>
 
 using namespace Viceroy;
-using Kind = SidePanelWidget::TurnButton::Kind;
+using Button = SidePanelWidget::TurnButton;
+using Task = SidePanelWidget::TurnTask;
 
 namespace {
 
@@ -147,21 +148,42 @@ struct Game {
   }
 
   GameState &state() { return *screen->getGameState(); }
-  Kind kind() const { return screen->currentTurnButton().kind; }
+  Button button() const { return screen->currentTurnButton(); }
+  SidePanelWidget::PanelLayout layout() const {
+    return screen->getSidePanel().getPanelLayout();
+  }
 
-  void clickButton(uint8_t mouseButton = SDL_BUTTON_LEFT, uint8_t clicks = 1) {
-    const SDL_Rect rect = SidePanelWidget::getTurnButtonRect(
-        screen->getSidePanel().getPanelLayout());
+  void click(int x, int y, uint8_t mouseButton, uint8_t clicks) {
     SDL_Event event{};
     event.type = SDL_MOUSEBUTTONDOWN;
     event.button.button = mouseButton;
     event.button.clicks = clicks;
-    event.button.x = rect.x + rect.w / 2;
-    event.button.y = rect.y + rect.h / 2;
+    event.button.x = x;
+    event.button.y = y;
     screenManager.handleEvent(event);
     event.type = SDL_MOUSEBUTTONUP;
     screenManager.handleEvent(event);
     screenManager.applyPendingTransitions();
+    screenManager.render(renderer);
+  }
+
+  void clickButton(uint8_t mouseButton = SDL_BUTTON_LEFT, uint8_t clicks = 1) {
+    const SDL_Rect rect = SidePanelWidget::getTurnButtonRect(layout());
+    click(rect.x + rect.w / 2, rect.y + rect.h / 2, mouseButton, clicks);
+  }
+
+  void clickNoteRow(int row) {
+    const auto &panel = screen->getSidePanel();
+    const SDL_Rect rect = SidePanelWidget::getTurnNoteRect(
+        layout(), static_cast<int>(panel.getTurnNote().size()));
+    const int x = rect.x + rect.w / 2;
+    for (int y = rect.y; y < rect.y + rect.h; ++y) {
+      if (panel.getTurnNoteRowAt(x, y) == row) {
+        click(x, y + 2, SDL_BUTTON_LEFT, 1);
+        return;
+      }
+    }
+    assert(!"no such row");
   }
 
   void pressKey(SDL_Keycode key) {
@@ -170,73 +192,113 @@ struct Game {
     event.key.keysym.sym = key;
     screenManager.handleEvent(event);
     screenManager.applyPendingTransitions();
+    screenManager.render(renderer);
   }
 };
 
-void test_button_leads_through_the_turn() {
-  std::cout << "Testing the turn button from units to the next turn..."
-            << std::endl;
+void test_note_leads_to_unfinished_work() {
+  std::cout << "Testing the note about unfinished work..." << std::endl;
   Game game(true);
   auto &state = game.state();
-  assert(state.getActiveUnitIndex() == -1);
-  assert(game.kind() == Kind::NextUnit);
-  assert(game.screen->currentTurnButton().unitCount == 2);
+  const auto &panel = game.screen->getSidePanel();
+  assert(game.button() == Button::EndTurn);
+  assert(panel.getUnitsAwaitingOrders() == 2);
+  assert(panel.getTurnNote().empty());
 
-  // It selects one waiting unit after the other.
   game.clickButton();
-  const int first = state.getActiveUnitIndex();
-  assert(first >= 0);
-  game.clickButton();
-  assert(state.getActiveUnitIndex() >= 0 && state.getActiveUnitIndex() != first);
   assert(state.getYear() == 1492);
+  assert(panel.getTurnNote().size() == 2);
+  assert(panel.getTurnNote()[0].kind == Task::Kind::Units);
+  assert(panel.getTurnNote()[0].count == 2);
+  assert(panel.getTurnNote()[1].kind == Task::Kind::Colony);
+  assert(panel.getTurnNote()[1].index == 0);
 
-  // Units with a standing order do not count.
-  state.getUnit(0)->order = UnitActionSystem::kOrderFortified;
-  assert(game.screen->currentTurnButton().unitCount == 1);
-  state.setActiveUnitIndex(1);
-  game.pressKey(SDLK_SPACE);
-  assert(state.getUnit(1)->moves > 0);
+  // The first line selects a waiting unit.
+  game.clickNoteRow(0);
+  assert(!game.screen->isTurnNoteOpen());
+  assert(state.getActiveUnitIndex() >= 0);
+  assert(panel.getUnitsAwaitingOrders() == 0);
 
-  // The turn does not end by itself after the last unit: the colony has nothing to build.
-  assert(state.getYear() == 1492);
-  assert(game.kind() == Kind::ChooseBuilding);
-  assert(game.screen->currentTurnButton().colonyIndex == 0);
+  // The second line opens the building list of the colony.
   game.clickButton();
+  game.clickNoteRow(1);
   assert(dynamic_cast<ColonyScreen *>(game.screenManager.getCurrentScreen()));
   game.pressKey(SDLK_ESCAPE); // the list of buildings
   assert(dynamic_cast<ColonyScreen *>(game.screenManager.getCurrentScreen()));
   game.pressKey(SDLK_ESCAPE); // the colony
   assert(game.screenManager.getCurrentScreen() == game.screen);
+  assert(!game.screen->isTurnNoteOpen());
 
-  // It asks once a turn, so that a colony may stay without a project.
-  assert(state.getColonies()[0].buildingInProduction == kNoProject);
-  assert(game.kind() == Kind::EndTurn);
-
-  // The second half of a double click does not end a turn.
-  game.clickButton(SDL_BUTTON_LEFT, 2);
-  assert(state.getYear() == 1492);
+  // Units with a standing order and colonies with a project do not count.
+  state.getUnit(0)->order = UnitActionSystem::kOrderFortified;
+  state.getColonies()[0].buildingInProduction = 0;
+  assert(game.screen->openTurnTasks().size() == 1);
+  assert(game.screen->openTurnTasks()[0].count == 1);
+  state.getUnit(1)->order = UnitActionSystem::kOrderFortified;
+  assert(game.screen->openTurnTasks().empty());
   game.clickButton();
   assert(state.getYear() == 1493);
-  std::cout << "[PASS] test_button_leads_through_the_turn" << std::endl;
+  std::cout << "[PASS] test_note_leads_to_unfinished_work" << std::endl;
 }
 
-void test_right_click_ends_the_turn_anyway() {
-  std::cout << "Testing the right click on the turn button..." << std::endl;
+void test_second_press_ends_the_turn_anyway() {
+  std::cout << "Testing the second press of the turn button..." << std::endl;
   Game game(true);
+  game.clickButton();
+  assert(game.screen->isTurnNoteOpen());
+
+  // Neither a double click nor a right click ends the turn.
+  game.clickButton(SDL_BUTTON_LEFT, 2);
   game.clickButton(SDL_BUTTON_RIGHT);
-  assert(game.screen->hasActiveDialog());
-  assert(game.screen->getActiveDialog()->getName() == "VICEROY_ENDTURN");
+  assert(game.screen->isTurnNoteOpen());
   assert(game.state().getYear() == 1492);
 
-  game.pressKey(SDLK_DOWN); // No
-  game.pressKey(SDLK_RETURN);
+  // Escape only closes the note, and a click on the map does too.
+  game.pressKey(SDLK_ESCAPE);
+  assert(!game.screen->isTurnNoteOpen());
   assert(!game.screen->hasActiveDialog());
-  assert(game.state().getYear() == 1492);
+  game.clickButton();
+  assert(game.screen->isTurnNoteOpen());
+  game.click(100, 200, SDL_BUTTON_LEFT, 1);
+  assert(!game.screen->isTurnNoteOpen());
 
-  game.clickButton(SDL_BUTTON_RIGHT);
-  game.pressKey(SDLK_RETURN); // Yes
+  game.clickButton();
+  assert(game.state().getYear() == 1492);
+  game.clickButton();
   assert(game.state().getYear() == 1493);
-  std::cout << "[PASS] test_right_click_ends_the_turn_anyway" << std::endl;
+  assert(!game.screen->isTurnNoteOpen());
+  std::cout << "[PASS] test_second_press_ends_the_turn_anyway" << std::endl;
+}
+
+void test_many_idle_colonies_share_a_line() {
+  std::cout << "Testing the note with many idle colonies..." << std::endl;
+  Game game(true);
+  auto &state = game.state();
+  for (const int x : {9, 14}) {
+    Colonize::ColonyData colony = state.getColonies()[0];
+    colony.x = static_cast<uint8_t>(x);
+    state.addColony(colony);
+  }
+  const auto tasks = game.screen->openTurnTasks();
+  assert(tasks.size() == 2);
+  assert(tasks[1].kind == Task::Kind::Colonies);
+  assert(tasks[1].count == 3);
+  assert(tasks[1].index == 0);
+  std::cout << "[PASS] test_many_idle_colonies_share_a_line" << std::endl;
+}
+
+void test_status_lines_stay_below_the_button() {
+  std::cout << "Testing the status lines under the turn button..." << std::endl;
+  Game game(true);
+  const auto layout = game.layout();
+  const SDL_Rect button = SidePanelWidget::getTurnButtonRect(layout);
+  const int x = button.x + button.w / 2;
+  const int y = layout.toScreenY(layout.virtualHeight - 5);
+  assert(y > button.y + button.h);
+  assert(game.screen->getSidePanel().isPointInUnitsAwaitingHint(x, y));
+  game.click(x, y, SDL_BUTTON_LEFT, 1);
+  assert(game.state().getActiveUnitIndex() >= 0);
+  std::cout << "[PASS] test_status_lines_stay_below_the_button" << std::endl;
 }
 
 void test_space_still_ends_the_turn() {
@@ -248,7 +310,7 @@ void test_space_still_ends_the_turn() {
   }
   state.getColonies()[0].buildingInProduction = 0;
   game.screen->onResume();
-  assert(game.kind() == Kind::EndTurn);
+  assert(game.button() == Button::EndTurn);
   assert(game.screen->isAwaitingEndOfTurn());
   game.pressKey(SDLK_SPACE);
   assert(state.getYear() == 1493);
@@ -259,7 +321,7 @@ void test_classic_controls_have_no_button() {
   std::cout << "Testing classic controls without the turn button..."
             << std::endl;
   Game game(false);
-  assert(game.kind() == Kind::Hidden);
+  assert(game.button() == Button::Hidden);
   game.pressKey(SDLK_SPACE);
   assert(game.state().getYear() == 1492);
   game.pressKey(SDLK_SPACE); // the last unit: the turn ends by itself
@@ -274,8 +336,10 @@ int main() {
     std::cout << "Skipping turn button tests (no game assets)" << std::endl;
     return 0;
   }
-  test_button_leads_through_the_turn();
-  test_right_click_ends_the_turn_anyway();
+  test_note_leads_to_unfinished_work();
+  test_second_press_ends_the_turn_anyway();
+  test_many_idle_colonies_share_a_line();
+  test_status_lines_stay_below_the_button();
   test_space_still_ends_the_turn();
   test_classic_controls_have_no_button();
   std::cout << "All turn button tests passed!" << std::endl;

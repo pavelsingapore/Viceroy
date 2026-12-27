@@ -275,11 +275,4 @@ A new colonist waits on the docks: {%STRING1}.
 @REPORT_DEADCONVERTS
 Converts without a colony have returned to their tribe.
 
-@VICEROY_ENDTURN
-@width=190
-Not everything is done yet. End the turn anyway?
-
-Yes
-No
-
 @END
